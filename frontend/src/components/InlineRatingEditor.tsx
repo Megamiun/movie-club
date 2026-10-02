@@ -31,11 +31,13 @@ import { strongPastelHex } from '../utils/pastelColor'
  * first member's column on a 390px phone, yet some readers may still want that trade-off deliberately (a phone
  * held landscape, or just preferring to scroll for the full word) rather than have it decided for them by screen
  * width alone. Clicking (when [editable]) opens a popover with quality/sentiment [Select]s (each saving immediately
- * on change, same as the label boxes) and, when [onSaveComment] is given, a comment [TextField] with its own Save
- * button below them -- unlike the selects, a comment shouldn't fire a request per keystroke, so it only saves on
- * that explicit click. [onSaveComment] is optional (omitted everywhere the Meetings table renders this box) so
- * that dense, one-column-per-member context stays exactly as before; only call sites that want comment editing in
- * the same popover as the rating (see `ReviewsList`) pass it. When both halves are set, `gradientPercent` controls how much of the middle blends between the two
+ * on change, same as the label boxes) and, when [onSaveComment] is given *and* [commentEditable], a comment
+ * [TextField] with its own Save button below them -- unlike the selects, a comment shouldn't fire a request per
+ * keystroke, so it only saves on that explicit click. [editable] now covers quality/sentiment for any club
+ * member, not just this box's own subject (see `MeetingsPage`/`ReviewsList`, both of which render one box per
+ * member and let any viewer correct any member's quality/sentiment pick) -- [commentEditable] is the separate
+ * guard that keeps a comment self-only regardless, since it reads as someone's own words rather than shared,
+ * correctable data. When both halves are set, `gradientPercent` controls how much of the middle blends between the two
  * colors (0 = hard edge, colors touch directly). A half with no rating shows nothing at all (no color, no
  * placeholder text) -- the fill only ever represents a rating that was actually given. Once at least one rating is
  * given, the fill color(s) alone define the box and its border is dropped entirely; a box with *no* rating at all
@@ -56,6 +58,7 @@ export function InlineRatingEditor({
   qualityOptionId,
   sentimentOptionId,
   editable,
+  commentEditable = true,
   onSaveQuality,
   onSaveSentiment,
   initialComment,
@@ -67,12 +70,18 @@ export function InlineRatingEditor({
   qualityOptionId: string | null
   sentimentOptionId: string | null
   editable: boolean
+  /** Gates the comment sub-UI independently of [editable] -- quality/sentiment are now editable by any club
+   * member (see MeetingsPage/ReviewsList callers), but a comment reads as someone's own words and stays
+   * self-only. Defaults to `true` so single-viewer call sites (SeriesDetailPage/SeasonDetailPage/EpisodeSection's
+   * own "my rating" box, which never render anyone else's row in the first place) are unaffected. */
+  commentEditable?: boolean
   onSaveQuality: (optionId: string | null) => void
   onSaveSentiment: (optionId: string | null) => void
   /** Starting value for the popover's comment field -- ignored unless [onSaveComment] is also given. */
   initialComment?: string | null
-  /** Adds a comment TextField + its own "Save comment" button to the popover when given -- omitted everywhere
-   * the Meetings table renders this box (see the doc comment above). */
+  /** Adds a comment TextField + its own "Save comment" button to the popover when given *and* [commentEditable]
+   * -- omitted everywhere the Meetings table renders this box for someone else's column (see the doc comment
+   * above). */
   onSaveComment?: (comment: string | null) => void | Promise<void>
 }) {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
@@ -83,6 +92,10 @@ export function InlineRatingEditor({
   // Popover (two Selects + a multiline comment box + button) is cramped on a phone that size, so this switches to
   // a full-screen Dialog there instead rather than trying to shrink the same layout to fit.
   const isNarrowPortrait = useMediaQuery('(max-width: 600px) and (orientation: portrait)')
+  // Whether the comment sub-UI actually renders -- both a save handler must be given *and* this specific row must
+  // be comment-editable (see `commentEditable`'s own doc above). Drives every comment-aware layout decision below
+  // so a column that can't edit its comment doesn't still reserve the wider, comment-shaped layout for it.
+  const showComment = Boolean(onSaveComment) && commentEditable
   const quality = scales.find((s) => s.type === 'QUALITY')
   const sentiment = scales.find((s) => s.type === 'SENTIMENT')
   const qualityOption = quality?.options.find((o) => o.id === qualityOptionId)
@@ -142,14 +155,14 @@ export function InlineRatingEditor({
   // isNarrowPortrait above) -- same controls either way, just a different shell around them.
   const editorContent = (
     <Stack spacing={1}>
-      <Stack direction={onSaveComment ? 'row' : 'column'} spacing={1}>
+      <Stack direction={showComment ? 'row' : 'column'} spacing={1}>
         {quality && (
           <Select
             size="small"
             displayEmpty
             value={qualityOptionId ?? ''}
             onChange={(e) => onSaveQuality(e.target.value || null)}
-            fullWidth={Boolean(onSaveComment)}
+            fullWidth={showComment}
             renderValue={(value) =>
               value ? <OptionLabel option={quality.options.find((o) => o.id === value)} /> : <em>Quality</em>
             }
@@ -172,7 +185,7 @@ export function InlineRatingEditor({
             displayEmpty
             value={sentimentOptionId ?? ''}
             onChange={(e) => onSaveSentiment(e.target.value || null)}
-            fullWidth={Boolean(onSaveComment)}
+            fullWidth={showComment}
             renderValue={(value) =>
               value ? <OptionLabel option={sentiment.options.find((o) => o.id === value)} /> : <em>Sentiment</em>
             }
@@ -190,7 +203,7 @@ export function InlineRatingEditor({
           </Select>
         )}
       </Stack>
-      {onSaveComment && (
+      {onSaveComment && commentEditable && (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'stretch' }}>
           <TextField
             size="small"
@@ -329,7 +342,7 @@ export function InlineRatingEditor({
              * in min-width's favor, so a plain minWidth here would still force this past the viewport's own edge
              * on a screen narrower than 340px (also causing the whole page to gain a horizontal scrollbar), the
              * exact thing this is meant to prevent. */}
-            <Box sx={{ p: 1.5, width: `min(${onSaveComment ? 340 : 160}px, calc(100vw - 32px))` }}>{editorContent}</Box>
+            <Box sx={{ p: 1.5, width: `min(${showComment ? 340 : 160}px, calc(100vw - 32px))` }}>{editorContent}</Box>
           </Popover>
         )
       )}

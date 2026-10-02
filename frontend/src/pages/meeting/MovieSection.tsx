@@ -298,25 +298,24 @@ function MovieItem({
     }
   }
 
-  const handleMoveToWatchlist = async () => {
+  const handleAddToWatchlist = async () => {
     if (!movie.tmdbId) return
     setError(null)
     try {
       await watchlistApi.add(clubId, 'MOVIE', movie.tmdbId)
-      await moviesApi.remove(movie.id)
       onChange()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong')
     }
   }
 
-  const handleSaveQuality = async (optionId: string | null) => {
-    await moviesApi.rateQuality(movie.id, optionId)
+  const handleSaveQuality = async (memberId: string, optionId: string | null) => {
+    await moviesApi.rateQuality(movie.id, optionId, memberId)
     reloadReviews()
   }
 
-  const handleSaveSentiment = async (optionId: string | null) => {
-    await moviesApi.rateSentiment(movie.id, optionId)
+  const handleSaveSentiment = async (memberId: string, optionId: string | null) => {
+    await moviesApi.rateSentiment(movie.id, optionId, memberId)
     reloadReviews()
   }
 
@@ -349,7 +348,7 @@ function MovieItem({
           <IconButton size="small" onClick={handleRefresh} disabled={!movie.mediaItemId} title="Refresh metadata">
             <RefreshIcon fontSize="small" />
           </IconButton>
-          <IconButton size="small" onClick={handleMoveToWatchlist} disabled={!movie.tmdbId} title="Move to watchlist">
+          <IconButton size="small" onClick={handleAddToWatchlist} disabled={!movie.tmdbId} title="Add to watchlist">
             <BookmarkAddIcon fontSize="small" />
           </IconButton>
           <IconButton size="small" onClick={handleDelete} title="Delete pick">

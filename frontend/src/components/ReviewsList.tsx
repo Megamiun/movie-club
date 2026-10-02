@@ -11,10 +11,10 @@ interface ReviewLike {
 }
 
 /** One row per club member, always -- reserves the same space whether or not that member has rated yet, using the
- * same InlineRatingEditor box the Meetings table renders per column (dashed border when unrated). Only
- * [viewerMemberId]'s own row is editable; every other member's box is a read-only display. Its popover doubles as
- * the comment editor too (via `onSaveComment`, see InlineRatingEditor's own doc comment) -- there's no separate
- * "edit comment" control since only the viewer's own row could ever be edited anyway. */
+ * same InlineRatingEditor box the Meetings table renders per column (dashed border when unrated). Any logged-in
+ * viewer may edit any row's quality/sentiment (see InlineRatingEditor's own doc comment); only [viewerMemberId]'s
+ * own row gets the comment editor, via `commentEditable` -- a comment stays self-only even though the rating
+ * itself no longer is. */
 export function ReviewsList({
   reviews,
   scales,
@@ -28,8 +28,8 @@ export function ReviewsList({
   scales: RatingScale[]
   members: ClubMember[]
   viewerMemberId: string | undefined
-  onSaveQuality: (optionId: string | null) => void
-  onSaveSentiment: (optionId: string | null) => void
+  onSaveQuality: (memberId: string, optionId: string | null) => void
+  onSaveSentiment: (memberId: string, optionId: string | null) => void
   onSaveComment: (comment: string | null) => void | Promise<void>
 }) {
   return (
@@ -48,10 +48,12 @@ export function ReviewsList({
                   memberColor={m.color}
                   qualityOptionId={r?.qualityOptionId ?? null}
                   sentimentOptionId={r?.sentimentOptionId ?? null}
-                  editable={isViewer}
-                  onSaveQuality={onSaveQuality}
-                  onSaveSentiment={onSaveSentiment}
-                  {...(isViewer ? { initialComment: r?.comment, onSaveComment } : {})}
+                  editable={Boolean(viewerMemberId)}
+                  commentEditable={isViewer}
+                  onSaveQuality={(optionId) => onSaveQuality(m.memberId, optionId)}
+                  onSaveSentiment={(optionId) => onSaveSentiment(m.memberId, optionId)}
+                  initialComment={r?.comment}
+                  onSaveComment={onSaveComment}
                 />
               </Box>
               {r?.comment && (

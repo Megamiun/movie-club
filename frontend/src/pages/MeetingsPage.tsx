@@ -754,32 +754,31 @@ const MovieRow = memo(function MovieRow({
   const myReview = pick.reviews.find((r) => r.memberId === myMemberId)
 
   // Optimistic: patches the review locally before the request even fires, so the box updates instantly instead of
-  // waiting on a save-then-refetch round trip. Only ever called for the viewer's own column (see `editable` below),
-  // so `myMemberId` is always set in practice here; the guard just covers the type, not a reachable UI state.
-  // Quality and sentiment save independently via their own PATCH endpoint -- unlike the old combined PUT, neither
-  // call touches the other field or `comment`, so there's nothing to echo back to avoid clobbering them.
-  const handleSaveQuality = async (optionId: string | null) => {
-    if (!myMemberId) return
-    const previous = myReview?.qualityOptionId ?? null
+  // waiting on a save-then-refetch round trip. [targetMemberId] is whichever column was clicked -- any club
+  // member may now correct any other member's quality/sentiment pick (see InlineRatingEditor's own doc comment),
+  // so this is no longer always `myMemberId`. Quality and sentiment save independently via their own PATCH
+  // endpoint -- unlike the old combined PUT, neither call touches the other field or `comment`, so there's
+  // nothing to echo back to avoid clobbering them.
+  const handleSaveQuality = async (targetMemberId: string, optionId: string | null) => {
+    const previous = pick.reviews.find((r) => r.memberId === targetMemberId)?.qualityOptionId ?? null
     setError(null)
-    onRate(meetingId, movie.id, myMemberId, optionId, undefined)
+    onRate(meetingId, movie.id, targetMemberId, optionId, undefined)
     try {
-      await moviesApi.rateQuality(movie.id, optionId)
+      await moviesApi.rateQuality(movie.id, optionId, targetMemberId)
     } catch (err) {
-      onRate(meetingId, movie.id, myMemberId, previous, undefined, { quality: optionId })
+      onRate(meetingId, movie.id, targetMemberId, previous, undefined, { quality: optionId })
       setError(err instanceof ApiError ? err.message : 'Something went wrong')
     }
   }
 
-  const handleSaveSentiment = async (optionId: string | null) => {
-    if (!myMemberId) return
-    const previous = myReview?.sentimentOptionId ?? null
+  const handleSaveSentiment = async (targetMemberId: string, optionId: string | null) => {
+    const previous = pick.reviews.find((r) => r.memberId === targetMemberId)?.sentimentOptionId ?? null
     setError(null)
-    onRate(meetingId, movie.id, myMemberId, undefined, optionId)
+    onRate(meetingId, movie.id, targetMemberId, undefined, optionId)
     try {
-      await moviesApi.rateSentiment(movie.id, optionId)
+      await moviesApi.rateSentiment(movie.id, optionId, targetMemberId)
     } catch (err) {
-      onRate(meetingId, movie.id, myMemberId, undefined, previous, { sentiment: optionId })
+      onRate(meetingId, movie.id, targetMemberId, undefined, previous, { sentiment: optionId })
       setError(err instanceof ApiError ? err.message : 'Something went wrong')
     }
   }
@@ -859,9 +858,10 @@ const MovieRow = memo(function MovieRow({
               memberColor={clubMember.color}
               qualityOptionId={review?.qualityOptionId ?? null}
               sentimentOptionId={review?.sentimentOptionId ?? null}
-              editable={clubMember.memberId === myMemberId}
-              onSaveQuality={handleSaveQuality}
-              onSaveSentiment={handleSaveSentiment}
+              editable={Boolean(myMemberId)}
+              commentEditable={clubMember.memberId === myMemberId}
+              onSaveQuality={(optionId) => handleSaveQuality(clubMember.memberId, optionId)}
+              onSaveSentiment={(optionId) => handleSaveSentiment(clubMember.memberId, optionId)}
               initialComment={review?.comment}
               onSaveComment={handleSaveComment}
             />
@@ -918,29 +918,28 @@ const EpisodeRow = memo(function EpisodeRow({
   // See `MovieRow`'s own `myReview` above -- shared by both handlers below instead of each re-scanning `pick.reviews`.
   const myReview = pick.reviews.find((r) => r.memberId === myMemberId)
 
-  // Optimistic -- see `MovieRow.handleSaveQuality`/`handleSaveSentiment` above for the rationale; same shape.
-  const handleSaveQuality = async (optionId: string | null) => {
-    if (!myMemberId) return
-    const previous = myReview?.qualityOptionId ?? null
+  // Optimistic -- see `MovieRow.handleSaveQuality`/`handleSaveSentiment` above for the rationale; same shape,
+  // including [targetMemberId] being whichever column was clicked, not always the viewer's own.
+  const handleSaveQuality = async (targetMemberId: string, optionId: string | null) => {
+    const previous = pick.reviews.find((r) => r.memberId === targetMemberId)?.qualityOptionId ?? null
     setError(null)
-    onRate(meetingId, episode.id, myMemberId, optionId, undefined)
+    onRate(meetingId, episode.id, targetMemberId, optionId, undefined)
     try {
-      await episodesApi.rateQuality(episode.id, optionId)
+      await episodesApi.rateQuality(episode.id, optionId, targetMemberId)
     } catch (err) {
-      onRate(meetingId, episode.id, myMemberId, previous, undefined, { quality: optionId })
+      onRate(meetingId, episode.id, targetMemberId, previous, undefined, { quality: optionId })
       setError(err instanceof ApiError ? err.message : 'Something went wrong')
     }
   }
 
-  const handleSaveSentiment = async (optionId: string | null) => {
-    if (!myMemberId) return
-    const previous = myReview?.sentimentOptionId ?? null
+  const handleSaveSentiment = async (targetMemberId: string, optionId: string | null) => {
+    const previous = pick.reviews.find((r) => r.memberId === targetMemberId)?.sentimentOptionId ?? null
     setError(null)
-    onRate(meetingId, episode.id, myMemberId, undefined, optionId)
+    onRate(meetingId, episode.id, targetMemberId, undefined, optionId)
     try {
-      await episodesApi.rateSentiment(episode.id, optionId)
+      await episodesApi.rateSentiment(episode.id, optionId, targetMemberId)
     } catch (err) {
-      onRate(meetingId, episode.id, myMemberId, undefined, previous, { sentiment: optionId })
+      onRate(meetingId, episode.id, targetMemberId, undefined, previous, { sentiment: optionId })
       setError(err instanceof ApiError ? err.message : 'Something went wrong')
     }
   }
@@ -1020,9 +1019,10 @@ const EpisodeRow = memo(function EpisodeRow({
               memberColor={clubMember.color}
               qualityOptionId={review?.qualityOptionId ?? null}
               sentimentOptionId={review?.sentimentOptionId ?? null}
-              editable={clubMember.memberId === myMemberId}
-              onSaveQuality={handleSaveQuality}
-              onSaveSentiment={handleSaveSentiment}
+              editable={Boolean(myMemberId)}
+              commentEditable={clubMember.memberId === myMemberId}
+              onSaveQuality={(optionId) => handleSaveQuality(clubMember.memberId, optionId)}
+              onSaveSentiment={(optionId) => handleSaveSentiment(clubMember.memberId, optionId)}
               initialComment={review?.comment}
               onSaveComment={handleSaveComment}
             />

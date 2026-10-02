@@ -266,6 +266,31 @@ class SeriesService(
         return seriesRepository.upsertReview(series.globalSeriesId, actingMemberId, qualityOptionId, sentimentOptionId, comment)
     }
 
+    /** Sets only the quality rating, leaving sentiment/comment untouched -- same atomic-upsert reasoning as
+     * [br.com.gabryel.movieclub.service.MovieService.rateQuality]. [targetMemberId] (defaults to
+     * [actingMemberId]) is deliberately not restricted to the acting member -- any club member may correct any
+     * other member's quality/sentiment pick, same posture as Movie/Episode/Season. [rate] (comment-inclusive) is
+     * *not* given the same parameter -- that's what keeps comments self-only. */
+    fun rateQuality(seriesId: Uuid, actingMemberId: Uuid, qualityOptionId: Uuid?, targetMemberId: Uuid = actingMemberId): SeriesReviewRow {
+        val series = requireSeriesAccess(seriesId, actingMemberId)
+        if (targetMemberId != actingMemberId) clubService.requireMembership(series.clubId, targetMemberId)
+        if (qualityOptionId != null) clubService.validateRatingOption(series.clubId, qualityOptionId, QUALITY)
+        return seriesRepository.updateReviewQuality(series.globalSeriesId, targetMemberId, qualityOptionId)
+    }
+
+    /** Same as [rateQuality], for the sentiment rating instead. */
+    fun rateSentiment(
+        seriesId: Uuid,
+        actingMemberId: Uuid,
+        sentimentOptionId: Uuid?,
+        targetMemberId: Uuid = actingMemberId,
+    ): SeriesReviewRow {
+        val series = requireSeriesAccess(seriesId, actingMemberId)
+        if (targetMemberId != actingMemberId) clubService.requireMembership(series.clubId, targetMemberId)
+        if (sentimentOptionId != null) clubService.validateRatingOption(series.clubId, sentimentOptionId, SENTIMENT)
+        return seriesRepository.updateReviewSentiment(series.globalSeriesId, targetMemberId, sentimentOptionId)
+    }
+
     fun listReviews(seriesId: Uuid, actingMemberId: Uuid): List<SeriesReviewRow> {
         val series = requireSeriesAccess(seriesId, actingMemberId)
         return seriesRepository.listReviews(series.globalSeriesId)

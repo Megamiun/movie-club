@@ -2,6 +2,7 @@ package br.com.gabryel.movieclub.service
 
 import br.com.gabryel.movieclub.db.ClubRole.MEMBER
 import br.com.gabryel.movieclub.db.DisplayTitlePreference.ORIGINAL
+import br.com.gabryel.movieclub.db.RatingScaleType.QUALITY
 import br.com.gabryel.movieclub.db.repositories.SeasonRepository
 import br.com.gabryel.movieclub.db.repositories.SeriesRepository
 import br.com.gabryel.movieclub.db.repositories.dto.ClubMembershipRow
@@ -97,6 +98,57 @@ class SeasonServiceTest {
     }
 
     @Test
+    fun `rateQuality only updates the quality rating`() {
+        val seasonId = Uuid.random()
+        val optionId = Uuid.random()
+        every { seasonRepository.findById(seasonId) } returns SeasonRow(seasonId, globalSeriesId, 1)
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
+        every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
+        val review = SeasonReviewRow(seasonId, memberId, qualityOptionId = optionId)
+        every { seasonRepository.updateReviewQuality(seasonId, memberId, optionId) } returns review
+
+        assertEquals(review, seasonService.rateQuality(seasonId, memberId, optionId))
+    }
+
+    @Test
+    fun `rateQuality writes to a different target member's review when one is given`() {
+        val seasonId = Uuid.random()
+        val optionId = Uuid.random()
+        val targetMemberId = Uuid.random()
+        every { seasonRepository.findById(seasonId) } returns SeasonRow(seasonId, globalSeriesId, 1)
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
+        every { clubService.requireMembership(clubId, targetMemberId) } returns membership(memberId = targetMemberId)
+        every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
+        val review = SeasonReviewRow(seasonId, targetMemberId, qualityOptionId = optionId)
+        every { seasonRepository.updateReviewQuality(seasonId, targetMemberId, optionId) } returns review
+
+        assertEquals(review, seasonService.rateQuality(seasonId, memberId, optionId, targetMemberId))
+    }
+
+    @Test
+    fun `rateQuality throws ForbiddenException when the target member isn't in the club`() {
+        val seasonId = Uuid.random()
+        val optionId = Uuid.random()
+        val targetMemberId = Uuid.random()
+        every { seasonRepository.findById(seasonId) } returns SeasonRow(seasonId, globalSeriesId, 1)
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
+        every { clubService.requireMembership(clubId, targetMemberId) } throws ForbiddenException("Not a member of this club")
+
+        assertFailsWith<ForbiddenException> { seasonService.rateQuality(seasonId, memberId, optionId, targetMemberId) }
+    }
+
+    @Test
+    fun `listReviews returns every member's review of the season`() {
+        val seasonId = Uuid.random()
+        every { seasonRepository.findById(seasonId) } returns SeasonRow(seasonId, globalSeriesId, 1)
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
+        val reviews = listOf(SeasonReviewRow(seasonId, memberId, comment = "solid season"))
+        every { seasonRepository.listReviews(seasonId) } returns reviews
+
+        assertEquals(reviews, seasonService.listReviews(seasonId, memberId))
+    }
+
+    @Test
     fun `findReview returns the acting member's existing review`() {
         val seasonId = Uuid.random()
         every { seasonRepository.findById(seasonId) } returns SeasonRow(seasonId, globalSeriesId, 1)
@@ -117,7 +169,7 @@ class SeasonServiceTest {
         assertEquals(SeasonReviewRow(seasonId, memberId), seasonService.findReview(seasonId, memberId))
     }
 
-    private fun membership() = ClubMembershipRow(clubId, memberId, MEMBER, 0, Clock.System.now())
+    private fun membership(memberId: Uuid = this.memberId) = ClubMembershipRow(clubId, memberId, MEMBER, 0, Clock.System.now())
 
     private fun series() = SeriesRow(
         id = seriesId,

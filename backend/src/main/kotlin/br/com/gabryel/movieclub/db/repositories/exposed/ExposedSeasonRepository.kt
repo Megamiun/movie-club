@@ -13,6 +13,7 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
+import org.jetbrains.exposed.v1.jdbc.upsert
 import kotlin.uuid.Uuid
 
 class ExposedSeasonRepository : SeasonRepository {
@@ -72,6 +73,32 @@ class ExposedSeasonRepository : SeasonRepository {
                 it[MemberSeasonReviews.sentimentOptionId] = sentimentOptionId
                 it[MemberSeasonReviews.comment] = comment
             }
+        }
+        findReview(seasonId, memberId)!!
+    }
+
+    override fun updateReviewQuality(seasonId: Uuid, memberId: Uuid, qualityOptionId: Uuid?): SeasonReviewRow = transaction {
+        MemberSeasonReviews.upsert(
+            MemberSeasonReviews.seasonId,
+            MemberSeasonReviews.memberId,
+            onUpdate = { it[MemberSeasonReviews.qualityOptionId] = qualityOptionId },
+        ) {
+            it[MemberSeasonReviews.seasonId] = seasonId
+            it[MemberSeasonReviews.memberId] = memberId
+            it[MemberSeasonReviews.qualityOptionId] = qualityOptionId
+        }
+        findReview(seasonId, memberId)!!
+    }
+
+    override fun updateReviewSentiment(seasonId: Uuid, memberId: Uuid, sentimentOptionId: Uuid?): SeasonReviewRow = transaction {
+        MemberSeasonReviews.upsert(
+            MemberSeasonReviews.seasonId,
+            MemberSeasonReviews.memberId,
+            onUpdate = { it[MemberSeasonReviews.sentimentOptionId] = sentimentOptionId },
+        ) {
+            it[MemberSeasonReviews.seasonId] = seasonId
+            it[MemberSeasonReviews.memberId] = memberId
+            it[MemberSeasonReviews.sentimentOptionId] = sentimentOptionId
         }
         findReview(seasonId, memberId)!!
     }

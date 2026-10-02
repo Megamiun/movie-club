@@ -23,6 +23,7 @@ import type { Episode, RatingScale } from '../api/types'
 import { AsyncState } from '../components/AsyncState'
 import { ImdbLink } from '../components/ImdbLink'
 import { InlineRatingEditor } from '../components/InlineRatingEditor'
+import { ReviewsList } from '../components/ReviewsList'
 import { useAuth } from '../auth/AuthContext'
 import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
@@ -50,11 +51,16 @@ export function SeasonDetailPage() {
     () => (series ? clubsApi.getRatingScales(series.clubId) : Promise.resolve([])),
     [series?.clubId],
   )
-  const { data: myReview, reload: reloadMyReview } = useAsync(() => seasonsApi.getMyReview(seasonId!), [seasonId])
+  const { data: reviews, reload: reloadReviews, silentReload: silentReloadReviews } = useAsync(
+    () => seasonsApi.listReviews(seasonId!),
+    [seasonId],
+  )
+  const myReview = reviews?.find((r) => r.memberId === viewer?.id)
   useSmartPolling(() => {
     silentReload()
     silentReloadClub()
     silentReloadScales()
+    silentReloadReviews()
   }, 7500)
 
   const [episodeNumber, setEpisodeNumber] = useState('')
@@ -76,21 +82,23 @@ export function SeasonDetailPage() {
     }
   }
 
-  // Season only has the combined PUT (no split quality/sentiment PATCH, same as Series -- see SeriesDetailPage's
-  // own doc comment), so every save has to pass the *other* two fields through unchanged.
-  const handleSaveSeasonQuality = async (optionId: string | null) => {
-    await seasonsApi.rate(seasonId!, optionId ?? undefined, myReview?.sentimentOptionId ?? undefined, myReview?.comment ?? undefined)
-    reloadMyReview()
+  // Any club member may correct any other member's quality/sentiment pick (see SeasonService.rateQuality's own
+  // doc comment) -- memberId is whichever ReviewsList row was clicked, not always the viewer's own.
+  const handleSaveSeasonQuality = async (memberId: string, optionId: string | null) => {
+    await seasonsApi.rateQuality(seasonId!, optionId, memberId)
+    reloadReviews()
   }
 
-  const handleSaveSeasonSentiment = async (optionId: string | null) => {
-    await seasonsApi.rate(seasonId!, myReview?.qualityOptionId ?? undefined, optionId ?? undefined, myReview?.comment ?? undefined)
-    reloadMyReview()
+  const handleSaveSeasonSentiment = async (memberId: string, optionId: string | null) => {
+    await seasonsApi.rateSentiment(seasonId!, optionId, memberId)
+    reloadReviews()
   }
 
+  // Comment stays self-only -- the combined PUT is still the only endpoint that can touch it, so this passes the
+  // viewer's *current* quality/sentiment through unchanged to avoid clobbering them.
   const handleSaveSeasonComment = async (comment: string | null) => {
     await seasonsApi.rate(seasonId!, myReview?.qualityOptionId ?? undefined, myReview?.sentimentOptionId ?? undefined, comment ?? undefined)
-    reloadMyReview()
+    reloadReviews()
   }
 
   return (
@@ -112,18 +120,15 @@ export function SeasonDetailPage() {
         )}
 
         <Typography variant="subtitle1" gutterBottom>
-          Your rating
+          Reviews
         </Typography>
-        <InlineRatingEditor
+        <ReviewsList
+          reviews={reviews ?? []}
           scales={scales ?? []}
-          memberName={viewer?.name ?? ''}
-          memberColor={club?.members.find((m) => m.memberId === viewer?.id)?.color}
-          qualityOptionId={myReview?.qualityOptionId ?? null}
-          sentimentOptionId={myReview?.sentimentOptionId ?? null}
-          editable
+          members={club?.members ?? []}
+          viewerMemberId={viewer?.id}
           onSaveQuality={handleSaveSeasonQuality}
           onSaveSentiment={handleSaveSeasonSentiment}
-          initialComment={myReview?.comment}
           onSaveComment={handleSaveSeasonComment}
         />
 

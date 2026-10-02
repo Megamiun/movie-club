@@ -193,18 +193,33 @@ class EpisodeService(
 
     /** Sets only the quality rating, leaving sentiment/comment untouched -- see
      * [EpisodeRepository.updateReviewQuality] for why this is safe against a concurrent [rateSentiment] call on
-     * the same review, unlike [rate], which always overwrites all three fields together. */
-    fun rateQuality(episodeId: Uuid, actingMemberId: Uuid, qualityOptionId: Uuid?): EpisodeReviewRow {
+     * the same review, unlike [rate], which always overwrites all three fields together. [targetMemberId]
+     * (defaults to [actingMemberId]) is deliberately not restricted to the acting member -- same "any club member
+     * may correct any other member's quality/sentiment pick" posture as [MovieService.rateQuality]. [rate]
+     * (comment-inclusive) is *not* given the same parameter -- that's what keeps comments self-only. */
+    fun rateQuality(
+        episodeId: Uuid,
+        actingMemberId: Uuid,
+        qualityOptionId: Uuid?,
+        targetMemberId: Uuid = actingMemberId,
+    ): EpisodeReviewRow {
         val clubId = requireEpisodeClub(episodeId, actingMemberId)
+        if (targetMemberId != actingMemberId) clubService.requireMembership(clubId, targetMemberId)
         if (qualityOptionId != null) clubService.validateRatingOption(clubId, qualityOptionId, QUALITY)
-        return episodeRepository.updateReviewQuality(episodeId, actingMemberId, qualityOptionId)
+        return episodeRepository.updateReviewQuality(episodeId, targetMemberId, qualityOptionId)
     }
 
     /** Same as [rateQuality], for the sentiment rating instead. */
-    fun rateSentiment(episodeId: Uuid, actingMemberId: Uuid, sentimentOptionId: Uuid?): EpisodeReviewRow {
+    fun rateSentiment(
+        episodeId: Uuid,
+        actingMemberId: Uuid,
+        sentimentOptionId: Uuid?,
+        targetMemberId: Uuid = actingMemberId,
+    ): EpisodeReviewRow {
         val clubId = requireEpisodeClub(episodeId, actingMemberId)
+        if (targetMemberId != actingMemberId) clubService.requireMembership(clubId, targetMemberId)
         if (sentimentOptionId != null) clubService.validateRatingOption(clubId, sentimentOptionId, SENTIMENT)
-        return episodeRepository.updateReviewSentiment(episodeId, actingMemberId, sentimentOptionId)
+        return episodeRepository.updateReviewSentiment(episodeId, targetMemberId, sentimentOptionId)
     }
 
     /** The acting member's own review -- an all-null placeholder (never a 404/absent response) when they haven't

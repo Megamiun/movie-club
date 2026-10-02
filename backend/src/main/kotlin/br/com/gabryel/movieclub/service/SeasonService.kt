@@ -67,12 +67,49 @@ class SeasonService(
         return seasonRepository.upsertReview(seasonId, actingMemberId, qualityOptionId, sentimentOptionId, comment)
     }
 
+    /** Sets only the quality rating, leaving sentiment/comment untouched -- same atomic-upsert reasoning as
+     * [br.com.gabryel.movieclub.service.MovieService.rateQuality]. [targetMemberId] (defaults to
+     * [actingMemberId]) is deliberately not restricted to the acting member -- any club member may correct any
+     * other member's quality/sentiment pick, same posture as Movie/Episode. [rate] (comment-inclusive) is *not*
+     * given the same parameter -- that's what keeps comments self-only. */
+    fun rateQuality(seasonId: Uuid, actingMemberId: Uuid, qualityOptionId: Uuid?, targetMemberId: Uuid = actingMemberId): SeasonReviewRow {
+        val season = seasonRepository.findById(seasonId) ?: throw NotFoundException("Season not found")
+        val series = requireClubSeriesForMember(season.seriesId, actingMemberId)
+        if (targetMemberId != actingMemberId) clubService.requireMembership(series.clubId, targetMemberId)
+        if (qualityOptionId != null) clubService.validateRatingOption(series.clubId, qualityOptionId, QUALITY)
+        return seasonRepository.updateReviewQuality(seasonId, targetMemberId, qualityOptionId)
+    }
+
+    /** Same as [rateQuality], for the sentiment rating instead. */
+    fun rateSentiment(
+        seasonId: Uuid,
+        actingMemberId: Uuid,
+        sentimentOptionId: Uuid?,
+        targetMemberId: Uuid = actingMemberId,
+    ): SeasonReviewRow {
+        val season = seasonRepository.findById(seasonId) ?: throw NotFoundException("Season not found")
+        val series = requireClubSeriesForMember(season.seriesId, actingMemberId)
+        if (targetMemberId != actingMemberId) clubService.requireMembership(series.clubId, targetMemberId)
+        if (sentimentOptionId != null) clubService.validateRatingOption(series.clubId, sentimentOptionId, SENTIMENT)
+        return seasonRepository.updateReviewSentiment(seasonId, targetMemberId, sentimentOptionId)
+    }
+
     /** The acting member's own review -- an all-null placeholder (never a 404/absent response) when they haven't
      * rated yet, so the frontend can always render a review-shaped object and pre-fill its rating form. */
     fun findReview(seasonId: Uuid, actingMemberId: Uuid): SeasonReviewRow {
         val season = seasonRepository.findById(seasonId) ?: throw NotFoundException("Season not found")
         requireClubSeriesForMember(season.seriesId, actingMemberId)
         return seasonRepository.findReview(seasonId, actingMemberId) ?: SeasonReviewRow(seasonId, actingMemberId)
+    }
+
+    /** Every club member's review of this season -- reviews are already club-visible elsewhere (same posture as
+     * [br.com.gabryel.movieclub.service.MovieService.listReviews]), so there's no access-control reason to filter
+     * this down to just the acting member. Mirrors [SeriesService.listReviews], which already existed; this one
+     * is new, needed for the Series/Season "everyone's reviews" list added alongside the anyone-can-edit change. */
+    fun listReviews(seasonId: Uuid, actingMemberId: Uuid): List<SeasonReviewRow> {
+        val season = seasonRepository.findById(seasonId) ?: throw NotFoundException("Season not found")
+        requireClubSeriesForMember(season.seriesId, actingMemberId)
+        return seasonRepository.listReviews(seasonId)
     }
 
     private fun requireClubSeriesAccess(seriesId: Uuid, actingMemberId: Uuid) =

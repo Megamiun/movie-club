@@ -94,20 +94,24 @@ fun Route.movieRoutes(movieService: MovieService, watchlistService: WatchlistSer
 
         patch("/movies/{movieId}/review/quality") {
             val body = call.receive<RateMovieOptionRequest>()
+            val actingMemberId = call.actingMemberId()
             val review = movieService.rateQuality(
                 call.uuidPathParam("movieId"),
-                call.actingMemberId(),
+                actingMemberId,
                 body.optionId?.toUuidOrBadRequest(),
+                body.memberId?.toUuidOrBadRequest() ?: actingMemberId,
             )
             call.respond(review.toResponse())
         }
 
         patch("/movies/{movieId}/review/sentiment") {
             val body = call.receive<RateMovieOptionRequest>()
+            val actingMemberId = call.actingMemberId()
             val review = movieService.rateSentiment(
                 call.uuidPathParam("movieId"),
-                call.actingMemberId(),
+                actingMemberId,
                 body.optionId?.toUuidOrBadRequest(),
+                body.memberId?.toUuidOrBadRequest() ?: actingMemberId,
             )
             call.respond(review.toResponse())
         }

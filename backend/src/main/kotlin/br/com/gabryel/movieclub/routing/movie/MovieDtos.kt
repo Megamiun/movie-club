@@ -45,6 +45,10 @@ internal data class RateMovieRequest(
 @Serializable
 internal data class RateMovieOptionRequest(
     val optionId: String?,
+    // Absent/null means "my own review" -- any club member may target any other member's quality/sentiment pick
+    // (not owner-restricted, see MovieService.rateQuality), so this must stay optional for existing clients that
+    // only ever rated their own.
+    val memberId: String? = null,
 )
 
 @Serializable

@@ -9,8 +9,8 @@ import { clubsApi } from '../api/clubs'
 import { ApiError } from '../api/client'
 import { AsyncState } from '../components/AsyncState'
 import { ImdbLink } from '../components/ImdbLink'
-import { InlineRatingEditor } from '../components/InlineRatingEditor'
 import { LanguagePickerDialog } from '../components/LanguagePickerDialog'
+import { ReviewsList } from '../components/ReviewsList'
 import { useAuth } from '../auth/AuthContext'
 import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
@@ -30,12 +30,17 @@ export function SeriesDetailPage() {
     () => (series ? clubsApi.getRatingScales(series.clubId) : Promise.resolve([])),
     [series?.clubId],
   )
-  const { data: myReview, reload: reloadMyReview } = useAsync(() => seriesApi.getMyReview(seriesId!), [seriesId])
+  const { data: reviews, reload: reloadReviews, silentReload: silentReloadReviews } = useAsync(
+    () => seriesApi.listReviews(seriesId!),
+    [seriesId],
+  )
+  const myReview = reviews?.find((r) => r.memberId === viewer?.id)
   useSmartPolling(() => {
     silentReload()
     silentReloadSeasons()
     silentReloadClub()
     silentReloadScales()
+    silentReloadReviews()
   }, 7500)
 
   const [customTitle, setCustomTitle] = useState('')
@@ -83,23 +88,24 @@ export function SeriesDetailPage() {
     }
   }
 
-  // Series only has the combined PUT (no split quality/sentiment PATCH like Movie/Episode -- CLAUDE.md's
-  // RatingScale section notes it was never added since nothing rated Series/Season inline the way the Meetings
-  // table does Movie/Episode), so every save has to pass the *other* two fields through unchanged to avoid
+  // Any club member may correct any other member's quality/sentiment pick (see SeriesService.rateQuality's own
+  // doc comment) -- memberId is whichever ReviewsList row was clicked, not always the viewer's own.
+  const handleSaveQuality = async (memberId: string, optionId: string | null) => {
+    await seriesApi.rateQuality(seriesId!, optionId, memberId)
+    reloadReviews()
+  }
+
+  const handleSaveSentiment = async (memberId: string, optionId: string | null) => {
+    await seriesApi.rateSentiment(seriesId!, optionId, memberId)
+    reloadReviews()
+  }
+
+  // Comment stays self-only (no targetMemberId) -- the combined PUT is still the only endpoint that can touch a
+  // comment at all, so this passes the viewer's *current* quality/sentiment through unchanged to avoid
   // clobbering them.
-  const handleSaveQuality = async (optionId: string | null) => {
-    await seriesApi.rate(seriesId!, optionId ?? undefined, myReview?.sentimentOptionId ?? undefined, myReview?.comment ?? undefined)
-    reloadMyReview()
-  }
-
-  const handleSaveSentiment = async (optionId: string | null) => {
-    await seriesApi.rate(seriesId!, myReview?.qualityOptionId ?? undefined, optionId ?? undefined, myReview?.comment ?? undefined)
-    reloadMyReview()
-  }
-
   const handleSaveComment = async (comment: string | null) => {
     await seriesApi.rate(seriesId!, myReview?.qualityOptionId ?? undefined, myReview?.sentimentOptionId ?? undefined, comment ?? undefined)
-    reloadMyReview()
+    reloadReviews()
   }
 
   const handleImportSeasons = async () => {
@@ -185,18 +191,15 @@ export function SeriesDetailPage() {
             </Stack>
 
             <Typography variant="subtitle1" gutterBottom>
-              Your rating
+              Reviews
             </Typography>
-            <InlineRatingEditor
+            <ReviewsList
+              reviews={reviews ?? []}
               scales={scales ?? []}
-              memberName={viewer?.name ?? ''}
-              memberColor={club?.members.find((m) => m.memberId === viewer?.id)?.color}
-              qualityOptionId={myReview?.qualityOptionId ?? null}
-              sentimentOptionId={myReview?.sentimentOptionId ?? null}
-              editable
+              members={club?.members ?? []}
+              viewerMemberId={viewer?.id}
               onSaveQuality={handleSaveQuality}
               onSaveSentiment={handleSaveSentiment}
-              initialComment={myReview?.comment}
               onSaveComment={handleSaveComment}
             />
 

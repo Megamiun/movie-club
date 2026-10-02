@@ -22,11 +22,13 @@ export const moviesApi = {
   rate: (movieId: string, qualityOptionId?: string, sentimentOptionId?: string, comment?: string) =>
     api.put<MovieReview>(`/movies/${movieId}/review`, { qualityOptionId, sentimentOptionId, comment }),
 
-  rateQuality: (movieId: string, optionId: string | null) =>
-    api.patch<MovieReview>(`/movies/${movieId}/review/quality`, { optionId }),
+  // targetMemberId (defaults to the viewer's own) lets any club member correct any other member's quality/
+  // sentiment pick -- see MovieService.rateQuality's own doc comment.
+  rateQuality: (movieId: string, optionId: string | null, targetMemberId?: string) =>
+    api.patch<MovieReview>(`/movies/${movieId}/review/quality`, { optionId, memberId: targetMemberId }),
 
-  rateSentiment: (movieId: string, optionId: string | null) =>
-    api.patch<MovieReview>(`/movies/${movieId}/review/sentiment`, { optionId }),
+  rateSentiment: (movieId: string, optionId: string | null, targetMemberId?: string) =>
+    api.patch<MovieReview>(`/movies/${movieId}/review/sentiment`, { optionId, memberId: targetMemberId }),
 
   listReviews: (movieId: string) => api.get<MovieReview[]>(`/movies/${movieId}/reviews`),
 }

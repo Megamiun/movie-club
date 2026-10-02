@@ -338,6 +338,36 @@ class MovieServiceTest {
     }
 
     @Test
+    fun `rateQuality writes to a different target member's review when one is given`() {
+        val movieId = Uuid.random()
+        val optionId = Uuid.random()
+        val targetMemberId = Uuid.random()
+        every { movieRepository.findById(movieId) } returns movie(id = movieId)
+        every { meetingRepository.findById(meetingId) } returns meeting()
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.requireMembership(clubId, targetMemberId) } returns membership(memberId = targetMemberId)
+        every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
+
+        val review = MovieReviewRow(movieId, targetMemberId, qualityOptionId = optionId)
+        every { movieRepository.updateReviewQuality(movieId, targetMemberId, optionId) } returns review
+
+        assertEquals(review, movieService.rateQuality(movieId, memberId, optionId, targetMemberId))
+    }
+
+    @Test
+    fun `rateQuality throws ForbiddenException when the target member isn't in the club`() {
+        val movieId = Uuid.random()
+        val optionId = Uuid.random()
+        val targetMemberId = Uuid.random()
+        every { movieRepository.findById(movieId) } returns movie(id = movieId)
+        every { meetingRepository.findById(meetingId) } returns meeting()
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.requireMembership(clubId, targetMemberId) } throws ForbiddenException("Not a member of this club")
+
+        assertFailsWith<ForbiddenException> { movieService.rateQuality(movieId, memberId, optionId, targetMemberId) }
+    }
+
+    @Test
     fun `updateDisplayTitle throws BadRequestException when CUSTOM has no title`() {
         val movieId = Uuid.random()
         every { movieRepository.findById(movieId) } returns movie(id = movieId)
@@ -373,7 +403,8 @@ class MovieServiceTest {
 
     private fun meeting(id: Uuid = meetingId, clubId: Uuid = this.clubId) = MeetingRow(id, clubId, LocalDate(2026, 1, 5))
 
-    private fun membership(clubId: Uuid = this.clubId) = ClubMembershipRow(clubId, memberId, MEMBER, 0, Clock.System.now())
+    private fun membership(clubId: Uuid = this.clubId, memberId: Uuid = this.memberId) =
+        ClubMembershipRow(clubId, memberId, MEMBER, 0, Clock.System.now())
 
     private fun movie(id: Uuid = Uuid.random(), meetingId: Uuid = this.meetingId) = MovieRow(
         id = id,

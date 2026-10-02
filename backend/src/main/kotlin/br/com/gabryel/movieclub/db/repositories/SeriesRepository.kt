@@ -78,6 +78,14 @@ interface SeriesRepository {
 
     fun findReview(seriesId: Uuid, memberId: Uuid): SeriesReviewRow?
 
+    /** Same atomic-upsert shape as [br.com.gabryel.movieclub.db.repositories.MovieRepository.updateReviewQuality],
+     * for the same reason -- two independent, unsequenced quality/sentiment PATCHes on a first-time rating must
+     * never race on the insert. */
+    fun updateReviewQuality(seriesId: Uuid, memberId: Uuid, qualityOptionId: Uuid?): SeriesReviewRow
+
+    /** Same as [updateReviewQuality], for [sentimentOptionId] instead. */
+    fun updateReviewSentiment(seriesId: Uuid, memberId: Uuid, sentimentOptionId: Uuid?): SeriesReviewRow
+
     fun listReviews(seriesId: Uuid): List<SeriesReviewRow>
 
     /** Repoints every review currently using [oldOptionId] (as either its quality or sentiment choice, whichever

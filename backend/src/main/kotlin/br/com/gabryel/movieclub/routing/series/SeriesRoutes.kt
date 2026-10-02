@@ -107,6 +107,35 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
             call.respond(review.toResponse())
         }
 
+        patch("/series/{seriesId}/review/quality") {
+            val body = call.receive<RateOptionRequest>()
+            val actingMemberId = call.actingMemberId()
+            val review = seriesService.rateQuality(
+                call.uuidPathParam("seriesId"),
+                actingMemberId,
+                body.optionId?.toUuidOrBadRequest(),
+                body.memberId?.toUuidOrBadRequest() ?: actingMemberId,
+            )
+            call.respond(review.toResponse())
+        }
+
+        patch("/series/{seriesId}/review/sentiment") {
+            val body = call.receive<RateOptionRequest>()
+            val actingMemberId = call.actingMemberId()
+            val review = seriesService.rateSentiment(
+                call.uuidPathParam("seriesId"),
+                actingMemberId,
+                body.optionId?.toUuidOrBadRequest(),
+                body.memberId?.toUuidOrBadRequest() ?: actingMemberId,
+            )
+            call.respond(review.toResponse())
+        }
+
+        get("/series/{seriesId}/reviews") {
+            val reviews = seriesService.listReviews(call.uuidPathParam("seriesId"), call.actingMemberId())
+            call.respond(reviews.map { it.toResponse() })
+        }
+
         post("/series/{seriesId}/seasons") {
             val body = call.receive<AddSeasonRequest>()
             val season =
@@ -144,6 +173,35 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
         get("/seasons/{seasonId}/review") {
             val review = seasonService.findReview(call.uuidPathParam("seasonId"), call.actingMemberId())
             call.respond(review.toResponse())
+        }
+
+        patch("/seasons/{seasonId}/review/quality") {
+            val body = call.receive<RateOptionRequest>()
+            val actingMemberId = call.actingMemberId()
+            val review = seasonService.rateQuality(
+                call.uuidPathParam("seasonId"),
+                actingMemberId,
+                body.optionId?.toUuidOrBadRequest(),
+                body.memberId?.toUuidOrBadRequest() ?: actingMemberId,
+            )
+            call.respond(review.toResponse())
+        }
+
+        patch("/seasons/{seasonId}/review/sentiment") {
+            val body = call.receive<RateOptionRequest>()
+            val actingMemberId = call.actingMemberId()
+            val review = seasonService.rateSentiment(
+                call.uuidPathParam("seasonId"),
+                actingMemberId,
+                body.optionId?.toUuidOrBadRequest(),
+                body.memberId?.toUuidOrBadRequest() ?: actingMemberId,
+            )
+            call.respond(review.toResponse())
+        }
+
+        get("/seasons/{seasonId}/reviews") {
+            val reviews = seasonService.listReviews(call.uuidPathParam("seasonId"), call.actingMemberId())
+            call.respond(reviews.map { it.toResponse() })
         }
 
         post("/seasons/{seasonId}/episodes") {
@@ -200,20 +258,24 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
 
         patch("/episodes/{episodeId}/review/quality") {
             val body = call.receive<RateOptionRequest>()
+            val actingMemberId = call.actingMemberId()
             val review = episodeService.rateQuality(
                 call.uuidPathParam("episodeId"),
-                call.actingMemberId(),
+                actingMemberId,
                 body.optionId?.toUuidOrBadRequest(),
+                body.memberId?.toUuidOrBadRequest() ?: actingMemberId,
             )
             call.respond(review.toResponse())
         }
 
         patch("/episodes/{episodeId}/review/sentiment") {
             val body = call.receive<RateOptionRequest>()
+            val actingMemberId = call.actingMemberId()
             val review = episodeService.rateSentiment(
                 call.uuidPathParam("episodeId"),
-                call.actingMemberId(),
+                actingMemberId,
                 body.optionId?.toUuidOrBadRequest(),
+                body.memberId?.toUuidOrBadRequest() ?: actingMemberId,
             )
             call.respond(review.toResponse())
         }

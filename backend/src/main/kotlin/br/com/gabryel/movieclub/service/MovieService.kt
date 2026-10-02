@@ -218,18 +218,29 @@ class MovieService(
 
     /** Sets only the quality rating, leaving sentiment/comment untouched -- see
      * [MovieRepository.updateReviewQuality] for why this is safe against a concurrent [rateSentiment] call on the
-     * same review, unlike [rate], which always overwrites all three fields together. */
-    fun rateQuality(movieId: Uuid, actingMemberId: Uuid, qualityOptionId: Uuid?): MovieReviewRow {
+     * same review, unlike [rate], which always overwrites all three fields together. [targetMemberId] (defaults
+     * to [actingMemberId]) is deliberately not restricted to the acting member -- any club member may correct any
+     * other member's quality/sentiment pick, the same "not owner-restricted" posture [WatchlistService.addEntry]
+     * already documents for its own [targetMemberId]. [rate] (comment-inclusive) is *not* given the same
+     * parameter -- that's what keeps comments self-only without a separate guard. */
+    fun rateQuality(movieId: Uuid, actingMemberId: Uuid, qualityOptionId: Uuid?, targetMemberId: Uuid = actingMemberId): MovieReviewRow {
         val clubId = requireMovieClub(movieId, actingMemberId)
+        if (targetMemberId != actingMemberId) clubService.requireMembership(clubId, targetMemberId)
         if (qualityOptionId != null) clubService.validateRatingOption(clubId, qualityOptionId, QUALITY)
-        return movieRepository.updateReviewQuality(movieId, actingMemberId, qualityOptionId)
+        return movieRepository.updateReviewQuality(movieId, targetMemberId, qualityOptionId)
     }
 
     /** Same as [rateQuality], for the sentiment rating instead. */
-    fun rateSentiment(movieId: Uuid, actingMemberId: Uuid, sentimentOptionId: Uuid?): MovieReviewRow {
+    fun rateSentiment(
+        movieId: Uuid,
+        actingMemberId: Uuid,
+        sentimentOptionId: Uuid?,
+        targetMemberId: Uuid = actingMemberId,
+    ): MovieReviewRow {
         val clubId = requireMovieClub(movieId, actingMemberId)
+        if (targetMemberId != actingMemberId) clubService.requireMembership(clubId, targetMemberId)
         if (sentimentOptionId != null) clubService.validateRatingOption(clubId, sentimentOptionId, SENTIMENT)
-        return movieRepository.updateReviewSentiment(movieId, actingMemberId, sentimentOptionId)
+        return movieRepository.updateReviewSentiment(movieId, targetMemberId, sentimentOptionId)
     }
 
     private fun requireMovieClub(movieId: Uuid, actingMemberId: Uuid): Uuid {

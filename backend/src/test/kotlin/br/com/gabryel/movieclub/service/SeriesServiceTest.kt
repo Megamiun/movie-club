@@ -246,6 +246,34 @@ class SeriesServiceTest {
     }
 
     @Test
+    fun `rateQuality writes to a different target member's review when one is given`() {
+        val seriesId = Uuid.random()
+        val globalSeriesId = Uuid.random()
+        val optionId = Uuid.random()
+        val targetMemberId = Uuid.random()
+        every { seriesRepository.findById(seriesId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.requireMembership(clubId, targetMemberId) } returns membership(memberId = targetMemberId)
+        every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
+        val review = SeriesReviewRow(globalSeriesId, targetMemberId, qualityOptionId = optionId)
+        every { seriesRepository.updateReviewQuality(globalSeriesId, targetMemberId, optionId) } returns review
+
+        assertEquals(review, seriesService.rateQuality(seriesId, memberId, optionId, targetMemberId))
+    }
+
+    @Test
+    fun `rateQuality throws ForbiddenException when the target member isn't in the club`() {
+        val seriesId = Uuid.random()
+        val optionId = Uuid.random()
+        val targetMemberId = Uuid.random()
+        every { seriesRepository.findById(seriesId) } returns series(id = seriesId)
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.requireMembership(clubId, targetMemberId) } throws ForbiddenException("Not a member of this club")
+
+        assertFailsWith<ForbiddenException> { seriesService.rateQuality(seriesId, memberId, optionId, targetMemberId) }
+    }
+
+    @Test
     fun `findReview returns the acting member's existing review`() {
         val seriesId = Uuid.random()
         val globalSeriesId = Uuid.random()
@@ -775,7 +803,7 @@ class SeriesServiceTest {
         assertFailsWith<ForbiddenException> { seriesService.listReviews(seriesId, memberId) }
     }
 
-    private fun membership() = ClubMembershipRow(clubId, memberId, MEMBER, 0, Clock.System.now())
+    private fun membership(memberId: Uuid = this.memberId) = ClubMembershipRow(clubId, memberId, MEMBER, 0, Clock.System.now())
 
     private fun series(id: Uuid = Uuid.random(), globalSeriesId: Uuid = Uuid.random()) = SeriesRow(
         id = id,

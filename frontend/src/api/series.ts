@@ -27,9 +27,19 @@ export const seriesApi = {
   rate: (seriesId: string, qualityOptionId?: string, sentimentOptionId?: string, comment?: string) =>
     api.put<SeriesReview>(`/series/${seriesId}/review`, { qualityOptionId, sentimentOptionId, comment }),
 
+  // targetMemberId (defaults to the viewer's own) lets any club member correct any other member's quality/
+  // sentiment pick -- see SeriesService.rateQuality's own doc comment.
+  rateQuality: (seriesId: string, optionId: string | null, targetMemberId?: string) =>
+    api.patch<SeriesReview>(`/series/${seriesId}/review/quality`, { optionId, memberId: targetMemberId }),
+
+  rateSentiment: (seriesId: string, optionId: string | null, targetMemberId?: string) =>
+    api.patch<SeriesReview>(`/series/${seriesId}/review/sentiment`, { optionId, memberId: targetMemberId }),
+
   // Always 200 with a review-shaped object (all fields null when the viewer hasn't rated yet), never a 404 --
   // see SeriesService.findReview's own doc comment.
   getMyReview: (seriesId: string) => api.get<SeriesReview>(`/series/${seriesId}/review`),
+
+  listReviews: (seriesId: string) => api.get<SeriesReview[]>(`/series/${seriesId}/reviews`),
 
   listSeasons: (seriesId: string) => api.get<Season[]>(`/series/${seriesId}/seasons`),
 
@@ -47,7 +57,15 @@ export const seasonsApi = {
   rate: (seasonId: string, qualityOptionId?: string, sentimentOptionId?: string, comment?: string) =>
     api.put<SeasonReview>(`/seasons/${seasonId}/review`, { qualityOptionId, sentimentOptionId, comment }),
 
+  rateQuality: (seasonId: string, optionId: string | null, targetMemberId?: string) =>
+    api.patch<SeasonReview>(`/seasons/${seasonId}/review/quality`, { optionId, memberId: targetMemberId }),
+
+  rateSentiment: (seasonId: string, optionId: string | null, targetMemberId?: string) =>
+    api.patch<SeasonReview>(`/seasons/${seasonId}/review/sentiment`, { optionId, memberId: targetMemberId }),
+
   getMyReview: (seasonId: string) => api.get<SeasonReview>(`/seasons/${seasonId}/review`),
+
+  listReviews: (seasonId: string) => api.get<SeasonReview[]>(`/seasons/${seasonId}/reviews`),
 
   listEpisodes: (seasonId: string) => api.get<Episode[]>(`/seasons/${seasonId}/episodes`),
 
@@ -75,11 +93,11 @@ export const episodesApi = {
   rate: (episodeId: string, qualityOptionId?: string, sentimentOptionId?: string, comment?: string) =>
     api.put<EpisodeReview>(`/episodes/${episodeId}/review`, { qualityOptionId, sentimentOptionId, comment }),
 
-  rateQuality: (episodeId: string, optionId: string | null) =>
-    api.patch<EpisodeReview>(`/episodes/${episodeId}/review/quality`, { optionId }),
+  rateQuality: (episodeId: string, optionId: string | null, targetMemberId?: string) =>
+    api.patch<EpisodeReview>(`/episodes/${episodeId}/review/quality`, { optionId, memberId: targetMemberId }),
 
-  rateSentiment: (episodeId: string, optionId: string | null) =>
-    api.patch<EpisodeReview>(`/episodes/${episodeId}/review/sentiment`, { optionId }),
+  rateSentiment: (episodeId: string, optionId: string | null, targetMemberId?: string) =>
+    api.patch<EpisodeReview>(`/episodes/${episodeId}/review/sentiment`, { optionId, memberId: targetMemberId }),
 
   getMyReview: (episodeId: string) => api.get<EpisodeReview>(`/episodes/${episodeId}/review`),
 

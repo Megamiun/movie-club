@@ -421,6 +421,35 @@ class EpisodeServiceTest {
     }
 
     @Test
+    fun `rateQuality writes to a different target member's review when one is given`() {
+        val episodeId = Uuid.random()
+        val optionId = Uuid.random()
+        val targetMemberId = Uuid.random()
+        every { episodeRepository.findById(episodeId) } returns episode(episodeId)
+        every { seasonRepository.findById(seasonId) } returns SeasonRow(seasonId, globalSeriesId, 1)
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
+        every { clubService.requireMembership(clubId, targetMemberId) } returns membership(memberId = targetMemberId)
+        every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
+        val review = EpisodeReviewRow(episodeId, targetMemberId, qualityOptionId = optionId)
+        every { episodeRepository.updateReviewQuality(episodeId, targetMemberId, optionId) } returns review
+
+        assertEquals(review, episodeService.rateQuality(episodeId, memberId, optionId, targetMemberId))
+    }
+
+    @Test
+    fun `rateQuality throws ForbiddenException when the target member isn't in the club`() {
+        val episodeId = Uuid.random()
+        val optionId = Uuid.random()
+        val targetMemberId = Uuid.random()
+        every { episodeRepository.findById(episodeId) } returns episode(episodeId)
+        every { seasonRepository.findById(seasonId) } returns SeasonRow(seasonId, globalSeriesId, 1)
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
+        every { clubService.requireMembership(clubId, targetMemberId) } throws ForbiddenException("Not a member of this club")
+
+        assertFailsWith<ForbiddenException> { episodeService.rateQuality(episodeId, memberId, optionId, targetMemberId) }
+    }
+
+    @Test
     fun `findReview returns the acting member's existing review`() {
         val episodeId = Uuid.random()
         every { episodeRepository.findById(episodeId) } returns episode(episodeId)
@@ -445,7 +474,7 @@ class EpisodeServiceTest {
 
     private fun episode(id: Uuid = Uuid.random()) = EpisodeRow(id = id, seasonId = seasonId, number = 1, title = "Pilot")
 
-    private fun membership() = ClubMembershipRow(clubId, memberId, MEMBER, 0, Clock.System.now())
+    private fun membership(memberId: Uuid = this.memberId) = ClubMembershipRow(clubId, memberId, MEMBER, 0, Clock.System.now())
 
     private fun series() = SeriesRow(
         id = seriesId,
