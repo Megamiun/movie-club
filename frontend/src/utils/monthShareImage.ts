@@ -7,6 +7,10 @@ const GAP = 24
 const MAX_ROW_GAP = 150
 const CORNER_RADIUS = 16
 const HEADER_HEIGHT = 96
+/** Extra clearance above the header label, separate from `PADDING` (which also drives the grid's side/bottom
+ * margins) -- Instagram's own sticker tray (e.g. the music sticker) defaults to sitting near the top of a shared
+ * Story image and was covering the month/year label at the old, smaller top offset. */
+const TOP_MARGIN = 160
 
 /** Renders a poster grid (no per-poster title/date text, no club branding -- just the month/year label at top and
  * the art) into a 1080x1920 PNG, Instagram Stories' own aspect ratio (9:16). Posters keep a consistent size and
@@ -38,12 +42,12 @@ export async function generateMonthShareImage(posterUrls: string[], label: strin
   ctx.font = '600 52px system-ui, -apple-system, "Segoe UI", sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(label, IMAGE_WIDTH / 2, PADDING + HEADER_HEIGHT / 2)
+  ctx.fillText(label, IMAGE_WIDTH / 2, TOP_MARGIN + HEADER_HEIGHT / 2)
 
   const images = await Promise.all(posterUrls.map(loadImage))
 
   const columns = columnsFor(images.length)
-  const gridTopPadding = PADDING + HEADER_HEIGHT
+  const gridTopPadding = TOP_MARGIN + HEADER_HEIGHT
   const availableWidth = IMAGE_WIDTH - PADDING * 2
   const availableHeight = IMAGE_HEIGHT - gridTopPadding - PADDING
   let tileWidth = (availableWidth - GAP * (columns - 1)) / columns

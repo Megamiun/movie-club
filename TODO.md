@@ -1,5 +1,24 @@
 # TODO
 
+- [ ] Allow to associate emojis to ratings
+
+- [ ] Change Image Export:
+  - [ ] If on mobile, prefer the default share menu, with direct link to platforms — already implemented
+    (`CalendarPage.handleShare` tries `navigator.share`/`canShare` with the generated file, falling back to a
+    plain download). Confirmed on Android Firefox the fallback (download dialog) is what actually fires, because
+    that browser doesn't support file sharing via the Web Share API yet (behind a flag / unimplemented, unlike
+    Chrome Android and Safari iOS) — not a bug in our code, nothing to fix here short of Firefox adding support.
+  - [x] Add some margin above, adding music hides the month header in Instagram — split the old single `PADDING`
+    constant's top-margin role into a dedicated `TOP_MARGIN` (160px, up from the old 60px), used only for the
+    space above the header label/grid, leaving the side/bottom margins (`PADDING`) unchanged.
+  - [ ] Add emojis of your review to the top right of the movie poster. Half of the emoji will be outside the poster
+
+- [ ] Add a public visualization view, where we can turn certain thing public for a club
+  - [ ] like overview, meetings, watchlist and calendar
+  - [ ] with granularity of what is public, such as:
+    - [ ] if a member allows their reviews as publicly viewable
+    - [ ] if the club is publicly viewable
+
 - [x] Added a "← Back to watchlist" link on the meeting detail page, next to the existing "← Back to meetings" one.
 - [x] Moved the watch-link input onto its own line in the add/edit movie form so it's not cramped on narrow
   screens.
