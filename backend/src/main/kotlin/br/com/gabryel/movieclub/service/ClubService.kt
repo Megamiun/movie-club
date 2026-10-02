@@ -201,10 +201,16 @@ class ClubService(
         optionId: Uuid,
         label: String? = null,
         color: String? = null,
+        emoji: String? = null,
     ): RatingOptionRow {
         requireAdmin(clubId, actingMemberId)
         val option = requireClubOption(clubId, optionId)
-        return ratingScaleRepository.updateOption(optionId, label ?: option.label, color ?: option.color)
+        return ratingScaleRepository.updateOption(
+            optionId,
+            label ?: option.label,
+            color ?: option.color,
+            emoji ?: option.emoji,
+        )
     }
 
     fun updateRatingOptionOrder(clubId: Uuid, actingMemberId: Uuid, scaleId: Uuid, orderedOptionIds: List<Uuid>) {
@@ -219,13 +225,20 @@ class ClubService(
         assignContiguousPositions(orderedOptionIds)
     }
 
-    fun createRatingOption(clubId: Uuid, actingMemberId: Uuid, scaleId: Uuid, label: String, color: String): RatingOptionRow {
+    fun createRatingOption(
+        clubId: Uuid,
+        actingMemberId: Uuid,
+        scaleId: Uuid,
+        label: String,
+        color: String,
+        emoji: String? = null,
+    ): RatingOptionRow {
         requireAdmin(clubId, actingMemberId)
         if (ratingScaleRepository.findScales(clubId).none { it.id == scaleId })
             throw BadRequestException("Rating scale does not belong to this club")
 
         val position = ratingScaleRepository.findOptions(scaleId).size
-        return ratingScaleRepository.createOption(scaleId, label, position, color)
+        return ratingScaleRepository.createOption(scaleId, label, position, color, emoji)
     }
 
     /** Deleting an option would otherwise leave any review that already used it pointing at a dangling id, so a

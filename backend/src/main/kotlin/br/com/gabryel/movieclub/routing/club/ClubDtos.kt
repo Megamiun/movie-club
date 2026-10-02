@@ -65,6 +65,7 @@ internal data class RatingOptionResponse(
     val label: String,
     val position: Int,
     val color: String,
+    val emoji: String? = null,
 )
 
 @Serializable
@@ -78,6 +79,7 @@ internal data class RatingScaleResponse(
 internal data class UpdateRatingOptionRequest(
     val label: String? = null,
     val color: String? = null,
+    val emoji: String? = null,
 )
 
 @Serializable
@@ -89,4 +91,5 @@ internal data class UpdateRatingOptionOrderRequest(
 internal data class CreateRatingOptionRequest(
     val label: String,
     val color: String,
+    val emoji: String? = null,
 )

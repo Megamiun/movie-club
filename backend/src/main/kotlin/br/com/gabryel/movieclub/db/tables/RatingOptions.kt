@@ -7,4 +7,5 @@ object RatingOptions : UuidTable("rating_options") {
     val label = varchar("label", 64)
     val position = integer("position")
     val color = varchar("color", 7)
+    val emoji = varchar("emoji", 16).nullable()
 }

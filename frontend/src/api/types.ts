@@ -91,6 +91,7 @@ export interface RatingOption {
   label: string
   position: number
   color: string
+  emoji?: string | null
 }
 
 export interface RatingScale {

@@ -15,4 +15,5 @@ data class RatingOptionRow(
     val label: String,
     val position: Int,
     val color: String,
+    val emoji: String? = null,
 )

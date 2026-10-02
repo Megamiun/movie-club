@@ -27,14 +27,14 @@ export const clubsApi = {
 
   getRatingScales: (clubId: string) => api.get<RatingScale[]>(`/clubs/${clubId}/rating-scales`),
 
-  updateRatingOption: (clubId: string, optionId: string, body: { label?: string; color?: string }) =>
+  updateRatingOption: (clubId: string, optionId: string, body: { label?: string; color?: string; emoji?: string }) =>
     api.patch<RatingOption>(`/clubs/${clubId}/rating-options/${optionId}`, body),
 
   updateRatingOptionOrder: (clubId: string, scaleId: string, optionIds: string[]) =>
     api.put<void>(`/clubs/${clubId}/rating-scales/${scaleId}/order`, { optionIds }),
 
-  createRatingOption: (clubId: string, scaleId: string, label: string, color: string) =>
-    api.post<RatingOption>(`/clubs/${clubId}/rating-scales/${scaleId}/options`, { label, color }),
+  createRatingOption: (clubId: string, scaleId: string, label: string, color: string, emoji?: string) =>
+    api.post<RatingOption>(`/clubs/${clubId}/rating-scales/${scaleId}/options`, { label, color, emoji }),
 
   deleteRatingOption: (clubId: string, optionId: string, reassignToOptionId: string) =>
     api.delete<void>(

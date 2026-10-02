@@ -1,6 +1,10 @@
 # TODO
 
-- [ ] Allow to associate emojis to ratings
+- [x] Allow to associate emojis to ratings — added an optional `emoji` column on `rating_options` (mirrors how
+  `color` was added: migration, table, repository, service, routing DTOs/routes all the way through), editable
+  next to each option's color/label in `RatingScalesSection`. Deliberately scoped to data + editor only for now —
+  not surfaced as a new Meetings-table fill-content mode; its only consumer right now is the Calendar share-image
+  export below.
 
 - [ ] Change Image Export:
   - [ ] If on mobile, prefer the default share menu, with direct link to platforms — already implemented

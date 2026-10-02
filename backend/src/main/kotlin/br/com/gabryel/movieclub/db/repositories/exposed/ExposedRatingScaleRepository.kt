@@ -26,12 +26,13 @@ class ExposedRatingScaleRepository : RatingScaleRepository {
         toScaleRow(result.resultedValues!!.single())
     }
 
-    override fun createOption(scaleId: Uuid, label: String, position: Int, color: String): RatingOptionRow = transaction {
+    override fun createOption(scaleId: Uuid, label: String, position: Int, color: String, emoji: String?): RatingOptionRow = transaction {
         val result = RatingOptions.insert {
             it[RatingOptions.scaleId] = scaleId
             it[RatingOptions.label] = label
             it[RatingOptions.position] = position
             it[RatingOptions.color] = color
+            it[RatingOptions.emoji] = emoji
         }
         toOptionRow(result.resultedValues!!.single())
     }
@@ -75,10 +76,11 @@ class ExposedRatingScaleRepository : RatingScaleRepository {
             .singleOrNull()
     }
 
-    override fun updateOption(id: Uuid, label: String, color: String): RatingOptionRow = transaction {
+    override fun updateOption(id: Uuid, label: String, color: String, emoji: String?): RatingOptionRow = transaction {
         RatingOptions.update({ RatingOptions.id eq id }) {
             it[RatingOptions.label] = label
             it[RatingOptions.color] = color
+            it[RatingOptions.emoji] = emoji
         }
         findOptionById(id)!!
     }
@@ -106,5 +108,6 @@ class ExposedRatingScaleRepository : RatingScaleRepository {
         label = row[RatingOptions.label],
         position = row[RatingOptions.position],
         color = row[RatingOptions.color],
+        emoji = row[RatingOptions.emoji],
     )
 }

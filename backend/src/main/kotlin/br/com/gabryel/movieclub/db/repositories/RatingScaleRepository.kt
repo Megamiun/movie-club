@@ -8,7 +8,7 @@ import kotlin.uuid.Uuid
 interface RatingScaleRepository {
     fun createScale(clubId: Uuid, type: RatingScaleType): RatingScaleRow
 
-    fun createOption(scaleId: Uuid, label: String, position: Int, color: String): RatingOptionRow
+    fun createOption(scaleId: Uuid, label: String, position: Int, color: String, emoji: String? = null): RatingOptionRow
 
     fun findScales(clubId: Uuid): List<RatingScaleRow>
 
@@ -20,7 +20,7 @@ interface RatingScaleRepository {
 
     fun findOptionByLabel(scaleId: Uuid, label: String): RatingOptionRow?
 
-    fun updateOption(id: Uuid, label: String, color: String): RatingOptionRow
+    fun updateOption(id: Uuid, label: String, color: String, emoji: String? = null): RatingOptionRow
 
     fun updateOptionPosition(id: Uuid, position: Int): RatingOptionRow
 

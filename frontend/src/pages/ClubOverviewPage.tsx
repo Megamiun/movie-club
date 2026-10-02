@@ -341,6 +341,7 @@ function RatingScaleCard({
   const [error, setError] = useState<string | null>(null)
   const [newLabel, setNewLabel] = useState('')
   const [newColor, setNewColor] = useState(hueToPastelHex(0))
+  const [newEmoji, setNewEmoji] = useState('')
 
   const handleMove = async (index: number, direction: -1 | 1) => {
     const target = index + direction
@@ -364,8 +365,9 @@ function RatingScaleCard({
     event.preventDefault()
     setError(null)
     try {
-      await clubsApi.createRatingOption(clubId, scale.id, newLabel, newColor)
+      await clubsApi.createRatingOption(clubId, scale.id, newLabel, newColor, newEmoji.trim() || undefined)
       setNewLabel('')
+      setNewEmoji('')
       onChange()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong')
@@ -400,6 +402,15 @@ function RatingScaleCard({
       <Box component="form" onSubmit={handleAdd} sx={{ mt: 1.5 }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <PastelColorPicker value={newColor} onChange={setNewColor} width={80} height={24} />
+          <TextField
+            size="small"
+            variant="standard"
+            placeholder="🙂"
+            value={newEmoji}
+            onChange={(e) => setNewEmoji(e.target.value)}
+            slotProps={{ htmlInput: { maxLength: 8, 'aria-label': 'Emoji' } }}
+            sx={{ width: 48 }}
+          />
           <TextField
             size="small"
             variant="standard"
@@ -642,15 +653,16 @@ function RatingOptionEditor({
 }) {
   const [label, setLabel] = useState(option.label)
   const [color, setColor] = useState(option.color)
+  const [emoji, setEmoji] = useState(option.emoji ?? '')
   const [error, setError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
 
   const handleBlurSave = async (colorOverride?: string) => {
     const savedColor = colorOverride ?? color
-    if (label === option.label && savedColor === option.color) return
+    if (label === option.label && savedColor === option.color && emoji === (option.emoji ?? '')) return
     setError(null)
     try {
-      await clubsApi.updateRatingOption(clubId, option.id, { label, color: savedColor })
+      await clubsApi.updateRatingOption(clubId, option.id, { label, color: savedColor, emoji })
       onChange()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong')
@@ -660,6 +672,16 @@ function RatingOptionEditor({
   return (
     <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
       <PastelColorPicker value={color} onChange={setColor} onCommit={handleBlurSave} width={100} height={24} />
+      <TextField
+        size="small"
+        variant="standard"
+        value={emoji}
+        onChange={(e) => setEmoji(e.target.value)}
+        onBlur={() => handleBlurSave()}
+        placeholder="🙂"
+        slotProps={{ htmlInput: { maxLength: 8, 'aria-label': 'Emoji' } }}
+        sx={{ width: 48 }}
+      />
       <TextField
         size="small"
         variant="standard"

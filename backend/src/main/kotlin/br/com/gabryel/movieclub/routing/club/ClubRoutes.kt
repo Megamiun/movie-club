@@ -108,7 +108,7 @@ fun Route.clubRoutes(clubService: ClubService) {
                     RatingScaleResponse(
                         scale.id.toString(),
                         scale.type.name,
-                        scale.options.map { RatingOptionResponse(it.id.toString(), it.label, it.position, it.color) },
+                        scale.options.map { RatingOptionResponse(it.id.toString(), it.label, it.position, it.color, it.emoji) },
                     )
                 },
             )
@@ -122,8 +122,9 @@ fun Route.clubRoutes(clubService: ClubService) {
                 call.uuidPathParam("optionId"),
                 body.label,
                 body.color,
+                body.emoji,
             )
-            call.respond(RatingOptionResponse(option.id.toString(), option.label, option.position, option.color))
+            call.respond(RatingOptionResponse(option.id.toString(), option.label, option.position, option.color, option.emoji))
         }
 
         post("/clubs/{clubId}/rating-scales/{scaleId}/options") {
@@ -134,8 +135,12 @@ fun Route.clubRoutes(clubService: ClubService) {
                 call.uuidPathParam("scaleId"),
                 body.label,
                 body.color,
+                body.emoji,
             )
-            call.respond(Created, RatingOptionResponse(option.id.toString(), option.label, option.position, option.color))
+            call.respond(
+                Created,
+                RatingOptionResponse(option.id.toString(), option.label, option.position, option.color, option.emoji),
+            )
         }
 
         delete("/clubs/{clubId}/rating-options/{optionId}") {
