@@ -26,6 +26,12 @@ interface ClubRepository {
 
     fun updateColor(clubId: Uuid, memberId: Uuid, color: String): ClubMembershipRow
 
+    fun updatePublicVisibility(clubId: Uuid, isPubliclyViewable: Boolean): ClubRow
+
+    fun updateReviewsPublic(clubId: Uuid, memberId: Uuid, reviewsPublic: Boolean): ClubMembershipRow
+
+    fun updateWatchlistPublic(clubId: Uuid, memberId: Uuid, watchlistPublic: Boolean): ClubMembershipRow
+
     fun countAdmins(clubId: Uuid): Int
 
     fun removeMember(clubId: Uuid, memberId: Uuid)

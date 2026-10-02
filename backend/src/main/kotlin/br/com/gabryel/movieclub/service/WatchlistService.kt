@@ -95,6 +95,15 @@ class WatchlistService(
         return enrichCatalogTitles(watchlistRepository.listByClub(clubId))
     }
 
+    /** Public-visualization variant of [listEntries] -- no membership check (the caller, [PublicClubService],
+     * already gates the whole request on [ClubService.requirePubliclyViewable]), pre-filtered to just the member
+     * ids the caller has determined are opted into [br.com.gabryel.movieclub.db.repositories.dto.ClubMembershipRow.watchlistPublic].
+     * Reuses [enrichCatalogTitles] rather than duplicating it. */
+    suspend fun listPublicEntries(clubId: Uuid, memberIds: Set<Uuid>): List<WatchlistEntryRow> {
+        if (memberIds.isEmpty()) return emptyList()
+        return enrichCatalogTitles(watchlistRepository.listByClub(clubId).filter { it.memberId in memberIds })
+    }
+
     /** Moves [entryId] directly to [targetPosition] (a 0-based index into its own owner's list, clamped to that
      * list's bounds) in one call -- among entries of the same [WatchlistEntryRow.memberId] only (movies and series
      * share one mixed, ordered list per member, not separate ones by type -- see `WatchlistPage`). Every sibling

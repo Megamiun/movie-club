@@ -1,22 +1,26 @@
 import AddIcon from '@mui/icons-material/Add'
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward'
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
+import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import DeleteIcon from '@mui/icons-material/Delete'
 import {
   Alert,
   Autocomplete,
   Box,
   Button,
+  Checkbox,
   Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   IconButton,
   MenuItem,
   Paper,
   Select,
   Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -48,11 +52,84 @@ export function ClubOverviewPage() {
 
   return (
     <Stack spacing={4}>
+      <PublicVisibilitySection club={club} onChange={silentReload} />
       <MembersSection club={club} refresh={reload} refreshColor={silentReload} />
       <RotationSection club={club} />
       <RatingScalesSection clubId={club.id} />
       <LanguagePreferencesSection club={club} onChange={silentReload} />
     </Stack>
+  )
+}
+
+/** Admin-only "make this club publicly viewable" switch -- immediate PATCH on toggle, same silent-reload pattern
+ * as the member-color editor and language preferences below (no spinner-flash for a single-field save). Shows
+ * the public URL with a copy button once enabled, since that link is the whole point of turning this on. */
+function PublicVisibilitySection({ club, onChange }: { club: ClubDetail; onChange: () => void }) {
+  const { member: me } = useAuth()
+  const myMembership = club.members.find((m) => m.memberId === me?.id)
+  const isAdmin = myMembership?.role === 'ADMIN'
+  const [checked, setChecked] = useState(club.isPubliclyViewable)
+  const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    setChecked(club.isPubliclyViewable)
+  }, [club.isPubliclyViewable])
+
+  if (!isAdmin) return null
+
+  const publicUrl = `${window.location.origin}/public/${club.id}`
+
+  const handleChange = async (value: boolean) => {
+    setChecked(value)
+    setError(null)
+    try {
+      await clubsApi.updatePublicVisibility(club.id, value)
+      onChange()
+    } catch (err) {
+      setChecked(club.isPubliclyViewable)
+      setError(err instanceof ApiError ? err.message : 'Something went wrong')
+    }
+  }
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(publicUrl)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  return (
+    <Box>
+      <Typography variant="h6" gutterBottom>
+        Public visibility
+      </Typography>
+      {error && (
+        <Alert severity="error" sx={{ mb: 1 }}>
+          {error}
+        </Alert>
+      )}
+      <FormControlLabel
+        control={<Switch checked={checked} onChange={(e) => handleChange(e.target.checked)} />}
+        label="Anyone with the link can view this club's meetings, watchlist, and calendar (read-only)"
+      />
+      {checked && (
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 1 }}>
+          <TextField size="small" value={publicUrl} slotProps={{ input: { readOnly: true } }} sx={{ flexGrow: 1, maxWidth: 480 }} />
+          <IconButton size="small" onClick={handleCopy} title="Copy link">
+            <ContentCopyIcon fontSize="small" />
+          </IconButton>
+          {copied && (
+            <Typography variant="caption" color="success.main">
+              Copied!
+            </Typography>
+          )}
+        </Stack>
+      )}
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+        Each member still chooses, per club, whether their own reviews and watchlist show up there -- see the
+        checkboxes in the Members table below.
+      </Typography>
+    </Box>
   )
 }
 
@@ -135,6 +212,8 @@ function MembersSection({
               <TableCell>Name</TableCell>
               <TableCell>Role</TableCell>
               <TableCell>Rotation position</TableCell>
+              <TableCell align="center">Reviews public</TableCell>
+              <TableCell align="center">Watchlist public</TableCell>
               <TableCell align="right" />
             </TableRow>
           </TableHead>
@@ -158,6 +237,26 @@ function MembersSection({
                   </Select>
                 </TableCell>
                 <TableCell>{m.rotationOrder}</TableCell>
+                <TableCell align="center">
+                  <MemberVisibilityCheckbox
+                    clubId={club.id}
+                    member={m}
+                    field="reviewsPublic"
+                    editable={isAdmin || m.memberId === me?.id}
+                    onChange={refreshColor}
+                    onError={setError}
+                  />
+                </TableCell>
+                <TableCell align="center">
+                  <MemberVisibilityCheckbox
+                    clubId={club.id}
+                    member={m}
+                    field="watchlistPublic"
+                    editable={isAdmin || m.memberId === me?.id}
+                    onChange={refreshColor}
+                    onError={setError}
+                  />
+                </TableCell>
                 <TableCell align="right">
                   <IconButton size="small" onClick={() => handleRemove(m.memberId)} title="Remove member">
                     <DeleteIcon fontSize="small" />
@@ -235,6 +334,47 @@ function MemberColorEditor({
   }
 
   return <PastelColorPicker value={color} onChange={setColor} onCommit={handleChange} width={100} height={24} />
+}
+
+/** One checkbox for either `reviewsPublic` or `watchlistPublic` -- same self-or-admin editability and optimistic-
+ * set/rollback-on-error pattern as [MemberColorEditor] above, just toggling a boolean PATCH instead of a color. */
+function MemberVisibilityCheckbox({
+  clubId,
+  member,
+  field,
+  editable,
+  onChange,
+  onError,
+}: {
+  clubId: string
+  member: ClubMember
+  field: 'reviewsPublic' | 'watchlistPublic'
+  editable: boolean
+  onChange: () => void
+  onError: (message: string) => void
+}) {
+  const [checked, setChecked] = useState(member[field])
+
+  const handleChange = async (value: boolean) => {
+    setChecked(value)
+    try {
+      if (field === 'reviewsPublic') await clubsApi.updateReviewsPublic(clubId, member.memberId, value)
+      else await clubsApi.updateWatchlistPublic(clubId, member.memberId, value)
+      onChange()
+    } catch (err) {
+      setChecked(member[field])
+      onError(err instanceof ApiError ? err.message : 'Something went wrong')
+    }
+  }
+
+  return (
+    <Checkbox
+      size="small"
+      checked={checked}
+      disabled={!editable}
+      onChange={(e) => handleChange(e.target.checked)}
+    />
+  )
 }
 
 function RotationSection({ club }: { club: ClubDetail }) {

@@ -8,6 +8,7 @@ import br.com.gabryel.movieclub.routing.uuidPathParam
 import br.com.gabryel.movieclub.service.ClubDetail
 import br.com.gabryel.movieclub.service.ClubMemberDetail
 import br.com.gabryel.movieclub.service.ClubService
+import br.com.gabryel.movieclub.service.RatingScaleWithOptions
 import io.ktor.http.HttpStatusCode.Companion.Created
 import io.ktor.http.HttpStatusCode.Companion.NoContent
 import io.ktor.server.auth.authenticate
@@ -71,6 +72,32 @@ fun Route.clubRoutes(clubService: ClubService) {
             call.respond(membership.toResponse())
         }
 
+        patch("/clubs/{clubId}/public-visibility") {
+            val body = call.receive<UpdatePublicVisibilityRequest>()
+            val club = clubService.updatePublicVisibility(
+                call.uuidPathParam("clubId"),
+                call.actingMemberId(),
+                body.isPubliclyViewable,
+            )
+            call.respond(club.toDetailResponse())
+        }
+
+        patch("/clubs/{clubId}/members/{memberId}/reviews-public") {
+            val clubId = call.uuidPathParam("clubId")
+            val targetMemberId = call.uuidPathParam("memberId")
+            val body = call.receive<UpdateReviewsPublicRequest>()
+            val membership = clubService.updateReviewsPublic(clubId, call.actingMemberId(), targetMemberId, body.reviewsPublic)
+            call.respond(membership.toResponse())
+        }
+
+        patch("/clubs/{clubId}/members/{memberId}/watchlist-public") {
+            val clubId = call.uuidPathParam("clubId")
+            val targetMemberId = call.uuidPathParam("memberId")
+            val body = call.receive<UpdateWatchlistPublicRequest>()
+            val membership = clubService.updateWatchlistPublic(clubId, call.actingMemberId(), targetMemberId, body.watchlistPublic)
+            call.respond(membership.toResponse())
+        }
+
         delete("/clubs/{clubId}/members/{memberId}") {
             val clubId = call.uuidPathParam("clubId")
             val targetMemberId = call.uuidPathParam("memberId")
@@ -103,15 +130,7 @@ fun Route.clubRoutes(clubService: ClubService) {
         get("/clubs/{clubId}/rating-scales") {
             val clubId = call.uuidPathParam("clubId")
             val scales = clubService.getRatingScales(clubId, call.actingMemberId())
-            call.respond(
-                scales.map { scale ->
-                    RatingScaleResponse(
-                        scale.id.toString(),
-                        scale.type.name,
-                        scale.options.map { RatingOptionResponse(it.id.toString(), it.label, it.position, it.color, it.emoji) },
-                    )
-                },
-            )
+            call.respond(scales.map { it.toResponse() })
         }
 
         patch("/clubs/{clubId}/rating-options/{optionId}") {
@@ -174,10 +193,17 @@ private fun ClubDetail.toDetailResponse() = ClubDetailResponse(
     preferredLanguages = preferredLanguages,
     ignoredLanguages = ignoredLanguages,
     members = members.map { it.toResponse() },
+    isPubliclyViewable = isPubliclyViewable,
 )
 
 private fun ClubMemberDetail.toResponse() =
-    ClubMemberResponse(memberId.toString(), name, role.name, rotationOrder, color, photoUrl)
+    ClubMemberResponse(memberId.toString(), name, role.name, rotationOrder, color, photoUrl, reviewsPublic, watchlistPublic)
+
+internal fun RatingScaleWithOptions.toResponse() = RatingScaleResponse(
+    id.toString(),
+    type.name,
+    options.map { RatingOptionResponse(it.id.toString(), it.label, it.position, it.color, it.emoji) },
+)
 
 private fun String.toClubRoleOrBadRequest() = ClubRole.entries
     .find { it.name == this } ?: throw BadRequestException("Invalid role: $this")

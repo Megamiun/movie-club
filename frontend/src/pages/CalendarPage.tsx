@@ -18,41 +18,15 @@ import { useYearTabs } from '../hooks/useYearTabs'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
 import { episodeCode } from '../utils/episode'
 import { generateMonthShareImage } from '../utils/monthShareImage'
+import { balancedColumns, chunkRows } from '../utils/posterGrid'
 import { resolveTitle } from '../utils/title'
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' })
 
-const POSTER_CARD_WIDTH = 120
 // Gap grows on phones (centered rows read cramped with the desktop spacing) -- kept as the two MUI spacing units
 // actually applied below (gap: 3/2 => 24px/16px) rather than a separate pixel constant, so this can't drift from
 // what's on screen.
 const POSTER_GRID_GAP = 24
-
-/** How many fixed-width poster cards fit per row at the given container width, then spreads the month's cards
- * evenly across however many rows that takes -- e.g. 7 cards at a 5-per-row width becomes 4+3 instead of a
- * naturally-wrapped 5+2, and a count that already fits in one row is never broken up at all. Returns `null` while
- * the container hasn't been measured yet, so the caller can fall back to plain CSS wrapping for that first paint
- * instead of flashing a single column. `gap` must match whatever the caller actually renders (see
- * `POSTER_GRID_GAP` above) or the column count and the real per-row width fall out of sync. */
-function balancedColumns(count: number, containerWidth: number, gap: number): number | null {
-  if (count === 0 || containerWidth <= 0) return null
-  const maxPerRow = Math.max(1, Math.floor((containerWidth + gap) / (POSTER_CARD_WIDTH + gap)))
-  if (count <= maxPerRow) return count
-  const rows = Math.ceil(count / maxPerRow)
-  return Math.ceil(count / rows)
-}
-
-/** Splits a month's cards into `perRow`-sized rows for independent rendering -- each row is its own flex container
- * rather than all cards sharing one CSS grid template, specifically so a short trailing row (the last row of a
- * month that doesn't divide evenly by `perRow`) can be centered on its own instead of being placed into the same
- * left-to-right column tracks as the full rows above it, which just left it looking left-stuck with blank grid
- * cells to its right. */
-function chunkRows<T>(items: readonly T[], perRow: number): T[][] {
-  if (perRow <= 0) return [items.slice()]
-  const rows: T[][] = []
-  for (let i = 0; i < items.length; i += perRow) rows.push(items.slice(i, i + perRow))
-  return rows
-}
 
 /** Which pick types the poster grid shows -- same independent show/hide toggle as the Meetings table (each can be
  * on/off on its own), not an either/or picker. A personal display preference, `localStorage`-persisted like the

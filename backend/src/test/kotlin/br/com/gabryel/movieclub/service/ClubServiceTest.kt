@@ -246,6 +246,90 @@ class ClubServiceTest {
     }
 
     @Test
+    fun `requirePubliclyViewable throws NotFoundException when club does not exist`() {
+        every { clubRepository.findById(clubId) } returns null
+
+        assertFailsWith<NotFoundException> { clubService.requirePubliclyViewable(clubId) }
+    }
+
+    @Test
+    fun `requirePubliclyViewable throws the same NotFoundException when club exists but isn't public`() {
+        every { clubRepository.findById(clubId) } returns clubRow(isPubliclyViewable = false)
+
+        assertFailsWith<NotFoundException> { clubService.requirePubliclyViewable(clubId) }
+    }
+
+    @Test
+    fun `requirePubliclyViewable returns the club when it is publicly viewable`() {
+        val club = clubRow(isPubliclyViewable = true)
+        every { clubRepository.findById(clubId) } returns club
+
+        assertEquals(club, clubService.requirePubliclyViewable(clubId))
+    }
+
+    @Test
+    fun `updatePublicVisibility throws ForbiddenException when acting member is not admin`() {
+        every { clubRepository.findMembership(clubId, memberId) } returns membership(role = MEMBER)
+
+        assertFailsWith<ForbiddenException> { clubService.updatePublicVisibility(clubId, memberId, true) }
+        verify(exactly = 0) { clubRepository.updatePublicVisibility(any(), any()) }
+    }
+
+    @Test
+    fun `updatePublicVisibility turns the club public when acting member is admin`() {
+        every { clubRepository.findMembership(clubId, memberId) } returns membership(role = ADMIN)
+        every { clubRepository.updatePublicVisibility(clubId, true) } returns clubRow(isPubliclyViewable = true)
+        every { clubRepository.listMembers(clubId) } returns emptyList()
+
+        val result = clubService.updatePublicVisibility(clubId, memberId, true)
+
+        assertEquals(true, result.isPubliclyViewable)
+    }
+
+    @Test
+    fun `updateReviewsPublic allows a member to opt their own reviews in`() {
+        every { clubRepository.findMembership(clubId, memberId) } returns membership(role = MEMBER)
+        every { clubRepository.updateReviewsPublic(clubId, memberId, true) } returns membership(reviewsPublic = true)
+        every { memberRepository.findById(memberId) } returns registeredMember(memberId)
+
+        val result = clubService.updateReviewsPublic(clubId, memberId, memberId, true)
+
+        assertEquals(true, result.reviewsPublic)
+    }
+
+    @Test
+    fun `updateReviewsPublic throws ForbiddenException when a non-admin targets someone else`() {
+        val targetId = Uuid.random()
+        every { clubRepository.findMembership(clubId, memberId) } returns membership(role = MEMBER)
+
+        assertFailsWith<ForbiddenException> { clubService.updateReviewsPublic(clubId, memberId, targetId, true) }
+        verify(exactly = 0) { clubRepository.updateReviewsPublic(any(), any(), any()) }
+    }
+
+    @Test
+    fun `updateWatchlistPublic allows an admin to opt another member's watchlist in`() {
+        val targetId = Uuid.random()
+        every { clubRepository.findMembership(clubId, memberId) } returns membership(role = ADMIN)
+        every { clubRepository.findMembership(clubId, targetId) } returns membership(memberId = targetId)
+        every { clubRepository.updateWatchlistPublic(clubId, targetId, true) } returns
+            membership(memberId = targetId, watchlistPublic = true)
+        every { memberRepository.findById(targetId) } returns registeredMember(targetId)
+
+        val result = clubService.updateWatchlistPublic(clubId, memberId, targetId, true)
+
+        assertEquals(true, result.watchlistPublic)
+    }
+
+    @Test
+    fun `updateWatchlistPublic throws NotFoundException when the target isn't a member of this club`() {
+        val targetId = Uuid.random()
+        every { clubRepository.findMembership(clubId, memberId) } returns membership(role = ADMIN)
+        every { clubRepository.findMembership(clubId, targetId) } returns null
+
+        assertFailsWith<NotFoundException> { clubService.updateWatchlistPublic(clubId, memberId, targetId, true) }
+    }
+
+    @Test
     fun `updateRatingOption throws ForbiddenException when acting member is not admin`() {
         every { clubRepository.findMembership(clubId, memberId) } returns membership(role = MEMBER)
 
@@ -421,14 +505,17 @@ class ClubServiceTest {
         }
     }
 
-    private fun clubRow() = ClubRow(clubId, "Movie Club", createdAt = Clock.System.now())
+    private fun clubRow(isPubliclyViewable: Boolean = false) =
+        ClubRow(clubId, "Movie Club", createdAt = Clock.System.now(), isPubliclyViewable = isPubliclyViewable)
 
     private fun membership(
         memberId: Uuid = this.memberId,
         role: ClubRole = MEMBER,
         rotationOrder: Int = 0,
         color: String? = null,
-    ) = ClubMembershipRow(clubId, memberId, role, rotationOrder, Clock.System.now(), color)
+        reviewsPublic: Boolean = false,
+        watchlistPublic: Boolean = false,
+    ) = ClubMembershipRow(clubId, memberId, role, rotationOrder, Clock.System.now(), color, reviewsPublic, watchlistPublic)
 
     private fun registeredMember(id: Uuid) = RegisteredMember(id, "member@example.com", "Member Name", "member_name", "hash")
 

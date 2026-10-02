@@ -31,6 +31,7 @@ data class ClubDetail(
     val ignoredLanguages: List<String>,
     val createdAt: Instant,
     val members: List<ClubMemberDetail>,
+    val isPubliclyViewable: Boolean = false,
 )
 
 data class ClubMemberDetail(
@@ -40,6 +41,8 @@ data class ClubMemberDetail(
     val rotationOrder: Int,
     val color: String? = null,
     val photoUrl: String? = null,
+    val reviewsPublic: Boolean = false,
+    val watchlistPublic: Boolean = false,
 )
 
 data class RatingScaleWithOptions(
@@ -83,6 +86,12 @@ class ClubService(
         requireMembership(clubId, memberId).also {
             if (it.role != ADMIN) throw ForbiddenException("Must be a club admin")
         }
+
+    /** Gate for every public/unauthenticated route ([PublicClubService]) -- a missing club and an existing-but-
+     * private one both throw the exact same [NotFoundException], deliberately, so a public viewer can never tell
+     * the two apart (no existence leak for a club that simply hasn't opted in). */
+    fun requirePubliclyViewable(clubId: Uuid): ClubRow =
+        clubRepository.findById(clubId)?.takeIf { it.isPubliclyViewable } ?: throw NotFoundException("Club not found")
 
     fun createClub(name: String, creatorMemberId: Uuid): ClubDetail = transaction {
         val club = clubRepository.create(name)
@@ -178,6 +187,34 @@ class ClubService(
             throw NotFoundException("Member not found in this club")
 
         return clubRepository.updateColor(clubId, targetMemberId, color).toDetail()
+    }
+
+    fun updatePublicVisibility(clubId: Uuid, actingMemberId: Uuid, isPubliclyViewable: Boolean): ClubDetail {
+        requireAdmin(clubId, actingMemberId)
+        val club = clubRepository.updatePublicVisibility(clubId, isPubliclyViewable)
+        return club.toDetail(clubRepository.listMembers(clubId).map { it.toDetail() })
+    }
+
+    /** Same self-or-admin posture as [updateColor] -- a member's own opt-in is personal, admins can only fix up
+     * someone else's on their behalf (e.g. at that member's own request), not force it unilaterally. */
+    fun updateReviewsPublic(clubId: Uuid, actingMemberId: Uuid, targetMemberId: Uuid, reviewsPublic: Boolean): ClubMemberDetail {
+        val actingMembership = requireMembership(clubId, actingMemberId)
+        if (actingMemberId != targetMemberId && actingMembership.role != ADMIN)
+            throw ForbiddenException("Can only change your own review visibility")
+        if (clubRepository.findMembership(clubId, targetMemberId) == null)
+            throw NotFoundException("Member not found in this club")
+
+        return clubRepository.updateReviewsPublic(clubId, targetMemberId, reviewsPublic).toDetail()
+    }
+
+    fun updateWatchlistPublic(clubId: Uuid, actingMemberId: Uuid, targetMemberId: Uuid, watchlistPublic: Boolean): ClubMemberDetail {
+        val actingMembership = requireMembership(clubId, actingMemberId)
+        if (actingMemberId != targetMemberId && actingMembership.role != ADMIN)
+            throw ForbiddenException("Can only change your own watchlist visibility")
+        if (clubRepository.findMembership(clubId, targetMemberId) == null)
+            throw NotFoundException("Member not found in this club")
+
+        return clubRepository.updateWatchlistPublic(clubId, targetMemberId, watchlistPublic).toDetail()
     }
 
     fun getRatingScales(clubId: Uuid, actingMemberId: Uuid): List<RatingScaleWithOptions> {
@@ -285,7 +322,7 @@ class ClubService(
     }
 
     private fun ClubRow.toDetail(members: List<ClubMemberDetail>) =
-        ClubDetail(id, name, preferredLanguages, ignoredLanguages, createdAt, members)
+        ClubDetail(id, name, preferredLanguages, ignoredLanguages, createdAt, members, isPubliclyViewable)
 
     private fun ClubMembershipRow.toDetail(): ClubMemberDetail {
         val member = memberRepository.findById(memberId)
@@ -297,6 +334,8 @@ class ClubService(
             rotationOrder,
             color,
             memberService.photoUrl(photoS3Key),
+            reviewsPublic,
+            watchlistPublic,
         )
     }
 }

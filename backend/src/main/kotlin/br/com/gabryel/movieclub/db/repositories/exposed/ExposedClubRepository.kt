@@ -111,6 +111,27 @@ class ExposedClubRepository : ClubRepository {
         findMembership(clubId, memberId)!!
     }
 
+    override fun updatePublicVisibility(clubId: Uuid, isPubliclyViewable: Boolean): ClubRow = transaction {
+        Clubs.update({ Clubs.id eq clubId }) {
+            it[Clubs.isPubliclyViewable] = isPubliclyViewable
+        }
+        findById(clubId)!!
+    }
+
+    override fun updateReviewsPublic(clubId: Uuid, memberId: Uuid, reviewsPublic: Boolean): ClubMembershipRow = transaction {
+        ClubMembers.update({ (ClubMembers.clubId eq clubId) and (ClubMembers.memberId eq memberId) }) {
+            it[ClubMembers.reviewsPublic] = reviewsPublic
+        }
+        findMembership(clubId, memberId)!!
+    }
+
+    override fun updateWatchlistPublic(clubId: Uuid, memberId: Uuid, watchlistPublic: Boolean): ClubMembershipRow = transaction {
+        ClubMembers.update({ (ClubMembers.clubId eq clubId) and (ClubMembers.memberId eq memberId) }) {
+            it[ClubMembers.watchlistPublic] = watchlistPublic
+        }
+        findMembership(clubId, memberId)!!
+    }
+
     override fun countAdmins(clubId: Uuid): Int = transaction {
         ClubMembers
             .selectAll()
@@ -131,6 +152,7 @@ class ExposedClubRepository : ClubRepository {
         preferredLanguages = row[Clubs.preferredLanguages],
         ignoredLanguages = row[Clubs.ignoredLanguages],
         createdAt = row[Clubs.createdAt],
+        isPubliclyViewable = row[Clubs.isPubliclyViewable],
     )
 
     private fun toMembershipRow(row: ResultRow) = ClubMembershipRow(
@@ -140,5 +162,7 @@ class ExposedClubRepository : ClubRepository {
         rotationOrder = row[ClubMembers.rotationOrder],
         joinedAt = row[ClubMembers.joinedAt],
         color = row[ClubMembers.color],
+        reviewsPublic = row[ClubMembers.reviewsPublic],
+        watchlistPublic = row[ClubMembers.watchlistPublic],
     )
 }

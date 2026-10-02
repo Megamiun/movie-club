@@ -22,6 +22,15 @@ export const clubsApi = {
   updateColor: (clubId: string, memberId: string, color: string) =>
     api.patch<ClubMember>(`/clubs/${clubId}/members/${memberId}/color`, { color }),
 
+  updatePublicVisibility: (clubId: string, isPubliclyViewable: boolean) =>
+    api.patch<ClubDetail>(`/clubs/${clubId}/public-visibility`, { isPubliclyViewable }),
+
+  updateReviewsPublic: (clubId: string, memberId: string, reviewsPublic: boolean) =>
+    api.patch<ClubMember>(`/clubs/${clubId}/members/${memberId}/reviews-public`, { reviewsPublic }),
+
+  updateWatchlistPublic: (clubId: string, memberId: string, watchlistPublic: boolean) =>
+    api.patch<ClubMember>(`/clubs/${clubId}/members/${memberId}/watchlist-public`, { watchlistPublic }),
+
   updateLanguagePreferences: (clubId: string, preferredLanguages: string[], ignoredLanguages: string[]) =>
     api.patch<ClubDetail>(`/clubs/${clubId}/language-preferences`, { preferredLanguages, ignoredLanguages }),
 

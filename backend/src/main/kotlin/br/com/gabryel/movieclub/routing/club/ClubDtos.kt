@@ -21,6 +21,8 @@ internal data class ClubMemberResponse(
     val rotationOrder: Int,
     val color: String?,
     val photoUrl: String?,
+    val reviewsPublic: Boolean,
+    val watchlistPublic: Boolean,
 )
 
 @Serializable
@@ -30,6 +32,7 @@ internal data class ClubDetailResponse(
     val preferredLanguages: List<String>,
     val ignoredLanguages: List<String>,
     val members: List<ClubMemberResponse>,
+    val isPubliclyViewable: Boolean,
 )
 
 @Serializable
@@ -57,6 +60,21 @@ internal data class UpdateRotationRequest(
 @Serializable
 internal data class UpdateColorRequest(
     val color: String,
+)
+
+@Serializable
+internal data class UpdatePublicVisibilityRequest(
+    val isPubliclyViewable: Boolean,
+)
+
+@Serializable
+internal data class UpdateReviewsPublicRequest(
+    val reviewsPublic: Boolean,
+)
+
+@Serializable
+internal data class UpdateWatchlistPublicRequest(
+    val watchlistPublic: Boolean,
 )
 
 @Serializable

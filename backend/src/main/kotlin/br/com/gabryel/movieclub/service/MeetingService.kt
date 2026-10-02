@@ -115,8 +115,9 @@ class MeetingService(
      * of queries, instead of the previous one-query-per-meeting-then-one-per-pick walk (an N+1 that used to turn
      * a single `GET /clubs/{clubId}/meetings` -- polled every 10s by the Meetings page -- into roughly
      * `O(meetings + movies + episodes×3)` round-trips). Used by both [listMeetings] (a club's whole history) and
-     * [getMeeting] (a list of one), so there's one code path either way. */
-    private fun loadPicks(meetings: List<MeetingRow>): List<MeetingWithPicks> {
+     * [getMeeting] (a list of one), so there's one code path either way. `internal`, not `private`, so
+     * [PublicClubService] can reuse the same batching for the public meetings view instead of duplicating it. */
+    internal fun loadPicks(meetings: List<MeetingRow>): List<MeetingWithPicks> {
         if (meetings.isEmpty()) return emptyList()
         val meetingIds = meetings.map { it.id }
 

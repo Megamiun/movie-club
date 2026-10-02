@@ -43,6 +43,8 @@ export interface ClubMember {
   rotationOrder: number
   color: string | null
   photoUrl: string | null
+  reviewsPublic: boolean
+  watchlistPublic: boolean
 }
 
 export interface MemberSummary {
@@ -84,6 +86,7 @@ export interface ClubDetail {
   preferredLanguages: string[]
   ignoredLanguages: string[]
   members: ClubMember[]
+  isPubliclyViewable: boolean
 }
 
 export interface RatingOption {
@@ -121,6 +124,37 @@ export interface MeetingEpisodePick {
 export interface MeetingWithPicks extends Meeting {
   movies: MeetingMoviePick[]
   episodes: MeetingEpisodePick[]
+}
+
+export interface PublicMember {
+  id: string
+  name: string
+  color: string | null
+}
+
+export interface PublicClub {
+  id: string
+  name: string
+  preferredLanguages: string[]
+  ignoredLanguages: string[]
+  ratingScales: RatingScale[]
+}
+
+export interface PublicMeeting {
+  id: string
+  date: string
+  movies: MeetingMoviePick[]
+  episodes: MeetingEpisodePick[]
+}
+
+export interface PublicMeetingsBundle {
+  members: PublicMember[]
+  meetings: PublicMeeting[]
+}
+
+export interface PublicWatchlistBundle {
+  members: PublicMember[]
+  entries: WatchlistEntry[]
 }
 
 export interface Translation {

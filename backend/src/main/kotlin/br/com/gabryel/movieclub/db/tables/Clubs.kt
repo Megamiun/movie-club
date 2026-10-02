@@ -9,4 +9,5 @@ object Clubs : UuidTable("clubs") {
     val preferredLanguages = array("preferred_languages", VarCharColumnType(8))
     val ignoredLanguages = array("ignored_languages", VarCharColumnType(8))
     val createdAt = timestamp("created_at")
+    val isPubliclyViewable = bool("is_publicly_viewable").default(false)
 }

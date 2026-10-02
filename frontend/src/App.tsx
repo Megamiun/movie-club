@@ -8,6 +8,7 @@ import { MemberPhotoProvider } from './settings/MemberPhotoContext'
 import { RatingDisplayProvider } from './settings/RatingDisplayContext'
 import { AppLayout } from './layout/AppLayout'
 import { ClubLayout } from './layout/ClubLayout'
+import { PublicClubLayout } from './layout/PublicClubLayout'
 import { AdminPage } from './pages/AdminPage'
 import { CalendarPage } from './pages/CalendarPage'
 import { ClubOverviewPage } from './pages/ClubOverviewPage'
@@ -17,6 +18,9 @@ import { InvitePage } from './pages/InvitePage'
 import { LoginPage } from './pages/LoginPage'
 import { MeetingDetailPage } from './pages/MeetingDetailPage'
 import { MeetingsPage } from './pages/MeetingsPage'
+import { PublicCalendarPage } from './pages/PublicCalendarPage'
+import { PublicMeetingsPage } from './pages/PublicMeetingsPage'
+import { PublicWatchlistPage } from './pages/PublicWatchlistPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { SeasonDetailPage } from './pages/SeasonDetailPage'
 import { SeriesDetailPage } from './pages/SeriesDetailPage'
@@ -36,6 +40,12 @@ function App() {
                 <Routes>
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
+
+                  <Route path="/public/:clubId" element={<PublicClubLayout />}>
+                    <Route index element={<PublicMeetingsPage />} />
+                    <Route path="watchlist" element={<PublicWatchlistPage />} />
+                    <Route path="calendar" element={<PublicCalendarPage />} />
+                  </Route>
 
                   <Route
                     element={

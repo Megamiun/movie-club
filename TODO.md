@@ -23,11 +23,37 @@
     leftward if both quality and sentiment are set. On-screen poster cards are untouched — this only shows up in
     the exported/shared image, per scope.
 
-- [ ] Add a public visualization view, where we can turn certain thing public for a club
-  - [ ] like overview, meetings, watchlist and calendar
-  - [ ] with granularity of what is public, such as:
-    - [ ] if a member allows their reviews as publicly viewable
-    - [ ] if the club is publicly viewable
+- [x] Add a public visualization view, where we can turn certain thing public for a club
+  - [x] like overview, meetings, watchlist and calendar — "overview" turned out to mean the main meetings-over-
+    the-year view (`MeetingsPage`'s own index route), not a separate club/member-roster page; shipped as three
+    unauthenticated pages (`/public/{clubId}`, `.../watchlist`, `.../calendar`) under a new standalone
+    `PublicClubLayout`, deliberately fresh/simplified components rather than stripped-down copies of
+    `MeetingsPage`/`WatchlistPage`/`CalendarPage` — those pages' drag-and-drop/optimistic-save internals have no
+    public-view use, and dragging them along would only add risk to a new unauthenticated surface. Only
+    `utils/posterGrid.ts`'s pure `balancedColumns`/`chunkRows` got extracted out of `CalendarPage.tsx` for actual
+    reuse (`PublicCalendarPage`); no other authenticated page was touched. The share-image export stays
+    authenticated-only, out of scope here.
+  - [x] with granularity of what is public, such as:
+    - [x] if a member allows their reviews as publicly viewable — `club_members.reviews_public` (default false,
+      opt-in), self-or-admin editable. Opting out hides a pick's *entire* attribution to that member when they're
+      the chooser (confirmed: not just their rating/comment) — a non-chooser reviewer opting out only drops their
+      own review entry, the pick itself stays visible if its chooser opted in. An episode pick with no linked
+      series (nothing to attribute to) is shown regardless, with just its own reviews filtered.
+    - [x] if the club is publicly viewable — `clubs.is_publicly_viewable` (default false), admin-only
+      (`PATCH /clubs/{clubId}/public-visibility`, a switch + copyable link in `ClubOverviewPage`'s new
+      `PublicVisibilitySection`). `ClubService.requirePubliclyViewable` 404s identically whether the club doesn't
+      exist or just isn't public — no existence leak. Watchlist got its own independent opt-in,
+      `club_members.watchlist_public` (also default false) rather than being covered by the reviews flag, since
+      the product owner wanted the two kept separate.
+  - Backend: new `PublicClubService` (`service/PublicClubService.kt`) owns every filtering rule above, composing
+    `ClubService`/`MeetingService`/`WatchlistService` rather than teaching any of those three a public-only branch
+    — `MeetingService.loadPicks` went `private` → `internal` for this reuse (zero behavior change, re-verified by
+    `MeetingServiceTest`), and `WatchlistService` gained a `listPublicEntries` sibling to `listEntries`. New,
+    separate, unauthenticated `routing/publicview/PublicRoutes.kt` (not nested inside any `authenticate {}`, same
+    posture as the existing image-proxy route) — kept physically apart from every authenticated `*Routes.kt` file
+    on purpose, so the auth boundary for this first real "public club data" surface stays visible at a glance.
+    New `PublicClubServiceTest` covers the hide-whole-pick vs. filter-reviews-only distinction, the null-series
+    case, and the 404-parity requirement.
 
 - [x] Added a "← Back to watchlist" link on the meeting detail page, next to the existing "← Back to meetings" one.
 - [x] Moved the watch-link input onto its own line in the add/edit movie form so it's not cramped on narrow

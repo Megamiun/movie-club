@@ -14,6 +14,7 @@ data class ClubRow(
     /** ISO 639-1 codes to never default to, even as the original-language title. */
     val ignoredLanguages: List<String> = emptyList(),
     val createdAt: Instant,
+    val isPubliclyViewable: Boolean = false,
 )
 
 data class ClubMembershipRow(
@@ -23,4 +24,6 @@ data class ClubMembershipRow(
     val rotationOrder: Int,
     val joinedAt: Instant,
     val color: String? = null,
+    val reviewsPublic: Boolean = false,
+    val watchlistPublic: Boolean = false,
 )
