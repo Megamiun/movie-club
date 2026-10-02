@@ -4,8 +4,10 @@ import MovieIcon from '@mui/icons-material/Movie'
 import { Alert, Box, CircularProgress, IconButton, Stack, Tab, Tabs, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { Link as RouterLink, useOutletContext } from 'react-router-dom'
+import { clubsApi } from '../api/clubs'
 import { meetingsApi } from '../api/meetings'
-import type { MeetingEpisodePick, MeetingMoviePick, MeetingWithPicks } from '../api/types'
+import type { MeetingEpisodePick, MeetingMoviePick, MeetingWithPicks, RatingScale } from '../api/types'
+import { useAuth } from '../auth/AuthContext'
 import { AsyncState } from '../components/AsyncState'
 import { MediaTypeFilterButtons, type MediaTypeFilters } from '../components/MediaTypeFilterButtons'
 import { useAsync } from '../hooks/useAsync'
@@ -74,6 +76,10 @@ interface PosterCardInfo {
   title: string
   posterUrl: string | null
   isEpisode: boolean
+  /** The viewer's own quality/sentiment emoji for this pick (whichever of the two have an emoji configured on the
+   * rated option), in that order -- empty when unrated or when the rated option(s) have no emoji set. Only ever
+   * drawn into the exported share image (see `monthShareImage.ts`), not shown on the on-screen `PosterCard`. */
+  emojis: string[]
 }
 
 /** A visual, poster-first alternative to the Meetings table -- same underlying meeting data, grouped by calendar
@@ -81,8 +87,13 @@ interface PosterCardInfo {
  * poster (an episode has no poster of its own, see CLAUDE.md's MediaItem section) rather than going without art. */
 export function CalendarPage() {
   const { club } = useOutletContext<ClubOutletContext>()
+  const { member } = useAuth()
   const { data: meetings, loading, error, silentReload } = useAsync(() => meetingsApi.list(club.id), [club.id])
-  useSmartPolling(silentReload, 5_000)
+  const { data: scales, silentReload: silentReloadScales } = useAsync(() => clubsApi.getRatingScales(club.id), [club.id])
+  useSmartPolling(() => {
+    silentReload()
+    silentReloadScales()
+  }, 5_000)
   const [mediaFilters, setMediaFilters] = useState(loadCalendarMediaFilters)
   const [sharingMonth, setSharingMonth] = useState<string | null>(null)
   const [shareError, setShareError] = useState<string | null>(null)
@@ -101,9 +112,11 @@ export function CalendarPage() {
     setShareError(null)
     setSharingMonth(month)
     try {
-      const posterUrls = cards.map((card) => card.posterUrl).filter((url): url is string => Boolean(url))
+      const posters = cards
+        .filter((card): card is PosterCardInfo & { posterUrl: string } => Boolean(card.posterUrl))
+        .map((card) => ({ url: card.posterUrl, emojis: card.emojis }))
       const label = MONTH_FORMATTER.format(new Date(`${month}-01T00:00:00`))
-      const blob = await generateMonthShareImage(posterUrls, label)
+      const blob = await generateMonthShareImage(posters, label)
       const filename = `${club.name.replace(/[^a-z0-9]+/gi, '-')}-${month}.png`
       const file = new File([blob], filename, { type: 'image/png' })
 
@@ -167,7 +180,9 @@ export function CalendarPage() {
 
             <Box ref={gridRef}>
               {months.map(({ month, meetings: monthMeetings }) => {
-                const cards = monthMeetings.flatMap((meeting) => cardsFor(meeting, club, seasonNumbers, mediaFilters))
+                const cards = monthMeetings.flatMap((meeting) =>
+                  cardsFor(meeting, club, seasonNumbers, mediaFilters, scales ?? [], member?.id),
+                )
                 if (cards.length === 0) return null
                 const columns = balancedColumns(cards.length, gridWidth, gridGap)
                 // Rendered as one flex row per chunk (not one shared CSS grid) specifically so a short trailing
@@ -228,11 +243,31 @@ function groupByMonth(meetings: MeetingWithPicks[]) {
   return order.map((month) => ({ month, meetings: byMonth.get(month)! }))
 }
 
+/** The viewer's own quality/sentiment emojis for one pick's reviews -- quality first, then sentiment, skipping
+ * whichever of the two is unrated or whose rated option has no emoji configured. No fallback when both are
+ * missing (same "never guess" posture as `resolveTitle`) -- an empty result means no badge gets drawn at all. */
+function emojisFor(
+  reviews: { memberId: string; qualityOptionId: string | null; sentimentOptionId: string | null }[],
+  scales: RatingScale[],
+  memberId: string | undefined,
+): string[] {
+  if (!memberId) return []
+  const review = reviews.find((r) => r.memberId === memberId)
+  if (!review) return []
+  const quality = scales.find((s) => s.type === 'QUALITY')
+  const sentiment = scales.find((s) => s.type === 'SENTIMENT')
+  const qualityEmoji = quality?.options.find((o) => o.id === review.qualityOptionId)?.emoji
+  const sentimentEmoji = sentiment?.options.find((o) => o.id === review.sentimentOptionId)?.emoji
+  return [qualityEmoji, sentimentEmoji].filter((emoji): emoji is string => Boolean(emoji))
+}
+
 function cardsFor(
   meeting: MeetingWithPicks,
   club: ClubOutletContext['club'],
   seasonNumbers: Map<string, { number: number; seasonDigits: number; episodeDigits: number }> | null,
   mediaFilters: MediaTypeFilters,
+  scales: RatingScale[],
+  memberId: string | undefined,
 ): PosterCardInfo[] {
   const movieCards = mediaFilters.showMovies
     ? meeting.movies.map((pick: MeetingMoviePick) => ({
@@ -242,6 +277,7 @@ function cardsFor(
         title: resolveTitle(pick.movie, club),
         posterUrl: pick.movie.posterUrl,
         isEpisode: false,
+        emojis: emojisFor(pick.reviews, scales, memberId),
       }))
     : []
 
@@ -258,6 +294,7 @@ function cardsFor(
           title: seriesTitle ? `${seriesTitle} ${codeAndName}` : codeAndName,
           posterUrl: pick.series?.posterUrl ?? null,
           isEpisode: true,
+          emojis: emojisFor(pick.reviews, scales, memberId),
         }
       })
     : []

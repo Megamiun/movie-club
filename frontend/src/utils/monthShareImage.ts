@@ -11,6 +11,17 @@ const HEADER_HEIGHT = 96
  * margins) -- Instagram's own sticker tray (e.g. the music sticker) defaults to sitting near the top of a shared
  * Story image and was covering the month/year label at the old, smaller top offset. */
 const TOP_MARGIN = 160
+/** Relative to tile width -- keeps each emoji badge proportional whether the grid is 1 or 4 columns wide. */
+const EMOJI_BADGE_RADIUS_RATIO = 0.14
+const EMOJI_BADGE_SPACING_RATIO = EMOJI_BADGE_RADIUS_RATIO * 1.9
+
+export interface MonthSharePoster {
+  url: string
+  /** The viewer's own rating emoji(s) for this pick, quality first then sentiment -- drawn as badges straddling
+   * the poster's top-right corner (half above the top edge, see `drawEmojiBadges`). Empty when unrated or when
+   * the rated option has no emoji configured -- no badge is drawn in that case. */
+  emojis: string[]
+}
 
 /** Renders a poster grid (no per-poster title/date text, no club branding -- just the month/year label at top and
  * the art) into a 1080x1920 PNG, Instagram Stories' own aspect ratio (9:16). Posters keep a consistent size and
@@ -24,8 +35,8 @@ const TOP_MARGIN = 160
  * directions center what's left over (a short last row centers on its own rather than trailing left-aligned).
  * Each poster is cover-fit (cropped, not stretched) into its tile, same as the on-screen `PosterCard`'s own
  * `object-fit: cover`. */
-export async function generateMonthShareImage(posterUrls: string[], label: string): Promise<Blob> {
-  if (posterUrls.length === 0) {
+export async function generateMonthShareImage(posters: MonthSharePoster[], label: string): Promise<Blob> {
+  if (posters.length === 0) {
     throw new Error('Nothing with a poster to share this month')
   }
 
@@ -44,7 +55,7 @@ export async function generateMonthShareImage(posterUrls: string[], label: strin
   ctx.textBaseline = 'middle'
   ctx.fillText(label, IMAGE_WIDTH / 2, TOP_MARGIN + HEADER_HEIGHT / 2)
 
-  const images = await Promise.all(posterUrls.map(loadImage))
+  const images = await Promise.all(posters.map((poster) => loadImage(poster.url)))
 
   const columns = columnsFor(images.length)
   const gridTopPadding = TOP_MARGIN + HEADER_HEIGHT
@@ -86,6 +97,7 @@ export async function generateMonthShareImage(posterUrls: string[], label: strin
     const x = rowLeft + col * (tileWidth + GAP)
     const y = gridTop + row * (tileHeight + rowGap)
     drawPoster(ctx, img, x, y, tileWidth, tileHeight)
+    drawEmojiBadges(ctx, posters[index].emojis, x, y, tileWidth)
   })
 
   return new Promise((resolve, reject) => {
@@ -148,4 +160,28 @@ function drawPoster(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: num
   }
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h)
   ctx.restore()
+}
+
+/** Draws each emoji as its own circular badge straddling the poster's top-right corner, centered on the top edge
+ * (`cy = y`) so half the badge sits above/outside the poster and half below/inside it -- drawn *after* `drawPoster`
+ * restores its clip, since the whole point is for the badge to extend past the poster's own bounds rather than
+ * being cut off by it. Multiple emojis (quality + sentiment both set) stack leftward from the corner, nearest-to-
+ * the-corner first. */
+function drawEmojiBadges(ctx: CanvasRenderingContext2D, emojis: string[], x: number, y: number, w: number) {
+  const radius = w * EMOJI_BADGE_RADIUS_RATIO
+  const spacing = w * EMOJI_BADGE_SPACING_RATIO
+  emojis.forEach((emoji, index) => {
+    const cx = x + w - radius - index * spacing
+    const cy = y
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(10, 10, 10, 0.85)'
+    ctx.fill()
+    ctx.font = `${radius * 1.3}px system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(emoji, cx, cy + radius * 0.05)
+    ctx.restore()
+  })
 }
