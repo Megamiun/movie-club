@@ -86,13 +86,13 @@ class MeetingServiceTest {
         val meetingRow = meeting()
         val movieRow = movie(meetingId = meetingRow.id)
         val episodeRow = EpisodeRow(id = Uuid.random(), seasonId = Uuid.random(), number = 1, title = "Pilot")
-        val movieReview = MovieReviewRow(movieRow.id, memberId, comment = "great")
+        val movieReview = MovieReviewRow(movieRow.globalMovieId, memberId, comment = "great")
         every { meetingRepository.findById(meetingRow.id) } returns meetingRow
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         every { movieRepository.listByMeetings(listOf(meetingRow.id)) } returns listOf(movieRow)
         every { episodeRepository.listByMeetings(listOf(meetingRow.id)) } returns mapOf(meetingRow.id to listOf(episodeRow))
         val seriesRow = series()
-        every { movieRepository.listReviewsByMovies(listOf(movieRow.id)) } returns listOf(movieReview)
+        every { movieRepository.listReviewsByMovies(listOf(movieRow.globalMovieId)) } returns listOf(movieReview)
         every { episodeRepository.listReviewsByEpisodes(listOf(episodeRow.id)) } returns emptyList()
         every { episodeRepository.findSeriesImdbIds(listOf(episodeRow.id)) } returns mapOf(episodeRow.id to "tt0903747")
         every { seriesRepository.findByClubAndImdbIds(clubId, listOf("tt0903747")) } returns listOf(seriesRow)
@@ -112,7 +112,7 @@ class MeetingServiceTest {
         every { meetingRepository.listByClub(clubId) } returns listOf(meetingA, meetingB)
         every { movieRepository.listByMeetings(listOf(meetingA.id, meetingB.id)) } returns listOf(movieA)
         every { episodeRepository.listByMeetings(listOf(meetingA.id, meetingB.id)) } returns emptyMap()
-        every { movieRepository.listReviewsByMovies(listOf(movieA.id)) } returns emptyList()
+        every { movieRepository.listReviewsByMovies(listOf(movieA.globalMovieId)) } returns emptyList()
         every { episodeRepository.listReviewsByEpisodes(emptyList()) } returns emptyList()
         every { episodeRepository.findSeriesImdbIds(emptyList()) } returns emptyMap()
         every { seriesRepository.findByClubAndImdbIds(clubId, emptyList()) } returns emptyList()
@@ -136,7 +136,7 @@ class MeetingServiceTest {
         every { meetingRepository.listByClub(clubId) } returns listOf(meetingA, meetingB)
         every { movieRepository.listByMeetings(listOf(meetingA.id, meetingB.id)) } returns listOf(movieA, movieB)
         every { episodeRepository.listByMeetings(listOf(meetingA.id, meetingB.id)) } returns emptyMap()
-        every { movieRepository.listReviewsByMovies(listOf(movieA.id, movieB.id)) } returns emptyList()
+        every { movieRepository.listReviewsByMovies(listOf(movieA.globalMovieId, movieB.globalMovieId)) } returns emptyList()
         every { episodeRepository.listReviewsByEpisodes(emptyList()) } returns emptyList()
         every { episodeRepository.findSeriesImdbIds(emptyList()) } returns emptyMap()
         every { seriesRepository.findByClubAndImdbIds(clubId, emptyList()) } returns emptyList()
@@ -145,6 +145,31 @@ class MeetingServiceTest {
 
         assertEquals(listOf(movieA), result.first { it.id == meetingA.id }.movies.map { it.movie })
         assertEquals(listOf(movieB), result.first { it.id == meetingB.id }.movies.map { it.movie })
+    }
+
+    @Test
+    fun `listMeetings attaches the same reviews to two picks of the same global movie`() {
+        // A rewatch at a different meeting (or, now, the same member's pick in a different club) resolves to the
+        // same review rows -- reviews are keyed per member per global movie, not per pick (see MovieRow.globalMovieId).
+        val meetingA = meeting()
+        val meetingB = meeting()
+        val globalMovieId = Uuid.random()
+        val movieA = movie(meetingId = meetingA.id, globalMovieId = globalMovieId)
+        val movieB = movie(meetingId = meetingB.id, globalMovieId = globalMovieId)
+        val review = MovieReviewRow(globalMovieId, memberId, comment = "still great the second time")
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { meetingRepository.listByClub(clubId) } returns listOf(meetingA, meetingB)
+        every { movieRepository.listByMeetings(listOf(meetingA.id, meetingB.id)) } returns listOf(movieA, movieB)
+        every { episodeRepository.listByMeetings(listOf(meetingA.id, meetingB.id)) } returns emptyMap()
+        every { movieRepository.listReviewsByMovies(listOf(globalMovieId)) } returns listOf(review)
+        every { episodeRepository.listReviewsByEpisodes(emptyList()) } returns emptyList()
+        every { episodeRepository.findSeriesImdbIds(emptyList()) } returns emptyMap()
+        every { seriesRepository.findByClubAndImdbIds(clubId, emptyList()) } returns emptyList()
+
+        val result = meetingService.listMeetings(clubId, memberId)
+
+        assertEquals(listOf(review), result.first { it.id == meetingA.id }.movies.single().reviews)
+        assertEquals(listOf(review), result.first { it.id == meetingB.id }.movies.single().reviews)
     }
 
     @Test
@@ -260,8 +285,15 @@ class MeetingServiceTest {
         assignedMemberId: Uuid? = null,
     ) = MeetingRow(id, clubId, date, assignedMemberId)
 
-    private fun movie(id: Uuid = Uuid.random(), meetingId: Uuid, chosenById: Uuid = memberId, originalTitle: String = "A Movie") = MovieRow(
+    private fun movie(
+        id: Uuid = Uuid.random(),
+        meetingId: Uuid,
+        chosenById: Uuid = memberId,
+        originalTitle: String = "A Movie",
+        globalMovieId: Uuid = Uuid.random(),
+    ) = MovieRow(
         id = id,
+        globalMovieId = globalMovieId,
         meetingId = meetingId,
         chosenById = chosenById,
         imdbId = "tt0000000",

@@ -83,6 +83,9 @@ interface MovieRepository {
 
     fun delete(movieId: Uuid)
 
+    /** [movieId] here (and on every other review method below) is the *global* catalog id ([MovieRow.globalMovieId]),
+     * not a pick's id -- same "global entity, not per-pick" convention [SeriesRepository]'s own review methods
+     * already use for `seriesId`. Callers resolve pick -> global before calling in (see `MovieService`). */
     fun upsertReview(
         movieId: Uuid,
         memberId: Uuid,

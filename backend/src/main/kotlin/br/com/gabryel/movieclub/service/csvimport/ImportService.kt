@@ -127,7 +127,8 @@ class ImportService(
                     warnings,
                     row.rowNumber,
                 ) { memberId, quality, sentiment ->
-                    movieRepository.upsertReview(movie.id, memberId, quality, sentiment)
+                    // Reviews are keyed by the *global* movie, not the pick -- see MovieRow.globalMovieId's doc.
+                    movieRepository.upsertReview(movie.globalMovieId, memberId, quality, sentiment)
                 }
             }
         }
@@ -400,9 +401,10 @@ class ImportService(
                     return@forEach
                 }
 
-                val existingReview = movieRepository.findReview(movie.id, memberId)
+                // Reviews are keyed by the *global* movie, not the pick -- see MovieRow.globalMovieId's doc.
+                val existingReview = movieRepository.findReview(movie.globalMovieId, memberId)
                 movieRepository.upsertReview(
-                    movie.id,
+                    movie.globalMovieId,
                     memberId,
                     existingReview?.qualityOptionId,
                     existingReview?.sentimentOptionId,

@@ -208,12 +208,12 @@ class MovieService(
         sentimentOptionId: Uuid? = null,
         comment: String? = null,
     ): MovieReviewRow {
-        val clubId = requireMovieClub(movieId, actingMemberId)
+        val (clubId, globalMovieId) = requireMovieClub(movieId, actingMemberId)
 
         if (qualityOptionId != null) clubService.validateRatingOption(clubId, qualityOptionId, QUALITY)
         if (sentimentOptionId != null) clubService.validateRatingOption(clubId, sentimentOptionId, SENTIMENT)
 
-        return movieRepository.upsertReview(movieId, actingMemberId, qualityOptionId, sentimentOptionId, comment)
+        return movieRepository.upsertReview(globalMovieId, actingMemberId, qualityOptionId, sentimentOptionId, comment)
     }
 
     /** Sets only the quality rating, leaving sentiment/comment untouched -- see
@@ -224,10 +224,10 @@ class MovieService(
      * already documents for its own [targetMemberId]. [rate] (comment-inclusive) is *not* given the same
      * parameter -- that's what keeps comments self-only without a separate guard. */
     fun rateQuality(movieId: Uuid, actingMemberId: Uuid, qualityOptionId: Uuid?, targetMemberId: Uuid = actingMemberId): MovieReviewRow {
-        val clubId = requireMovieClub(movieId, actingMemberId)
+        val (clubId, globalMovieId) = requireMovieClub(movieId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(clubId, targetMemberId)
         if (qualityOptionId != null) clubService.validateRatingOption(clubId, qualityOptionId, QUALITY)
-        return movieRepository.updateReviewQuality(movieId, targetMemberId, qualityOptionId)
+        return movieRepository.updateReviewQuality(globalMovieId, targetMemberId, qualityOptionId)
     }
 
     /** Same as [rateQuality], for the sentiment rating instead. */
@@ -237,21 +237,23 @@ class MovieService(
         sentimentOptionId: Uuid?,
         targetMemberId: Uuid = actingMemberId,
     ): MovieReviewRow {
-        val clubId = requireMovieClub(movieId, actingMemberId)
+        val (clubId, globalMovieId) = requireMovieClub(movieId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(clubId, targetMemberId)
         if (sentimentOptionId != null) clubService.validateRatingOption(clubId, sentimentOptionId, SENTIMENT)
-        return movieRepository.updateReviewSentiment(movieId, targetMemberId, sentimentOptionId)
+        return movieRepository.updateReviewSentiment(globalMovieId, targetMemberId, sentimentOptionId)
     }
 
-    private fun requireMovieClub(movieId: Uuid, actingMemberId: Uuid): Uuid {
+    /** Resolves both the pick's club (for rating-option validation/target-membership checks) and its *global*
+     * movie id (what reviews actually key off -- see [MovieRow.globalMovieId]) in one access check. */
+    private fun requireMovieClub(movieId: Uuid, actingMemberId: Uuid): Pair<Uuid, Uuid> {
         val movie = requireMovieAccess(movieId, actingMemberId)
         val meeting = meetingRepository.findById(movie.meetingId) ?: throw NotFoundException("Meeting not found")
-        return meeting.clubId
+        return meeting.clubId to movie.globalMovieId
     }
 
     fun listReviews(movieId: Uuid, actingMemberId: Uuid): List<MovieReviewRow> {
-        requireMovieAccess(movieId, actingMemberId)
-        return movieRepository.listReviews(movieId)
+        val movie = requireMovieAccess(movieId, actingMemberId)
+        return movieRepository.listReviews(movie.globalMovieId)
     }
 
     private fun requireMeetingAccess(meetingId: Uuid, actingMemberId: Uuid): MeetingRow {

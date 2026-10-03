@@ -158,6 +158,7 @@ class PublicClubServiceTest {
 
     private fun movie(chosenById: Uuid) = MovieRow(
         id = Uuid.random(),
+        globalMovieId = Uuid.random(),
         meetingId = meetingId,
         chosenById = chosenById,
         imdbId = "tt0000000",

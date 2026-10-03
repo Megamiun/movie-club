@@ -217,11 +217,12 @@ class ExposedMovieRepository : MovieRepository {
             }
     }
 
-    /** Deletes only this pick (and its reviews) -- the shared global catalog row is left alone since other
-     * meetings/clubs may still reference it. */
+    /** Deletes only this pick -- the shared global catalog row (and any reviews against it, now keyed by
+     * [br.com.gabryel.movieclub.db.repositories.dto.MovieRow.globalMovieId] rather than the pick, see
+     * [MemberMovieReviews]) is left alone, since other meetings/clubs may still reference it and reviews are no
+     * longer tied to this specific pick at all. */
     override fun delete(movieId: Uuid) {
         transaction {
-            MemberMovieReviews.deleteWhere { MemberMovieReviews.meetingMovieId eq movieId }
             MeetingMovies.deleteWhere { MeetingMovies.id eq movieId }
         }
     }
@@ -236,7 +237,7 @@ class ExposedMovieRepository : MovieRepository {
         val exists = findReview(movieId, memberId) != null
         if (exists) {
             MemberMovieReviews.update({
-                (MemberMovieReviews.meetingMovieId eq movieId) and (MemberMovieReviews.memberId eq memberId)
+                (MemberMovieReviews.movieId eq movieId) and (MemberMovieReviews.memberId eq memberId)
             }) {
                 it[MemberMovieReviews.qualityOptionId] = qualityOptionId
                 it[MemberMovieReviews.sentimentOptionId] = sentimentOptionId
@@ -244,7 +245,7 @@ class ExposedMovieRepository : MovieRepository {
             }
         } else {
             MemberMovieReviews.insert {
-                it[MemberMovieReviews.meetingMovieId] = movieId
+                it[MemberMovieReviews.movieId] = movieId
                 it[MemberMovieReviews.memberId] = memberId
                 it[MemberMovieReviews.qualityOptionId] = qualityOptionId
                 it[MemberMovieReviews.sentimentOptionId] = sentimentOptionId
@@ -258,16 +259,16 @@ class ExposedMovieRepository : MovieRepository {
      * `insert`/`update`, since the frontend now fires this and [updateReviewSentiment] as two independent,
      * unsequenced requests (one per dropdown) -- a first-time rating of both fields in quick succession could
      * otherwise have both transactions see "no review yet" and both attempt an `insert`, one losing to the
-     * composite `(meetingMovieId, memberId)` primary key. `onUpdate` only assigns [qualityOptionId], so an
+     * composite `(movieId, memberId)` primary key. `onUpdate` only assigns [qualityOptionId], so an
      * existing row's `sentimentOptionId`/`comment` are left untouched by the conflict path, same as the
      * non-atomic version's targeted `update` was doing. */
     override fun updateReviewQuality(movieId: Uuid, memberId: Uuid, qualityOptionId: Uuid?): MovieReviewRow = transaction {
         MemberMovieReviews.upsert(
-            MemberMovieReviews.meetingMovieId,
+            MemberMovieReviews.movieId,
             MemberMovieReviews.memberId,
             onUpdate = { it[MemberMovieReviews.qualityOptionId] = qualityOptionId },
         ) {
-            it[MemberMovieReviews.meetingMovieId] = movieId
+            it[MemberMovieReviews.movieId] = movieId
             it[MemberMovieReviews.memberId] = memberId
             it[MemberMovieReviews.qualityOptionId] = qualityOptionId
         }
@@ -277,11 +278,11 @@ class ExposedMovieRepository : MovieRepository {
     /** Same as [updateReviewQuality], for [sentimentOptionId] instead. */
     override fun updateReviewSentiment(movieId: Uuid, memberId: Uuid, sentimentOptionId: Uuid?): MovieReviewRow = transaction {
         MemberMovieReviews.upsert(
-            MemberMovieReviews.meetingMovieId,
+            MemberMovieReviews.movieId,
             MemberMovieReviews.memberId,
             onUpdate = { it[MemberMovieReviews.sentimentOptionId] = sentimentOptionId },
         ) {
-            it[MemberMovieReviews.meetingMovieId] = movieId
+            it[MemberMovieReviews.movieId] = movieId
             it[MemberMovieReviews.memberId] = memberId
             it[MemberMovieReviews.sentimentOptionId] = sentimentOptionId
         }
@@ -291,7 +292,7 @@ class ExposedMovieRepository : MovieRepository {
     override fun findReview(movieId: Uuid, memberId: Uuid): MovieReviewRow? = transaction {
         MemberMovieReviews
             .selectAll()
-            .where { (MemberMovieReviews.meetingMovieId eq movieId) and (MemberMovieReviews.memberId eq memberId) }
+            .where { (MemberMovieReviews.movieId eq movieId) and (MemberMovieReviews.memberId eq memberId) }
             .map(::toReviewRow)
             .singleOrNull()
     }
@@ -299,7 +300,7 @@ class ExposedMovieRepository : MovieRepository {
     override fun listReviews(movieId: Uuid): List<MovieReviewRow> = transaction {
         MemberMovieReviews
             .selectAll()
-            .where { MemberMovieReviews.meetingMovieId eq movieId }
+            .where { MemberMovieReviews.movieId eq movieId }
             .map(::toReviewRow)
     }
 
@@ -308,7 +309,7 @@ class ExposedMovieRepository : MovieRepository {
         return transaction {
             MemberMovieReviews
                 .selectAll()
-                .where { MemberMovieReviews.meetingMovieId inList movieIds }
+                .where { MemberMovieReviews.movieId inList movieIds }
                 .map(::toReviewRow)
         }
     }
@@ -348,6 +349,7 @@ class ExposedMovieRepository : MovieRepository {
 
     private fun toRow(row: ResultRow) = MovieRow(
         id = row[MeetingMovies.id].value,
+        globalMovieId = row[MeetingMovies.movieId].value,
         meetingId = row[MeetingMovies.meetingId].value,
         chosenById = row[MeetingMovies.chosenById].value,
         imdbId = row[Movies.imdbId],
@@ -375,7 +377,7 @@ class ExposedMovieRepository : MovieRepository {
     )
 
     private fun toReviewRow(row: ResultRow) = MovieReviewRow(
-        movieId = row[MemberMovieReviews.meetingMovieId].value,
+        movieId = row[MemberMovieReviews.movieId].value,
         memberId = row[MemberMovieReviews.memberId].value,
         qualityOptionId = row[MemberMovieReviews.qualityOptionId]?.value,
         sentimentOptionId = row[MemberMovieReviews.sentimentOptionId]?.value,

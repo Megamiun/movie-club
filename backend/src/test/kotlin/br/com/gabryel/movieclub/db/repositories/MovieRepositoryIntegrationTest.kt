@@ -49,7 +49,7 @@ class MovieRepositoryIntegrationTest {
             val picks = MeetingMovies.selectAll().where { MeetingMovies.meetingId inList meetingIds }.toList()
             val pickIds = picks.map { it[MeetingMovies.id] }
             val movieIds = picks.map { it[MeetingMovies.movieId] }
-            MemberMovieReviews.deleteWhere { meetingMovieId inList pickIds }
+            MemberMovieReviews.deleteWhere { movieId inList movieIds }
             MeetingMovies.deleteWhere { id inList pickIds }
             Movies.deleteWhere { id inList movieIds }
             MediaItems.deleteWhere { id inList mediaItemIds }
@@ -110,6 +110,24 @@ class MovieRepositoryIntegrationTest {
     }
 
     @Test
+    fun `deleting a pick leaves its reviews intact, and a later pick of the same movie sees them`() {
+        // The actual fix this change exists for: moving a movie to the watchlist and back used to lose every
+        // rating/comment, because deleting a pick cascade-deleted its reviews. Reviews now key off the global
+        // movie (see MovieRow.globalMovieId), so deleting the pick that created them must not touch them at all.
+        val member = newMember()
+        val meetingA = newMeeting()
+        val meetingB = newMeeting()
+        val pickA = movieRepository.create(meetingA, member, "tt2911666", metadata())
+        movieRepository.upsertReview(pickA.globalMovieId, member, comment = "loved it")
+
+        movieRepository.delete(pickA.id)
+        val pickB = movieRepository.create(meetingB, member, "tt2911666", metadata())
+
+        assertEquals(pickA.globalMovieId, pickB.globalMovieId, "re-picking the same imdb_id resolves to the same catalog row")
+        assertEquals("loved it", movieRepository.findReview(pickB.globalMovieId, member)?.comment)
+    }
+
+    @Test
     fun `findById resolves posterUrl through the linked MediaItem`() {
         val member = newMember()
         val meeting = newMeeting()
@@ -131,13 +149,13 @@ class MovieRepositoryIntegrationTest {
     }
 
     @Test
-    fun `upsertReview round-trips through the pick id`() {
+    fun `upsertReview round-trips through the global movie id`() {
         val member = newMember()
         val meeting = newMeeting()
         val pick = movieRepository.create(meeting, member, "tt2911666", metadata())
 
-        movieRepository.upsertReview(pick.id, member, comment = "great rewatch")
-        val review = movieRepository.findReview(pick.id, member)
+        movieRepository.upsertReview(pick.globalMovieId, member, comment = "great rewatch")
+        val review = movieRepository.findReview(pick.globalMovieId, member)
 
         assertEquals("great rewatch", review?.comment)
     }
@@ -149,9 +167,9 @@ class MovieRepositoryIntegrationTest {
         val pick = movieRepository.create(meeting, member, "tt2911666", metadata())
         val option = newQualityOptionId()
 
-        movieRepository.updateReviewQuality(pick.id, member, option)
+        movieRepository.updateReviewQuality(pick.globalMovieId, member, option)
 
-        assertEquals(option, movieRepository.findReview(pick.id, member)?.qualityOptionId)
+        assertEquals(option, movieRepository.findReview(pick.globalMovieId, member)?.qualityOptionId)
     }
 
     @Test
@@ -160,11 +178,11 @@ class MovieRepositoryIntegrationTest {
         val meeting = newMeeting()
         val pick = movieRepository.create(meeting, member, "tt2911666", metadata())
         val sentimentOption = newQualityOptionId()
-        movieRepository.upsertReview(pick.id, member, sentimentOptionId = sentimentOption, comment = "great rewatch")
+        movieRepository.upsertReview(pick.globalMovieId, member, sentimentOptionId = sentimentOption, comment = "great rewatch")
         val qualityOption = newQualityOptionId()
 
-        movieRepository.updateReviewQuality(pick.id, member, qualityOption)
-        val review = movieRepository.findReview(pick.id, member)
+        movieRepository.updateReviewQuality(pick.globalMovieId, member, qualityOption)
+        val review = movieRepository.findReview(pick.globalMovieId, member)
 
         assertEquals(qualityOption, review?.qualityOptionId)
         assertEquals(sentimentOption, review?.sentimentOptionId)
@@ -177,11 +195,11 @@ class MovieRepositoryIntegrationTest {
         val meeting = newMeeting()
         val pick = movieRepository.create(meeting, member, "tt2911666", metadata())
         val qualityOption = newQualityOptionId()
-        movieRepository.upsertReview(pick.id, member, qualityOptionId = qualityOption, comment = "great rewatch")
+        movieRepository.upsertReview(pick.globalMovieId, member, qualityOptionId = qualityOption, comment = "great rewatch")
         val sentimentOption = newQualityOptionId()
 
-        movieRepository.updateReviewSentiment(pick.id, member, sentimentOption)
-        val review = movieRepository.findReview(pick.id, member)
+        movieRepository.updateReviewSentiment(pick.globalMovieId, member, sentimentOption)
+        val review = movieRepository.findReview(pick.globalMovieId, member)
 
         assertEquals(sentimentOption, review?.sentimentOptionId)
         assertEquals(qualityOption, review?.qualityOptionId)
@@ -199,18 +217,18 @@ class MovieRepositoryIntegrationTest {
 
         val qualityThread = Thread {
             ready.await()
-            movieRepository.updateReviewQuality(pick.id, member, qualityOption)
+            movieRepository.updateReviewQuality(pick.globalMovieId, member, qualityOption)
         }
         val sentimentThread = Thread {
             ready.await()
-            movieRepository.updateReviewSentiment(pick.id, member, sentimentOption)
+            movieRepository.updateReviewSentiment(pick.globalMovieId, member, sentimentOption)
         }
         qualityThread.start()
         sentimentThread.start()
         qualityThread.join()
         sentimentThread.join()
 
-        val review = movieRepository.findReview(pick.id, member)
+        val review = movieRepository.findReview(pick.globalMovieId, member)
         assertEquals(qualityOption, review?.qualityOptionId)
         assertEquals(sentimentOption, review?.sentimentOptionId)
     }
@@ -222,10 +240,10 @@ class MovieRepositoryIntegrationTest {
         val pick = movieRepository.create(meeting, member, "tt2911666", metadata())
         val qualityOption = newQualityOptionId()
         val sentimentOption = newQualityOptionId()
-        movieRepository.upsertReview(pick.id, member, qualityOption, sentimentOption, "great rewatch")
+        movieRepository.upsertReview(pick.globalMovieId, member, qualityOption, sentimentOption, "great rewatch")
 
-        movieRepository.updateReviewQuality(pick.id, member, null)
-        val review = movieRepository.findReview(pick.id, member)
+        movieRepository.updateReviewQuality(pick.globalMovieId, member, null)
+        val review = movieRepository.findReview(pick.globalMovieId, member)
 
         assertNull(review?.qualityOptionId)
         assertEquals(sentimentOption, review?.sentimentOptionId)
@@ -271,10 +289,10 @@ class MovieRepositoryIntegrationTest {
         val meeting = newMeeting()
         val pickA = movieRepository.create(meeting, member, "tt2911666", metadata())
         val pickB = movieRepository.create(meeting, member, "tt0111161", metadata(originalTitle = "The Shawshank Redemption"))
-        movieRepository.upsertReview(pickA.id, member, comment = "loved it")
-        movieRepository.upsertReview(pickB.id, member, comment = "a classic")
+        movieRepository.upsertReview(pickA.globalMovieId, member, comment = "loved it")
+        movieRepository.upsertReview(pickB.globalMovieId, member, comment = "a classic")
 
-        val result = movieRepository.listReviewsByMovies(listOf(pickA.id, pickB.id))
+        val result = movieRepository.listReviewsByMovies(listOf(pickA.globalMovieId, pickB.globalMovieId))
 
         assertEquals(setOf("loved it", "a classic"), result.map { it.comment }.toSet())
     }

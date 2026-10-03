@@ -284,12 +284,13 @@ class MovieServiceTest {
     @Test
     fun `rate accepts independently optional quality and sentiment`() {
         val movieId = Uuid.random()
-        every { movieRepository.findById(movieId) } returns movie(id = movieId)
+        val globalMovieId = Uuid.random()
+        every { movieRepository.findById(movieId) } returns movie(id = movieId, globalMovieId = globalMovieId)
         every { meetingRepository.findById(meetingId) } returns meeting()
         every { clubService.requireMembership(clubId, memberId) } returns membership()
 
-        val review = MovieReviewRow(movieId, memberId, comment = "great")
-        every { movieRepository.upsertReview(movieId, memberId, comment = "great") } returns review
+        val review = MovieReviewRow(globalMovieId, memberId, comment = "great")
+        every { movieRepository.upsertReview(globalMovieId, memberId, comment = "great") } returns review
 
         assertEquals(review, movieService.rate(movieId, memberId, comment = "great"))
     }
@@ -310,14 +311,15 @@ class MovieServiceTest {
     @Test
     fun `rateQuality only updates the quality rating`() {
         val movieId = Uuid.random()
+        val globalMovieId = Uuid.random()
         val optionId = Uuid.random()
-        every { movieRepository.findById(movieId) } returns movie(id = movieId)
+        every { movieRepository.findById(movieId) } returns movie(id = movieId, globalMovieId = globalMovieId)
         every { meetingRepository.findById(meetingId) } returns meeting()
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
 
-        val review = MovieReviewRow(movieId, memberId, qualityOptionId = optionId)
-        every { movieRepository.updateReviewQuality(movieId, memberId, optionId) } returns review
+        val review = MovieReviewRow(globalMovieId, memberId, qualityOptionId = optionId)
+        every { movieRepository.updateReviewQuality(globalMovieId, memberId, optionId) } returns review
 
         assertEquals(review, movieService.rateQuality(movieId, memberId, optionId))
     }
@@ -325,14 +327,15 @@ class MovieServiceTest {
     @Test
     fun `rateSentiment only updates the sentiment rating`() {
         val movieId = Uuid.random()
+        val globalMovieId = Uuid.random()
         val optionId = Uuid.random()
-        every { movieRepository.findById(movieId) } returns movie(id = movieId)
+        every { movieRepository.findById(movieId) } returns movie(id = movieId, globalMovieId = globalMovieId)
         every { meetingRepository.findById(meetingId) } returns meeting()
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         every { clubService.validateRatingOption(clubId, optionId, SENTIMENT) } returns Unit
 
-        val review = MovieReviewRow(movieId, memberId, sentimentOptionId = optionId)
-        every { movieRepository.updateReviewSentiment(movieId, memberId, optionId) } returns review
+        val review = MovieReviewRow(globalMovieId, memberId, sentimentOptionId = optionId)
+        every { movieRepository.updateReviewSentiment(globalMovieId, memberId, optionId) } returns review
 
         assertEquals(review, movieService.rateSentiment(movieId, memberId, optionId))
     }
@@ -340,16 +343,17 @@ class MovieServiceTest {
     @Test
     fun `rateQuality writes to a different target member's review when one is given`() {
         val movieId = Uuid.random()
+        val globalMovieId = Uuid.random()
         val optionId = Uuid.random()
         val targetMemberId = Uuid.random()
-        every { movieRepository.findById(movieId) } returns movie(id = movieId)
+        every { movieRepository.findById(movieId) } returns movie(id = movieId, globalMovieId = globalMovieId)
         every { meetingRepository.findById(meetingId) } returns meeting()
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         every { clubService.requireMembership(clubId, targetMemberId) } returns membership(memberId = targetMemberId)
         every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
 
-        val review = MovieReviewRow(movieId, targetMemberId, qualityOptionId = optionId)
-        every { movieRepository.updateReviewQuality(movieId, targetMemberId, optionId) } returns review
+        val review = MovieReviewRow(globalMovieId, targetMemberId, qualityOptionId = optionId)
+        every { movieRepository.updateReviewQuality(globalMovieId, targetMemberId, optionId) } returns review
 
         assertEquals(review, movieService.rateQuality(movieId, memberId, optionId, targetMemberId))
     }
@@ -365,6 +369,19 @@ class MovieServiceTest {
         every { clubService.requireMembership(clubId, targetMemberId) } throws ForbiddenException("Not a member of this club")
 
         assertFailsWith<ForbiddenException> { movieService.rateQuality(movieId, memberId, optionId, targetMemberId) }
+    }
+
+    @Test
+    fun `listReviews resolves reviews through the global movie, not the pick`() {
+        val movieId = Uuid.random()
+        val globalMovieId = Uuid.random()
+        every { movieRepository.findById(movieId) } returns movie(id = movieId, globalMovieId = globalMovieId)
+        every { meetingRepository.findById(meetingId) } returns meeting()
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        val reviews = listOf(MovieReviewRow(globalMovieId, memberId, comment = "great"))
+        every { movieRepository.listReviews(globalMovieId) } returns reviews
+
+        assertEquals(reviews, movieService.listReviews(movieId, memberId))
     }
 
     @Test
@@ -406,8 +423,9 @@ class MovieServiceTest {
     private fun membership(clubId: Uuid = this.clubId, memberId: Uuid = this.memberId) =
         ClubMembershipRow(clubId, memberId, MEMBER, 0, Clock.System.now())
 
-    private fun movie(id: Uuid = Uuid.random(), meetingId: Uuid = this.meetingId) = MovieRow(
+    private fun movie(id: Uuid = Uuid.random(), meetingId: Uuid = this.meetingId, globalMovieId: Uuid = Uuid.random()) = MovieRow(
         id = id,
+        globalMovieId = globalMovieId,
         meetingId = meetingId,
         chosenById = memberId,
         imdbId = "tt4857264",

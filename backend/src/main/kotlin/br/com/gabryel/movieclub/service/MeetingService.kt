@@ -123,7 +123,11 @@ class MeetingService(
 
         val moviesByMeeting = movieRepository.listByMeetings(meetingIds).groupBy { it.meetingId }
         val allMovies = moviesByMeeting.values.flatten()
-        val movieReviewsByMovie = movieRepository.listReviewsByMovies(allMovies.map { it.id }).groupBy { it.movieId }
+        // .distinct() matters here: two picks in this batch (a rewatch across meetings, or the same member's pick
+        // in a different club) can share a globalMovieId -- both correctly resolve to the same review rows below,
+        // reviews being keyed per member per global movie now, not per pick (see MovieRow.globalMovieId's doc).
+        val globalMovieIds = allMovies.map { it.globalMovieId }.distinct()
+        val movieReviewsByMovie = movieRepository.listReviewsByMovies(globalMovieIds).groupBy { it.movieId }
 
         val episodesByMeeting = episodeRepository.listByMeetings(meetingIds)
         val allEpisodes = episodesByMeeting.values.flatten()
@@ -144,7 +148,7 @@ class MeetingService(
                 date = meeting.date,
                 assignedMemberId = meeting.assignedMemberId,
                 movies = moviesByMeeting[meeting.id].orEmpty().sortedWith(movieComparator).map {
-                    MeetingMoviePick(it, movieReviewsByMovie[it.id].orEmpty())
+                    MeetingMoviePick(it, movieReviewsByMovie[it.globalMovieId].orEmpty())
                 },
                 episodes = episodesByMeeting[meeting.id].orEmpty().map {
                     val series = seriesImdbIdByEpisode[it.id]?.let { imdbId -> seriesByImdbId[imdbId] }

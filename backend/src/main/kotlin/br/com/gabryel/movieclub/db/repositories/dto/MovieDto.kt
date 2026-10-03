@@ -8,10 +8,13 @@ import kotlin.uuid.Uuid
 
 /** The externally-visible "movie" -- a flattened join of the global `Movies` catalog row (TMDB data, shared by
  * every club that's picked this `imdbId`) and the per-meeting `MeetingMovies` pick row (`chosenById`/`customTitle`/
- * `displayTitlePreference`/`watchLink`). [id] is the pick's id, not the catalog row's -- that's what routes/reviews
- * key off, so the same movie picked at two different meetings gets two different [MovieRow]s. */
+ * `displayTitlePreference`/`watchLink`). [id] is the pick's id, not the catalog row's -- that's what routes key
+ * off, so the same movie picked at two different meetings gets two different [MovieRow]s. [globalMovieId] is the
+ * catalog row's own id (mirrors [SeriesRow.globalSeriesId]) -- reviews key off *this*, not [id], since a rating
+ * is per member per global movie, shared across every pick of it (any meeting, any club), not per pick. */
 data class MovieRow(
     val id: Uuid,
+    val globalMovieId: Uuid,
     val meetingId: Uuid,
     val chosenById: Uuid,
     val imdbId: String,
@@ -38,6 +41,9 @@ data class MovieRow(
     val createdAt: Instant,
 )
 
+/** [movieId] is the *global* catalog row's id ([MovieRow.globalMovieId]), not a pick's id -- one review per
+ * member per global movie, shared across every pick of it (any meeting, any club), the same "per global entity,
+ * not per club-pick" posture [SeriesReviewRow]/[SeasonReviewRow]/[EpisodeReviewRow] already have. */
 data class MovieReviewRow(
     val movieId: Uuid,
     val memberId: Uuid,

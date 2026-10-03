@@ -106,6 +106,7 @@ class ImportServiceTest {
                 "\nA,John Wick,23/02/2025,Bom,Gostei!,,,2014,101 min,Chad Stahelski,7.5,\"Action, Crime\",United States,tt2911666"
             val meetingId = Uuid.random()
             val movieId = Uuid.random()
+            val globalMovieId = Uuid.random()
             val date = LocalDate(2025, 2, 23)
 
             stubRatingScales()
@@ -119,22 +120,22 @@ class ImportServiceTest {
 
             every {
                 movieRepository.create(any(), any(), any(), any(), any())
-            } returns movie(id = movieId, meetingId = meetingId)
+            } returns movie(id = movieId, meetingId = meetingId, globalMovieId = globalMovieId)
 
             coEvery {
                 movieService.refreshMetadata(movieId, actingMemberId)
-            } returns movie(id = movieId, meetingId = meetingId)
+            } returns movie(id = movieId, meetingId = meetingId, globalMovieId = globalMovieId)
 
             every {
-                movieRepository.upsertReview(movieId, personA, bomOptionId, gosteiOptionId)
-            } returns MovieReviewRow(movieId, personA, bomOptionId, gosteiOptionId)
+                movieRepository.upsertReview(globalMovieId, personA, bomOptionId, gosteiOptionId)
+            } returns MovieReviewRow(globalMovieId, personA, bomOptionId, gosteiOptionId)
 
             val result = importService.importMovies(clubId, actingMemberId, csv.byteInputStream(), mappings)
 
             assertEquals(1, result.created)
             assertTrue(result.warnings.isEmpty())
             coEvery { movieService.refreshMetadata(movieId, actingMemberId) }
-            verify { movieRepository.upsertReview(movieId, personA, bomOptionId, gosteiOptionId) }
+            verify { movieRepository.upsertReview(globalMovieId, personA, bomOptionId, gosteiOptionId) }
         }
 
     @Test
@@ -382,22 +383,23 @@ class ImportServiceTest {
             val csv = "Movie,Person A\nExorcist,Scary but good"
             val meetingId = Uuid.random()
             val movieId = Uuid.random()
+            val globalMovieId = Uuid.random()
             val existingQualityId = Uuid.random()
 
             every { meetingRepository.listByClub(clubId) } returns
                 listOf(MeetingRow(meetingId, clubId, LocalDate(2025, 1, 1)))
             every { movieRepository.listByMeetings(listOf(meetingId)) } returns
-                listOf(movie(id = movieId, meetingId = meetingId, originalTitle = "The Exorcist"))
-            every { movieRepository.findReview(movieId, personA) } returns
-                MovieReviewRow(movieId, personA, qualityOptionId = existingQualityId)
+                listOf(movie(id = movieId, meetingId = meetingId, globalMovieId = globalMovieId, originalTitle = "The Exorcist"))
+            every { movieRepository.findReview(globalMovieId, personA) } returns
+                MovieReviewRow(globalMovieId, personA, qualityOptionId = existingQualityId)
             every {
-                movieRepository.upsertReview(movieId, personA, existingQualityId, null, "Scary but good")
-            } returns MovieReviewRow(movieId, personA, existingQualityId, comment = "Scary but good")
+                movieRepository.upsertReview(globalMovieId, personA, existingQualityId, null, "Scary but good")
+            } returns MovieReviewRow(globalMovieId, personA, existingQualityId, comment = "Scary but good")
 
             val result = importService.importComments(clubId, actingMemberId, csv.byteInputStream(), mappings)
 
             assertEquals(1, result.updated)
-            verify { movieRepository.upsertReview(movieId, personA, existingQualityId, null, "Scary but good") }
+            verify { movieRepository.upsertReview(globalMovieId, personA, existingQualityId, null, "Scary but good") }
         }
 
     @Test
@@ -467,10 +469,12 @@ class ImportServiceTest {
     private fun movie(
         id: Uuid = Uuid.random(),
         meetingId: Uuid,
+        globalMovieId: Uuid = Uuid.random(),
         originalTitle: String = "John Wick",
         customTitle: String? = null,
     ) = MovieRow(
         id = id,
+        globalMovieId = globalMovieId,
         meetingId = meetingId,
         chosenById = personA,
         imdbId = "tt2911666",
