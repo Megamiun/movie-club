@@ -3,6 +3,8 @@ package br.com.gabryel.movieclub.service
 import br.com.gabryel.movieclub.db.DisplayTitlePreference
 import br.com.gabryel.movieclub.db.DisplayTitlePreference.CUSTOM
 import br.com.gabryel.movieclub.db.DisplayTitlePreference.LANGUAGE
+import br.com.gabryel.movieclub.db.EntityType.MEETING_MOVIE
+import br.com.gabryel.movieclub.db.EntityType.MOVIE_REVIEW
 import br.com.gabryel.movieclub.db.MediaItemType.MOVIE
 import br.com.gabryel.movieclub.db.RatingScaleType.QUALITY
 import br.com.gabryel.movieclub.db.RatingScaleType.SENTIMENT
@@ -34,6 +36,7 @@ class MovieService(
     private val tmdbClient: TmdbClient,
     private val omdbClient: OmdbClient,
     private val personRepository: PersonRepository,
+    private val auditLogService: AuditLogService,
 ) {
     suspend fun searchMovies(query: String): List<TmdbMovieSearchItem> {
         if (query.isBlank()) return emptyList()
@@ -52,7 +55,7 @@ class MovieService(
         val summary = tmdbClient.findByImdbId(imdbId)
             ?: throw BadRequestException("Could not find TMDB metadata for $imdbId")
 
-        return createFromTmdb(meeting.id, actingMemberId, summary.id, watchLink)
+        return createFromTmdb(meeting, actingMemberId, summary.id, watchLink)
     }
 
     suspend fun addMovieByTmdbId(
@@ -62,22 +65,32 @@ class MovieService(
         watchLink: String? = null,
     ): MovieRow {
         val meeting = requireMeetingAccess(meetingId, actingMemberId)
-        return createFromTmdb(meeting.id, actingMemberId, tmdbId, watchLink)
+        return createFromTmdb(meeting, actingMemberId, tmdbId, watchLink)
     }
 
-    private suspend fun createFromTmdb(meetingId: Uuid, actingMemberId: Uuid, tmdbId: Int, watchLink: String?): MovieRow {
+    private suspend fun createFromTmdb(meeting: MeetingRow, actingMemberId: Uuid, tmdbId: Int, watchLink: String?): MovieRow {
         val details = tmdbClient.getMovieDetails(tmdbId)
         val imdbId = details.externalIds?.imdbId
             ?: throw BadRequestException("TMDB movie $tmdbId has no linked IMDB id")
 
-        if (movieRepository.findByMeetingAndImdbId(meetingId, imdbId) != null)
+        if (movieRepository.findByMeetingAndImdbId(meeting.id, imdbId) != null)
             throw BadRequestException("This movie has already been added to this meeting")
 
         val imdbRating = omdbClient.getImdbRating(imdbId)
         val directorPersonId = resolveDirectorPersonId(details.director, details.directorTmdbId)
         val metadata = details.toMetadata(tmdbId).copy(imdbRating = imdbRating, directorPersonId = directorPersonId)
         val mediaItem = linkMediaItem(details, tmdbId, imdbId, metadata, imdbRating)
-        return movieRepository.create(meetingId, actingMemberId, imdbId, metadata, mediaItem.id, watchLink)
+        val movie = movieRepository.create(meeting.id, actingMemberId, imdbId, metadata, mediaItem.id, watchLink)
+        auditLogService.record(
+            clubId = meeting.clubId,
+            entityType = MEETING_MOVIE,
+            entityId = movie.id,
+            field = "created",
+            changedBy = actingMemberId,
+            subjectMemberId = actingMemberId,
+            newValue = mapOf("meetingId" to meeting.id.toString(), "imdbId" to imdbId),
+        )
+        return movie
     }
 
     /** Ensures a MediaItem *and* the shared Movie catalog row exist for [tmdbId], without picking it to any
@@ -193,12 +206,33 @@ class MovieService(
         if (movieRepository.findByMeetingAndImdbId(newMeetingId, movie.imdbId) != null)
             throw BadRequestException("This movie has already been added to this meeting")
 
-        return movieRepository.updateMeeting(movieId, newMeetingId)
+        val updated = movieRepository.updateMeeting(movieId, newMeetingId)
+        auditLogService.record(
+            clubId = newMeeting.clubId,
+            entityType = MEETING_MOVIE,
+            entityId = movieId,
+            field = "meetingId",
+            changedBy = actingMemberId,
+            subjectMemberId = movie.chosenById,
+            oldValue = mapOf("meetingId" to oldMeeting.id.toString()),
+            newValue = mapOf("meetingId" to newMeetingId.toString()),
+        )
+        return updated
     }
 
     fun deleteMovie(movieId: Uuid, actingMemberId: Uuid) {
-        requireMovieAccess(movieId, actingMemberId)
+        val movie = requireMovieAccess(movieId, actingMemberId)
+        val meeting = requireMeetingAccess(movie.meetingId, actingMemberId)
         movieRepository.delete(movieId)
+        auditLogService.record(
+            clubId = meeting.clubId,
+            entityType = MEETING_MOVIE,
+            entityId = movieId,
+            field = "deleted",
+            changedBy = actingMemberId,
+            subjectMemberId = movie.chosenById,
+            oldValue = mapOf("meetingId" to movie.meetingId.toString(), "imdbId" to movie.imdbId),
+        )
     }
 
     fun rate(
@@ -213,7 +247,10 @@ class MovieService(
         if (qualityOptionId != null) clubService.validateRatingOption(clubId, qualityOptionId, QUALITY)
         if (sentimentOptionId != null) clubService.validateRatingOption(clubId, sentimentOptionId, SENTIMENT)
 
-        return movieRepository.upsertReview(globalMovieId, actingMemberId, qualityOptionId, sentimentOptionId, comment)
+        val previous = movieRepository.findReview(globalMovieId, actingMemberId)
+        val updated = movieRepository.upsertReview(globalMovieId, actingMemberId, qualityOptionId, sentimentOptionId, comment)
+        logReviewChanges(clubId, globalMovieId, actingMemberId, actingMemberId, previous, updated)
+        return updated
     }
 
     /** Sets only the quality rating, leaving sentiment/comment untouched -- see
@@ -227,7 +264,10 @@ class MovieService(
         val (clubId, globalMovieId) = requireMovieClub(movieId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(clubId, targetMemberId)
         if (qualityOptionId != null) clubService.validateRatingOption(clubId, qualityOptionId, QUALITY)
-        return movieRepository.updateReviewQuality(globalMovieId, targetMemberId, qualityOptionId)
+        val previous = movieRepository.findReview(globalMovieId, targetMemberId)
+        val updated = movieRepository.updateReviewQuality(globalMovieId, targetMemberId, qualityOptionId)
+        logReviewChanges(clubId, globalMovieId, targetMemberId, actingMemberId, previous, updated)
+        return updated
     }
 
     /** Same as [rateQuality], for the sentiment rating instead. */
@@ -240,7 +280,61 @@ class MovieService(
         val (clubId, globalMovieId) = requireMovieClub(movieId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(clubId, targetMemberId)
         if (sentimentOptionId != null) clubService.validateRatingOption(clubId, sentimentOptionId, SENTIMENT)
-        return movieRepository.updateReviewSentiment(globalMovieId, targetMemberId, sentimentOptionId)
+        val previous = movieRepository.findReview(globalMovieId, targetMemberId)
+        val updated = movieRepository.updateReviewSentiment(globalMovieId, targetMemberId, sentimentOptionId)
+        logReviewChanges(clubId, globalMovieId, targetMemberId, actingMemberId, previous, updated)
+        return updated
+    }
+
+    /** Logs one history row per review field that actually changed (quality/sentiment/comment), comparing
+     * [previous] (read just before the write -- best-effort for history purposes only; the write itself stays
+     * atomic via [MovieRepository.updateReviewQuality]/[updateReviewSentiment], this read never gates it) against
+     * [updated]. [subjectMemberId] is whose review this is (the `rateQuality`/`rateSentiment` target, which can
+     * differ from [changedBy] now that any club member may correct another's rating); for [rate] they're the same. */
+    private fun logReviewChanges(
+        clubId: Uuid,
+        globalMovieId: Uuid,
+        subjectMemberId: Uuid,
+        changedBy: Uuid,
+        previous: MovieReviewRow?,
+        updated: MovieReviewRow,
+    ) {
+        if (previous?.qualityOptionId != updated.qualityOptionId) {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = MOVIE_REVIEW,
+                entityId = globalMovieId,
+                field = "qualityOptionId",
+                changedBy = changedBy,
+                subjectMemberId = subjectMemberId,
+                oldValue = mapOf("optionId" to previous?.qualityOptionId?.toString()),
+                newValue = mapOf("optionId" to updated.qualityOptionId?.toString()),
+            )
+        }
+        if (previous?.sentimentOptionId != updated.sentimentOptionId) {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = MOVIE_REVIEW,
+                entityId = globalMovieId,
+                field = "sentimentOptionId",
+                changedBy = changedBy,
+                subjectMemberId = subjectMemberId,
+                oldValue = mapOf("optionId" to previous?.sentimentOptionId?.toString()),
+                newValue = mapOf("optionId" to updated.sentimentOptionId?.toString()),
+            )
+        }
+        if (previous?.comment != updated.comment) {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = MOVIE_REVIEW,
+                entityId = globalMovieId,
+                field = "comment",
+                changedBy = changedBy,
+                subjectMemberId = subjectMemberId,
+                oldValue = mapOf("value" to previous?.comment),
+                newValue = mapOf("value" to updated.comment),
+            )
+        }
     }
 
     /** Resolves both the pick's club (for rating-option validation/target-membership checks) and its *global*

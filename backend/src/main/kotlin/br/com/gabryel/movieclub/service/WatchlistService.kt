@@ -1,5 +1,6 @@
 package br.com.gabryel.movieclub.service
 
+import br.com.gabryel.movieclub.db.EntityType.WATCHLIST_ENTRY
 import br.com.gabryel.movieclub.db.MediaItemType
 import br.com.gabryel.movieclub.db.MediaItemType.EPISODE
 import br.com.gabryel.movieclub.db.MediaItemType.MOVIE
@@ -27,6 +28,7 @@ class WatchlistService(
     private val tmdbClient: TmdbClient,
     private val movieService: MovieService,
     private val seriesService: SeriesService,
+    private val auditLogService: AuditLogService,
 ) {
     /** Adding is always by [tmdbId] -- there's no freeform title entry, since a MediaItem only ever exists from a
      * successful TMDB lookup (see [br.com.gabryel.movieclub.db.tables.MediaItems]).
@@ -56,7 +58,17 @@ class WatchlistService(
         if (watchlistRepository.findByClubMemberAndMediaItem(clubId, targetMemberId, mediaItem.id) != null)
             throw BadRequestException("This is already in that watchlist")
 
-        return enrichCatalogTitle(watchlistRepository.create(clubId, targetMemberId, mediaItem.id))
+        val entry = watchlistRepository.create(clubId, targetMemberId, mediaItem.id)
+        auditLogService.record(
+            clubId = clubId,
+            entityType = WATCHLIST_ENTRY,
+            entityId = entry.id,
+            field = "created",
+            changedBy = actingMemberId,
+            subjectMemberId = targetMemberId,
+            newValue = mapOf("mediaItemId" to mediaItem.id.toString(), "type" to type.name),
+        )
+        return enrichCatalogTitle(entry)
     }
 
     /** Best-effort variant for CSV import, which only ever has a bare title (the Reserve CSV has no id column at
@@ -130,6 +142,16 @@ class WatchlistService(
             siblings.forEachIndexed { index, sibling ->
                 if (sibling.position != index) watchlistRepository.updatePosition(sibling.id, index)
             }
+            auditLogService.record(
+                clubId = entry.clubId,
+                entityType = WATCHLIST_ENTRY,
+                entityId = entryId,
+                field = "position",
+                changedBy = actingMemberId,
+                subjectMemberId = entry.memberId,
+                oldValue = mapOf("position" to currentIndex.toString()),
+                newValue = mapOf("position" to newIndex.toString()),
+            )
         }
         return enrichCatalogTitle(watchlistRepository.findById(entryId)!!)
     }
@@ -137,6 +159,19 @@ class WatchlistService(
     fun deleteEntry(entryId: Uuid, actingMemberId: Uuid) {
         val entry = requireOwnedEntry(entryId, actingMemberId)
         watchlistRepository.delete(entry.id)
+        logEntryDeleted(entry, actingMemberId)
+    }
+
+    private fun logEntryDeleted(entry: WatchlistEntryRow, actingMemberId: Uuid) {
+        auditLogService.record(
+            clubId = entry.clubId,
+            entityType = WATCHLIST_ENTRY,
+            entityId = entry.id,
+            field = "deleted",
+            changedBy = actingMemberId,
+            subjectMemberId = entry.memberId,
+            oldValue = mapOf("mediaItemId" to entry.mediaItemId.toString(), "type" to entry.type.name),
+        )
     }
 
     /** Adds [entryId]'s movie straight to [meetingId], then removes the watchlist entry -- unlike [deleteEntry],
@@ -154,6 +189,7 @@ class WatchlistService(
 
         val movie = movieService.addMovie(meetingId, actingMemberId, entry.imdbId)
         watchlistRepository.delete(entry.id)
+        logEntryDeleted(entry, actingMemberId)
         return movie
     }
 

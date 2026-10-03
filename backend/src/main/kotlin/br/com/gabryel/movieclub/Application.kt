@@ -1,6 +1,7 @@
 package br.com.gabryel.movieclub
 
 import br.com.gabryel.movieclub.db.repositories.exposed.ExposedClubRepository
+import br.com.gabryel.movieclub.db.repositories.exposed.ExposedEntityHistoryRepository
 import br.com.gabryel.movieclub.db.repositories.exposed.ExposedEpisodeRepository
 import br.com.gabryel.movieclub.db.repositories.exposed.ExposedMediaItemRepository
 import br.com.gabryel.movieclub.db.repositories.exposed.ExposedMeetingRepository
@@ -20,6 +21,7 @@ import br.com.gabryel.movieclub.plugins.configureMetrics
 import br.com.gabryel.movieclub.plugins.configureRouting
 import br.com.gabryel.movieclub.plugins.configureSerialization
 import br.com.gabryel.movieclub.service.AdminService
+import br.com.gabryel.movieclub.service.AuditLogService
 import br.com.gabryel.movieclub.service.ClubService
 import br.com.gabryel.movieclub.service.EpisodeService
 import br.com.gabryel.movieclub.service.MediaItemService
@@ -83,6 +85,7 @@ fun Application.module() {
     val seasonRepository = ExposedSeasonRepository()
     val episodeRepository = ExposedEpisodeRepository()
     val clubRepository = ExposedClubRepository()
+    val auditLogService = AuditLogService(ExposedEntityHistoryRepository())
     val clubService = ClubService(
         clubRepository,
         ratingScaleRepository,
@@ -97,10 +100,25 @@ fun Application.module() {
     val personRepository = ExposedPersonRepository()
     val tmdbClient = TmdbClient(config.propertyOrNull("tmdb.accessToken")?.getString().orEmpty())
     val omdbClient = OmdbClient(config.propertyOrNull("omdb.apiKey")?.getString().orEmpty())
-    val meetingService =
-        MeetingService(meetingRepository, movieRepository, episodeRepository, seriesRepository, clubService, clubRepository)
-    val movieService =
-        MovieService(movieRepository, meetingRepository, clubService, mediaItemRepository, tmdbClient, omdbClient, personRepository)
+    val meetingService = MeetingService(
+        meetingRepository,
+        movieRepository,
+        episodeRepository,
+        seriesRepository,
+        clubService,
+        clubRepository,
+        auditLogService,
+    )
+    val movieService = MovieService(
+        movieRepository,
+        meetingRepository,
+        clubService,
+        mediaItemRepository,
+        tmdbClient,
+        omdbClient,
+        personRepository,
+        auditLogService,
+    )
     val seriesService = SeriesService(
         seriesRepository,
         clubService,
@@ -110,8 +128,9 @@ fun Application.module() {
         seasonRepository,
         episodeRepository,
         personRepository,
+        auditLogService,
     )
-    val seasonService = SeasonService(seasonRepository, seriesRepository, clubService)
+    val seasonService = SeasonService(seasonRepository, seriesRepository, clubService, auditLogService)
     val watchlistRepository = ExposedWatchlistRepository()
     val episodeService = EpisodeService(
         episodeRepository,
@@ -124,6 +143,7 @@ fun Application.module() {
         watchlistRepository,
         personRepository,
         mediaItemRepository,
+        auditLogService,
     )
     val watchlistService = WatchlistService(
         watchlistRepository,
@@ -133,6 +153,7 @@ fun Application.module() {
         tmdbClient,
         movieService,
         seriesService,
+        auditLogService,
     )
     val importService = ImportService(
         clubService,

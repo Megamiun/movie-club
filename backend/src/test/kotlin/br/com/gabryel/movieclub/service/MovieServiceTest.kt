@@ -4,6 +4,7 @@ import br.com.gabryel.movieclub.db.ClubRole.MEMBER
 import br.com.gabryel.movieclub.db.DisplayTitlePreference.CUSTOM
 import br.com.gabryel.movieclub.db.DisplayTitlePreference.LANGUAGE
 import br.com.gabryel.movieclub.db.DisplayTitlePreference.ORIGINAL
+import br.com.gabryel.movieclub.db.EntityType.MEETING_MOVIE
 import br.com.gabryel.movieclub.db.MediaItemType.MOVIE
 import br.com.gabryel.movieclub.db.RatingScaleType.QUALITY
 import br.com.gabryel.movieclub.db.RatingScaleType.SENTIMENT
@@ -30,6 +31,7 @@ import br.com.gabryel.movieclub.service.tmdb.TmdbMovieSummary
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import java.math.BigDecimal
@@ -47,6 +49,7 @@ class MovieServiceTest {
     private val omdbClient = mockk<OmdbClient>()
     private val mediaItemRepository = mockk<MediaItemRepository>()
     private val personRepository = mockk<PersonRepository>()
+    private val auditLogService = mockk<AuditLogService>(relaxed = true)
     private val movieService = MovieService(
         movieRepository,
         meetingRepository,
@@ -55,6 +58,7 @@ class MovieServiceTest {
         tmdbClient,
         omdbClient,
         personRepository,
+        auditLogService,
     )
 
     private val clubId = Uuid.random()
@@ -121,6 +125,43 @@ class MovieServiceTest {
         } returns created
 
         assertEquals(created, movieService.addMovie(meetingId, memberId, "https://www.imdb.com/title/tt4857264/"))
+    }
+
+    @Test
+    fun `addMovie logs the pick's creation`() = runBlocking {
+        every { meetingRepository.findById(meetingId) } returns meeting()
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        coEvery { tmdbClient.findByImdbId("tt4857264") } returns TmdbMovieSummary(id = 411088)
+        coEvery { tmdbClient.getMovieDetails(411088) } returns TmdbMovieDetails(
+            originalTitle = "Contratiempo",
+            title = "The Invisible Guest",
+            externalIds = TmdbExternalIds(imdbId = "tt4857264"),
+        )
+        val pickId = Uuid.random()
+        val created = movie(id = pickId)
+        every {
+            movieRepository.create(
+                meetingId = meetingId,
+                chosenById = memberId,
+                imdbId = "tt4857264",
+                metadata = any(),
+                mediaItemId = any(),
+            )
+        } returns created
+
+        movieService.addMovie(meetingId, memberId, "tt4857264")
+
+        verify {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = MEETING_MOVIE,
+                entityId = pickId,
+                field = "created",
+                changedBy = memberId,
+                subjectMemberId = memberId,
+                newValue = mapOf("meetingId" to meetingId.toString(), "imdbId" to "tt4857264"),
+            )
+        }
     }
 
     @Test
@@ -269,6 +310,57 @@ class MovieServiceTest {
     }
 
     @Test
+    fun `moveToMeeting logs the meetingId change`() {
+        val movieId = Uuid.random()
+        val newMeetingId = Uuid.random()
+        val moved = movie(id = movieId, meetingId = newMeetingId)
+        every { movieRepository.findById(movieId) } returns movie(id = movieId)
+        every { meetingRepository.findById(meetingId) } returns meeting()
+        every { meetingRepository.findById(newMeetingId) } returns meeting(id = newMeetingId)
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { movieRepository.findByMeetingAndImdbId(newMeetingId, "tt4857264") } returns null
+        every { movieRepository.updateMeeting(movieId, newMeetingId) } returns moved
+
+        movieService.moveToMeeting(movieId, memberId, newMeetingId)
+
+        verify {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = MEETING_MOVIE,
+                entityId = movieId,
+                field = "meetingId",
+                changedBy = memberId,
+                subjectMemberId = memberId,
+                oldValue = mapOf("meetingId" to meetingId.toString()),
+                newValue = mapOf("meetingId" to newMeetingId.toString()),
+            )
+        }
+    }
+
+    @Test
+    fun `deleteMovie logs the pick's deletion`() {
+        val movieId = Uuid.random()
+        every { movieRepository.findById(movieId) } returns movie(id = movieId)
+        every { meetingRepository.findById(meetingId) } returns meeting()
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { movieRepository.delete(movieId) } returns Unit
+
+        movieService.deleteMovie(movieId, memberId)
+
+        verify {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = MEETING_MOVIE,
+                entityId = movieId,
+                field = "deleted",
+                changedBy = memberId,
+                subjectMemberId = memberId,
+                oldValue = mapOf("meetingId" to meetingId.toString(), "imdbId" to "tt4857264"),
+            )
+        }
+    }
+
+    @Test
     fun `rate throws BadRequestException when quality option belongs to sentiment scale`() {
         val movieId = Uuid.random()
         val optionId = Uuid.random()
@@ -290,6 +382,7 @@ class MovieServiceTest {
         every { clubService.requireMembership(clubId, memberId) } returns membership()
 
         val review = MovieReviewRow(globalMovieId, memberId, comment = "great")
+        every { movieRepository.findReview(globalMovieId, memberId) } returns null
         every { movieRepository.upsertReview(globalMovieId, memberId, comment = "great") } returns review
 
         assertEquals(review, movieService.rate(movieId, memberId, comment = "great"))
@@ -319,6 +412,7 @@ class MovieServiceTest {
         every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
 
         val review = MovieReviewRow(globalMovieId, memberId, qualityOptionId = optionId)
+        every { movieRepository.findReview(globalMovieId, memberId) } returns null
         every { movieRepository.updateReviewQuality(globalMovieId, memberId, optionId) } returns review
 
         assertEquals(review, movieService.rateQuality(movieId, memberId, optionId))
@@ -335,6 +429,7 @@ class MovieServiceTest {
         every { clubService.validateRatingOption(clubId, optionId, SENTIMENT) } returns Unit
 
         val review = MovieReviewRow(globalMovieId, memberId, sentimentOptionId = optionId)
+        every { movieRepository.findReview(globalMovieId, memberId) } returns null
         every { movieRepository.updateReviewSentiment(globalMovieId, memberId, optionId) } returns review
 
         assertEquals(review, movieService.rateSentiment(movieId, memberId, optionId))
@@ -353,6 +448,7 @@ class MovieServiceTest {
         every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
 
         val review = MovieReviewRow(globalMovieId, targetMemberId, qualityOptionId = optionId)
+        every { movieRepository.findReview(globalMovieId, targetMemberId) } returns null
         every { movieRepository.updateReviewQuality(globalMovieId, targetMemberId, optionId) } returns review
 
         assertEquals(review, movieService.rateQuality(movieId, memberId, optionId, targetMemberId))

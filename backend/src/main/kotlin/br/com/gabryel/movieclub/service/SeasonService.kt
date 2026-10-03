@@ -1,5 +1,6 @@
 package br.com.gabryel.movieclub.service
 
+import br.com.gabryel.movieclub.db.EntityType.SEASON_REVIEW
 import br.com.gabryel.movieclub.db.RatingScaleType.QUALITY
 import br.com.gabryel.movieclub.db.RatingScaleType.SENTIMENT
 import br.com.gabryel.movieclub.db.repositories.SeasonRepository
@@ -15,6 +16,7 @@ class SeasonService(
     private val seasonRepository: SeasonRepository,
     private val seriesRepository: SeriesRepository,
     private val clubService: ClubService,
+    private val auditLogService: AuditLogService,
 ) {
     /** [seriesId] here is the club-scoped pick id (same one [SeriesService] uses), since adding/listing seasons
      * is an operation on "my club's series" -- it's resolved to the underlying global series id before touching
@@ -64,7 +66,10 @@ class SeasonService(
         if (sentimentOptionId != null)
             clubService.validateRatingOption(series.clubId, sentimentOptionId, SENTIMENT)
 
-        return seasonRepository.upsertReview(seasonId, actingMemberId, qualityOptionId, sentimentOptionId, comment)
+        val previous = seasonRepository.findReview(seasonId, actingMemberId)
+        val updated = seasonRepository.upsertReview(seasonId, actingMemberId, qualityOptionId, sentimentOptionId, comment)
+        logReviewChanges(series.clubId, seasonId, actingMemberId, actingMemberId, previous, updated)
+        return updated
     }
 
     /** Sets only the quality rating, leaving sentiment/comment untouched -- same atomic-upsert reasoning as
@@ -77,7 +82,10 @@ class SeasonService(
         val series = requireClubSeriesForMember(season.seriesId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(series.clubId, targetMemberId)
         if (qualityOptionId != null) clubService.validateRatingOption(series.clubId, qualityOptionId, QUALITY)
-        return seasonRepository.updateReviewQuality(seasonId, targetMemberId, qualityOptionId)
+        val previous = seasonRepository.findReview(seasonId, targetMemberId)
+        val updated = seasonRepository.updateReviewQuality(seasonId, targetMemberId, qualityOptionId)
+        logReviewChanges(series.clubId, seasonId, targetMemberId, actingMemberId, previous, updated)
+        return updated
     }
 
     /** Same as [rateQuality], for the sentiment rating instead. */
@@ -91,7 +99,58 @@ class SeasonService(
         val series = requireClubSeriesForMember(season.seriesId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(series.clubId, targetMemberId)
         if (sentimentOptionId != null) clubService.validateRatingOption(series.clubId, sentimentOptionId, SENTIMENT)
-        return seasonRepository.updateReviewSentiment(seasonId, targetMemberId, sentimentOptionId)
+        val previous = seasonRepository.findReview(seasonId, targetMemberId)
+        val updated = seasonRepository.updateReviewSentiment(seasonId, targetMemberId, sentimentOptionId)
+        logReviewChanges(series.clubId, seasonId, targetMemberId, actingMemberId, previous, updated)
+        return updated
+    }
+
+    /** Logs one history row per review field that actually changed -- see
+     * [br.com.gabryel.movieclub.service.MovieService.logReviewChanges]'s doc for the full rationale. */
+    private fun logReviewChanges(
+        clubId: Uuid,
+        seasonId: Uuid,
+        subjectMemberId: Uuid,
+        changedBy: Uuid,
+        previous: SeasonReviewRow?,
+        updated: SeasonReviewRow,
+    ) {
+        if (previous?.qualityOptionId != updated.qualityOptionId) {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = SEASON_REVIEW,
+                entityId = seasonId,
+                field = "qualityOptionId",
+                changedBy = changedBy,
+                subjectMemberId = subjectMemberId,
+                oldValue = mapOf("optionId" to previous?.qualityOptionId?.toString()),
+                newValue = mapOf("optionId" to updated.qualityOptionId?.toString()),
+            )
+        }
+        if (previous?.sentimentOptionId != updated.sentimentOptionId) {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = SEASON_REVIEW,
+                entityId = seasonId,
+                field = "sentimentOptionId",
+                changedBy = changedBy,
+                subjectMemberId = subjectMemberId,
+                oldValue = mapOf("optionId" to previous?.sentimentOptionId?.toString()),
+                newValue = mapOf("optionId" to updated.sentimentOptionId?.toString()),
+            )
+        }
+        if (previous?.comment != updated.comment) {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = SEASON_REVIEW,
+                entityId = seasonId,
+                field = "comment",
+                changedBy = changedBy,
+                subjectMemberId = subjectMemberId,
+                oldValue = mapOf("value" to previous?.comment),
+                newValue = mapOf("value" to updated.comment),
+            )
+        }
     }
 
     /** The acting member's own review -- an all-null placeholder (never a 404/absent response) when they haven't

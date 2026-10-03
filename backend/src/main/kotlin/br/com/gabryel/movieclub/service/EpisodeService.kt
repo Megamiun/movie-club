@@ -1,5 +1,7 @@
 package br.com.gabryel.movieclub.service
 
+import br.com.gabryel.movieclub.db.EntityType.EPISODE_REVIEW
+import br.com.gabryel.movieclub.db.EntityType.MEETING_EPISODE
 import br.com.gabryel.movieclub.db.MediaItemType.EPISODE
 import br.com.gabryel.movieclub.db.RatingScaleType.QUALITY
 import br.com.gabryel.movieclub.db.RatingScaleType.SENTIMENT
@@ -36,6 +38,7 @@ class EpisodeService(
     private val watchlistRepository: WatchlistRepository,
     private val personRepository: PersonRepository,
     private val mediaItemRepository: MediaItemRepository,
+    private val auditLogService: AuditLogService,
 ) {
     /** Unlike [br.com.gabryel.movieclub.service.MovieService.addMovie]/`SeriesService.addSeries`, TMDB enrichment
      * here is always best-effort: an episode has no id of its own to look up by, only the parent series' `tmdbId`
@@ -113,19 +116,37 @@ class EpisodeService(
 
     fun assignToMeeting(episodeId: Uuid, actingMemberId: Uuid, meetingId: Uuid): EpisodeRow {
         episodeRepository.findById(episodeId) ?: throw NotFoundException("Episode not found")
-        clubService.requireMembership(requireMeeting(meetingId).clubId, actingMemberId)
+        val clubId = requireMeeting(meetingId).clubId
+        clubService.requireMembership(clubId, actingMemberId)
 
         if (episodeRepository.listByMeeting(meetingId).any { it.id == episodeId })
             throw BadRequestException("This episode has already been added to this meeting")
 
         episodeRepository.assignToMeeting(episodeId, meetingId)
+        auditLogService.record(
+            clubId = clubId,
+            entityType = MEETING_EPISODE,
+            entityId = episodeId,
+            field = "created",
+            changedBy = actingMemberId,
+            newValue = mapOf("meetingId" to meetingId.toString()),
+        )
         return episodeRepository.findById(episodeId)!!
     }
 
     fun unassignFromMeeting(episodeId: Uuid, actingMemberId: Uuid, meetingId: Uuid): EpisodeRow {
         episodeRepository.findById(episodeId) ?: throw NotFoundException("Episode not found")
-        clubService.requireMembership(requireMeeting(meetingId).clubId, actingMemberId)
+        val clubId = requireMeeting(meetingId).clubId
+        clubService.requireMembership(clubId, actingMemberId)
         episodeRepository.unassignFromMeeting(episodeId, meetingId)
+        auditLogService.record(
+            clubId = clubId,
+            entityType = MEETING_EPISODE,
+            entityId = episodeId,
+            field = "deleted",
+            changedBy = actingMemberId,
+            oldValue = mapOf("meetingId" to meetingId.toString()),
+        )
         return episodeRepository.findById(episodeId)!!
     }
 
@@ -188,7 +209,10 @@ class EpisodeService(
         val clubId = requireEpisodeClub(episodeId, actingMemberId)
         if (qualityOptionId != null) clubService.validateRatingOption(clubId, qualityOptionId, QUALITY)
         if (sentimentOptionId != null) clubService.validateRatingOption(clubId, sentimentOptionId, SENTIMENT)
-        return episodeRepository.upsertReview(episodeId, actingMemberId, qualityOptionId, sentimentOptionId, comment)
+        val previous = episodeRepository.findReview(episodeId, actingMemberId)
+        val updated = episodeRepository.upsertReview(episodeId, actingMemberId, qualityOptionId, sentimentOptionId, comment)
+        logReviewChanges(clubId, episodeId, actingMemberId, actingMemberId, previous, updated)
+        return updated
     }
 
     /** Sets only the quality rating, leaving sentiment/comment untouched -- see
@@ -206,7 +230,10 @@ class EpisodeService(
         val clubId = requireEpisodeClub(episodeId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(clubId, targetMemberId)
         if (qualityOptionId != null) clubService.validateRatingOption(clubId, qualityOptionId, QUALITY)
-        return episodeRepository.updateReviewQuality(episodeId, targetMemberId, qualityOptionId)
+        val previous = episodeRepository.findReview(episodeId, targetMemberId)
+        val updated = episodeRepository.updateReviewQuality(episodeId, targetMemberId, qualityOptionId)
+        logReviewChanges(clubId, episodeId, targetMemberId, actingMemberId, previous, updated)
+        return updated
     }
 
     /** Same as [rateQuality], for the sentiment rating instead. */
@@ -219,7 +246,59 @@ class EpisodeService(
         val clubId = requireEpisodeClub(episodeId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(clubId, targetMemberId)
         if (sentimentOptionId != null) clubService.validateRatingOption(clubId, sentimentOptionId, SENTIMENT)
-        return episodeRepository.updateReviewSentiment(episodeId, targetMemberId, sentimentOptionId)
+        val previous = episodeRepository.findReview(episodeId, targetMemberId)
+        val updated = episodeRepository.updateReviewSentiment(episodeId, targetMemberId, sentimentOptionId)
+        logReviewChanges(clubId, episodeId, targetMemberId, actingMemberId, previous, updated)
+        return updated
+    }
+
+    /** Logs one history row per review field that actually changed -- see
+     * [br.com.gabryel.movieclub.service.MovieService.logReviewChanges]'s doc for the full rationale (best-effort
+     * read-before-write purely for history, atomicity of the actual write is untouched). */
+    private fun logReviewChanges(
+        clubId: Uuid,
+        episodeId: Uuid,
+        subjectMemberId: Uuid,
+        changedBy: Uuid,
+        previous: EpisodeReviewRow?,
+        updated: EpisodeReviewRow,
+    ) {
+        if (previous?.qualityOptionId != updated.qualityOptionId) {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = EPISODE_REVIEW,
+                entityId = episodeId,
+                field = "qualityOptionId",
+                changedBy = changedBy,
+                subjectMemberId = subjectMemberId,
+                oldValue = mapOf("optionId" to previous?.qualityOptionId?.toString()),
+                newValue = mapOf("optionId" to updated.qualityOptionId?.toString()),
+            )
+        }
+        if (previous?.sentimentOptionId != updated.sentimentOptionId) {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = EPISODE_REVIEW,
+                entityId = episodeId,
+                field = "sentimentOptionId",
+                changedBy = changedBy,
+                subjectMemberId = subjectMemberId,
+                oldValue = mapOf("optionId" to previous?.sentimentOptionId?.toString()),
+                newValue = mapOf("optionId" to updated.sentimentOptionId?.toString()),
+            )
+        }
+        if (previous?.comment != updated.comment) {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = EPISODE_REVIEW,
+                entityId = episodeId,
+                field = "comment",
+                changedBy = changedBy,
+                subjectMemberId = subjectMemberId,
+                oldValue = mapOf("value" to previous?.comment),
+                newValue = mapOf("value" to updated.comment),
+            )
+        }
     }
 
     /** The acting member's own review -- an all-null placeholder (never a 404/absent response) when they haven't

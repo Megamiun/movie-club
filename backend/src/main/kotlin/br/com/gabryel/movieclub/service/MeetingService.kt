@@ -1,5 +1,6 @@
 package br.com.gabryel.movieclub.service
 
+import br.com.gabryel.movieclub.db.EntityType.MEETING
 import br.com.gabryel.movieclub.db.repositories.ClubRepository
 import br.com.gabryel.movieclub.db.repositories.EpisodeRepository
 import br.com.gabryel.movieclub.db.repositories.MeetingRepository
@@ -46,13 +47,24 @@ class MeetingService(
     private val seriesRepository: SeriesRepository,
     private val clubService: ClubService,
     private val clubRepository: ClubRepository,
+    private val auditLogService: AuditLogService,
 ) {
     fun createMeeting(clubId: Uuid, actingMemberId: Uuid, date: LocalDate, assignedMemberId: Uuid? = null): MeetingRow {
         clubService.requireMembership(clubId, actingMemberId)
         if (assignedMemberId != null)
             clubService.requireMembership(clubId, assignedMemberId)
 
-        return meetingRepository.create(clubId, date, assignedMemberId)
+        val meeting = meetingRepository.create(clubId, date, assignedMemberId)
+        auditLogService.record(
+            clubId = clubId,
+            entityType = MEETING,
+            entityId = meeting.id,
+            field = "created",
+            changedBy = actingMemberId,
+            subjectMemberId = assignedMemberId,
+            newValue = mapOf("date" to date.toString(), "assignedMemberId" to assignedMemberId?.toString()),
+        )
+        return meeting
     }
 
     fun listMeetings(clubId: Uuid, actingMemberId: Uuid): List<MeetingWithPicks> {

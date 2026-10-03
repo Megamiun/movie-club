@@ -2,6 +2,7 @@ package br.com.gabryel.movieclub.service
 
 import br.com.gabryel.movieclub.db.ClubRole.MEMBER
 import br.com.gabryel.movieclub.db.DisplayTitlePreference.ORIGINAL
+import br.com.gabryel.movieclub.db.EntityType.SEASON_REVIEW
 import br.com.gabryel.movieclub.db.RatingScaleType.QUALITY
 import br.com.gabryel.movieclub.db.repositories.SeasonRepository
 import br.com.gabryel.movieclub.db.repositories.SeriesRepository
@@ -25,7 +26,8 @@ class SeasonServiceTest {
     private val seasonRepository = mockk<SeasonRepository>()
     private val seriesRepository = mockk<SeriesRepository>()
     private val clubService = mockk<ClubService>()
-    private val seasonService = SeasonService(seasonRepository, seriesRepository, clubService)
+    private val auditLogService = mockk<AuditLogService>(relaxed = true)
+    private val seasonService = SeasonService(seasonRepository, seriesRepository, clubService, auditLogService)
 
     private val clubId = Uuid.random()
     private val memberId = Uuid.random()
@@ -92,6 +94,7 @@ class SeasonServiceTest {
         every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
 
         val review = SeasonReviewRow(seasonId, memberId, comment = "solid season")
+        every { seasonRepository.findReview(seasonId, memberId) } returns null
         every { seasonRepository.upsertReview(seasonId, memberId, comment = "solid season") } returns review
 
         assertEquals(review, seasonService.rate(seasonId, memberId, comment = "solid season"))
@@ -105,9 +108,37 @@ class SeasonServiceTest {
         every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
         every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
         val review = SeasonReviewRow(seasonId, memberId, qualityOptionId = optionId)
+        every { seasonRepository.findReview(seasonId, memberId) } returns null
         every { seasonRepository.updateReviewQuality(seasonId, memberId, optionId) } returns review
 
         assertEquals(review, seasonService.rateQuality(seasonId, memberId, optionId))
+    }
+
+    @Test
+    fun `rateQuality logs the qualityOptionId change`() {
+        val seasonId = Uuid.random()
+        val optionId = Uuid.random()
+        every { seasonRepository.findById(seasonId) } returns SeasonRow(seasonId, globalSeriesId, 1)
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
+        every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
+        val review = SeasonReviewRow(seasonId, memberId, qualityOptionId = optionId)
+        every { seasonRepository.findReview(seasonId, memberId) } returns null
+        every { seasonRepository.updateReviewQuality(seasonId, memberId, optionId) } returns review
+
+        seasonService.rateQuality(seasonId, memberId, optionId)
+
+        verify {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = SEASON_REVIEW,
+                entityId = seasonId,
+                field = "qualityOptionId",
+                changedBy = memberId,
+                subjectMemberId = memberId,
+                oldValue = mapOf("optionId" to null),
+                newValue = mapOf("optionId" to optionId.toString()),
+            )
+        }
     }
 
     @Test
@@ -120,6 +151,7 @@ class SeasonServiceTest {
         every { clubService.requireMembership(clubId, targetMemberId) } returns membership(memberId = targetMemberId)
         every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
         val review = SeasonReviewRow(seasonId, targetMemberId, qualityOptionId = optionId)
+        every { seasonRepository.findReview(seasonId, targetMemberId) } returns null
         every { seasonRepository.updateReviewQuality(seasonId, targetMemberId, optionId) } returns review
 
         assertEquals(review, seasonService.rateQuality(seasonId, memberId, optionId, targetMemberId))

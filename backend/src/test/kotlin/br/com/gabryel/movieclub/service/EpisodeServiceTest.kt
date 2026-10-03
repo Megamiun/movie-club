@@ -2,6 +2,8 @@ package br.com.gabryel.movieclub.service
 
 import br.com.gabryel.movieclub.db.ClubRole.MEMBER
 import br.com.gabryel.movieclub.db.DisplayTitlePreference.ORIGINAL
+import br.com.gabryel.movieclub.db.EntityType.EPISODE_REVIEW
+import br.com.gabryel.movieclub.db.EntityType.MEETING_EPISODE
 import br.com.gabryel.movieclub.db.MediaItemType.EPISODE
 import br.com.gabryel.movieclub.db.RatingScaleType.QUALITY
 import br.com.gabryel.movieclub.db.RatingScaleType.SENTIMENT
@@ -58,6 +60,7 @@ class EpisodeServiceTest {
     private val watchlistRepository = mockk<WatchlistRepository>()
     private val personRepository = mockk<PersonRepository>()
     private val mediaItemRepository = mockk<MediaItemRepository>()
+    private val auditLogService = mockk<AuditLogService>(relaxed = true)
     private val episodeService = EpisodeService(
         episodeRepository,
         seasonRepository,
@@ -69,6 +72,7 @@ class EpisodeServiceTest {
         watchlistRepository,
         personRepository,
         mediaItemRepository,
+        auditLogService,
     )
 
     private val clubId = Uuid.random()
@@ -151,6 +155,31 @@ class EpisodeServiceTest {
     }
 
     @Test
+    fun `assignToMeeting logs the pick's creation`() {
+        val episodeId = Uuid.random()
+        val meetingId = Uuid.random()
+        val expected = episode(episodeId)
+        every { episodeRepository.findById(episodeId) } returns expected
+        every { meetingRepository.findById(meetingId) } returns MeetingRow(meetingId, clubId, LocalDate(2026, 1, 5))
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { episodeRepository.listByMeeting(meetingId) } returns emptyList()
+        every { episodeRepository.assignToMeeting(episodeId, meetingId) } just Runs
+
+        episodeService.assignToMeeting(episodeId, memberId, meetingId)
+
+        verify {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = MEETING_EPISODE,
+                entityId = episodeId,
+                field = "created",
+                changedBy = memberId,
+                newValue = mapOf("meetingId" to meetingId.toString()),
+            )
+        }
+    }
+
+    @Test
     fun `assignToMeeting throws BadRequestException when the episode is already in this meeting`() {
         val episodeId = Uuid.random()
         val meetingId = Uuid.random()
@@ -189,6 +218,30 @@ class EpisodeServiceTest {
         assertEquals(expected, episodeService.unassignFromMeeting(episodeId, memberId, meetingId))
 
         verify { episodeRepository.unassignFromMeeting(episodeId, meetingId) }
+    }
+
+    @Test
+    fun `unassignFromMeeting logs the pick's deletion`() {
+        val episodeId = Uuid.random()
+        val meetingId = Uuid.random()
+        val expected = episode(episodeId)
+        every { episodeRepository.findById(episodeId) } returns expected
+        every { meetingRepository.findById(meetingId) } returns MeetingRow(meetingId, clubId, LocalDate(2026, 1, 5))
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { episodeRepository.unassignFromMeeting(episodeId, meetingId) } just Runs
+
+        episodeService.unassignFromMeeting(episodeId, memberId, meetingId)
+
+        verify {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = MEETING_EPISODE,
+                entityId = episodeId,
+                field = "deleted",
+                changedBy = memberId,
+                oldValue = mapOf("meetingId" to meetingId.toString()),
+            )
+        }
     }
 
     @Test
@@ -374,6 +427,7 @@ class EpisodeServiceTest {
         every { seasonRepository.findById(seasonId) } returns SeasonRow(seasonId, globalSeriesId, 1)
         every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
         val review = EpisodeReviewRow(episodeId, memberId, comment = "good pilot")
+        every { episodeRepository.findReview(episodeId, memberId) } returns null
         every { episodeRepository.upsertReview(episodeId, memberId, comment = "good pilot") } returns review
 
         assertEquals(review, episodeService.rate(episodeId, memberId, comment = "good pilot"))
@@ -401,9 +455,38 @@ class EpisodeServiceTest {
         every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
         every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
         val review = EpisodeReviewRow(episodeId, memberId, qualityOptionId = optionId)
+        every { episodeRepository.findReview(episodeId, memberId) } returns null
         every { episodeRepository.updateReviewQuality(episodeId, memberId, optionId) } returns review
 
         assertEquals(review, episodeService.rateQuality(episodeId, memberId, optionId))
+    }
+
+    @Test
+    fun `rateQuality logs the qualityOptionId change`() {
+        val episodeId = Uuid.random()
+        val optionId = Uuid.random()
+        every { episodeRepository.findById(episodeId) } returns episode(episodeId)
+        every { seasonRepository.findById(seasonId) } returns SeasonRow(seasonId, globalSeriesId, 1)
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
+        every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
+        val review = EpisodeReviewRow(episodeId, memberId, qualityOptionId = optionId)
+        every { episodeRepository.findReview(episodeId, memberId) } returns null
+        every { episodeRepository.updateReviewQuality(episodeId, memberId, optionId) } returns review
+
+        episodeService.rateQuality(episodeId, memberId, optionId)
+
+        verify {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = EPISODE_REVIEW,
+                entityId = episodeId,
+                field = "qualityOptionId",
+                changedBy = memberId,
+                subjectMemberId = memberId,
+                oldValue = mapOf("optionId" to null),
+                newValue = mapOf("optionId" to optionId.toString()),
+            )
+        }
     }
 
     @Test
@@ -415,6 +498,7 @@ class EpisodeServiceTest {
         every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
         every { clubService.validateRatingOption(clubId, optionId, SENTIMENT) } returns Unit
         val review = EpisodeReviewRow(episodeId, memberId, sentimentOptionId = optionId)
+        every { episodeRepository.findReview(episodeId, memberId) } returns null
         every { episodeRepository.updateReviewSentiment(episodeId, memberId, optionId) } returns review
 
         assertEquals(review, episodeService.rateSentiment(episodeId, memberId, optionId))
@@ -431,6 +515,7 @@ class EpisodeServiceTest {
         every { clubService.requireMembership(clubId, targetMemberId) } returns membership(memberId = targetMemberId)
         every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
         val review = EpisodeReviewRow(episodeId, targetMemberId, qualityOptionId = optionId)
+        every { episodeRepository.findReview(episodeId, targetMemberId) } returns null
         every { episodeRepository.updateReviewQuality(episodeId, targetMemberId, optionId) } returns review
 
         assertEquals(review, episodeService.rateQuality(episodeId, memberId, optionId, targetMemberId))

@@ -3,6 +3,7 @@ package br.com.gabryel.movieclub.service
 import br.com.gabryel.movieclub.db.ClubRole
 import br.com.gabryel.movieclub.db.ClubRole.MEMBER
 import br.com.gabryel.movieclub.db.DisplayTitlePreference.ORIGINAL
+import br.com.gabryel.movieclub.db.EntityType.MEETING
 import br.com.gabryel.movieclub.db.repositories.ClubRepository
 import br.com.gabryel.movieclub.db.repositories.EpisodeRepository
 import br.com.gabryel.movieclub.db.repositories.MeetingRepository
@@ -35,8 +36,16 @@ class MeetingServiceTest {
     private val seriesRepository = mockk<SeriesRepository>()
     private val clubService = mockk<ClubService>()
     private val clubRepository = mockk<ClubRepository>()
-    private val meetingService =
-        MeetingService(meetingRepository, movieRepository, episodeRepository, seriesRepository, clubService, clubRepository)
+    private val auditLogService = mockk<AuditLogService>(relaxed = true)
+    private val meetingService = MeetingService(
+        meetingRepository,
+        movieRepository,
+        episodeRepository,
+        seriesRepository,
+        clubService,
+        clubRepository,
+        auditLogService,
+    )
 
     private val clubId = Uuid.random()
     private val memberId = Uuid.random()
@@ -61,6 +70,27 @@ class MeetingServiceTest {
         every { meetingRepository.create(clubId, date) } returns expected
 
         assertEquals(expected, meetingService.createMeeting(clubId, memberId, date))
+    }
+
+    @Test
+    fun `createMeeting logs the meeting's creation`() {
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        val expected = meeting(assignedMemberId = null)
+        every { meetingRepository.create(clubId, date) } returns expected
+
+        meetingService.createMeeting(clubId, memberId, date)
+
+        verify {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = MEETING,
+                entityId = expected.id,
+                field = "created",
+                changedBy = memberId,
+                subjectMemberId = null,
+                newValue = mapOf("date" to date.toString(), "assignedMemberId" to null),
+            )
+        }
     }
 
     @Test

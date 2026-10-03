@@ -3,6 +3,7 @@ package br.com.gabryel.movieclub.service
 import br.com.gabryel.movieclub.db.DisplayTitlePreference
 import br.com.gabryel.movieclub.db.DisplayTitlePreference.CUSTOM
 import br.com.gabryel.movieclub.db.DisplayTitlePreference.LANGUAGE
+import br.com.gabryel.movieclub.db.EntityType.SERIES_REVIEW
 import br.com.gabryel.movieclub.db.MediaItemType.SERIES
 import br.com.gabryel.movieclub.db.RatingScaleType.QUALITY
 import br.com.gabryel.movieclub.db.RatingScaleType.SENTIMENT
@@ -37,6 +38,7 @@ class SeriesService(
     private val seasonRepository: SeasonRepository,
     private val episodeRepository: EpisodeRepository,
     private val personRepository: PersonRepository,
+    private val auditLogService: AuditLogService,
 ) {
     suspend fun searchSeries(query: String): List<TmdbTvSearchItem> {
         if (query.isBlank()) return emptyList()
@@ -263,7 +265,11 @@ class SeriesService(
         val series = requireSeriesAccess(seriesId, actingMemberId)
         if (qualityOptionId != null) clubService.validateRatingOption(series.clubId, qualityOptionId, QUALITY)
         if (sentimentOptionId != null) clubService.validateRatingOption(series.clubId, sentimentOptionId, SENTIMENT)
-        return seriesRepository.upsertReview(series.globalSeriesId, actingMemberId, qualityOptionId, sentimentOptionId, comment)
+        val previous = seriesRepository.findReview(series.globalSeriesId, actingMemberId)
+        val updated =
+            seriesRepository.upsertReview(series.globalSeriesId, actingMemberId, qualityOptionId, sentimentOptionId, comment)
+        logReviewChanges(series.clubId, series.globalSeriesId, actingMemberId, actingMemberId, previous, updated)
+        return updated
     }
 
     /** Sets only the quality rating, leaving sentiment/comment untouched -- same atomic-upsert reasoning as
@@ -275,7 +281,10 @@ class SeriesService(
         val series = requireSeriesAccess(seriesId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(series.clubId, targetMemberId)
         if (qualityOptionId != null) clubService.validateRatingOption(series.clubId, qualityOptionId, QUALITY)
-        return seriesRepository.updateReviewQuality(series.globalSeriesId, targetMemberId, qualityOptionId)
+        val previous = seriesRepository.findReview(series.globalSeriesId, targetMemberId)
+        val updated = seriesRepository.updateReviewQuality(series.globalSeriesId, targetMemberId, qualityOptionId)
+        logReviewChanges(series.clubId, series.globalSeriesId, targetMemberId, actingMemberId, previous, updated)
+        return updated
     }
 
     /** Same as [rateQuality], for the sentiment rating instead. */
@@ -288,7 +297,58 @@ class SeriesService(
         val series = requireSeriesAccess(seriesId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(series.clubId, targetMemberId)
         if (sentimentOptionId != null) clubService.validateRatingOption(series.clubId, sentimentOptionId, SENTIMENT)
-        return seriesRepository.updateReviewSentiment(series.globalSeriesId, targetMemberId, sentimentOptionId)
+        val previous = seriesRepository.findReview(series.globalSeriesId, targetMemberId)
+        val updated = seriesRepository.updateReviewSentiment(series.globalSeriesId, targetMemberId, sentimentOptionId)
+        logReviewChanges(series.clubId, series.globalSeriesId, targetMemberId, actingMemberId, previous, updated)
+        return updated
+    }
+
+    /** Logs one history row per review field that actually changed -- see
+     * [br.com.gabryel.movieclub.service.MovieService.logReviewChanges]'s doc for the full rationale. */
+    private fun logReviewChanges(
+        clubId: Uuid,
+        globalSeriesId: Uuid,
+        subjectMemberId: Uuid,
+        changedBy: Uuid,
+        previous: SeriesReviewRow?,
+        updated: SeriesReviewRow,
+    ) {
+        if (previous?.qualityOptionId != updated.qualityOptionId) {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = SERIES_REVIEW,
+                entityId = globalSeriesId,
+                field = "qualityOptionId",
+                changedBy = changedBy,
+                subjectMemberId = subjectMemberId,
+                oldValue = mapOf("optionId" to previous?.qualityOptionId?.toString()),
+                newValue = mapOf("optionId" to updated.qualityOptionId?.toString()),
+            )
+        }
+        if (previous?.sentimentOptionId != updated.sentimentOptionId) {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = SERIES_REVIEW,
+                entityId = globalSeriesId,
+                field = "sentimentOptionId",
+                changedBy = changedBy,
+                subjectMemberId = subjectMemberId,
+                oldValue = mapOf("optionId" to previous?.sentimentOptionId?.toString()),
+                newValue = mapOf("optionId" to updated.sentimentOptionId?.toString()),
+            )
+        }
+        if (previous?.comment != updated.comment) {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = SERIES_REVIEW,
+                entityId = globalSeriesId,
+                field = "comment",
+                changedBy = changedBy,
+                subjectMemberId = subjectMemberId,
+                oldValue = mapOf("value" to previous?.comment),
+                newValue = mapOf("value" to updated.comment),
+            )
+        }
     }
 
     fun listReviews(seriesId: Uuid, actingMemberId: Uuid): List<SeriesReviewRow> {

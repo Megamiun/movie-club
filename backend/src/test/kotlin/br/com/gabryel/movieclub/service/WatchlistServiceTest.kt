@@ -1,6 +1,7 @@
 package br.com.gabryel.movieclub.service
 
 import br.com.gabryel.movieclub.db.ClubRole.MEMBER
+import br.com.gabryel.movieclub.db.EntityType.WATCHLIST_ENTRY
 import br.com.gabryel.movieclub.db.MediaItemType
 import br.com.gabryel.movieclub.db.MediaItemType.MOVIE
 import br.com.gabryel.movieclub.db.MediaItemType.SERIES
@@ -37,6 +38,7 @@ class WatchlistServiceTest {
     private val tmdbClient = mockk<TmdbClient>()
     private val movieService = mockk<MovieService>()
     private val seriesService = mockk<SeriesService>()
+    private val auditLogService = mockk<AuditLogService>(relaxed = true)
     private val watchlistService = WatchlistService(
         watchlistRepository,
         clubService,
@@ -45,6 +47,7 @@ class WatchlistServiceTest {
         tmdbClient,
         movieService,
         seriesService,
+        auditLogService,
     )
 
     private val clubId = Uuid.random()
@@ -75,6 +78,30 @@ class WatchlistServiceTest {
 
             assertEquals(expected, watchlistService.addEntry(clubId, memberId, MOVIE, "438631"))
         }
+
+    @Test
+    fun `addEntry logs the entry's creation`(): Unit = runBlocking {
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        val item = mediaItem()
+        coEvery { movieService.findOrCreateCatalogMediaItem(438631) } returns item
+
+        val expected = entry(mediaItemId = item.id)
+        every { watchlistRepository.create(clubId, memberId, item.id) } returns expected
+
+        watchlistService.addEntry(clubId, memberId, MOVIE, "438631")
+
+        verify {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = WATCHLIST_ENTRY,
+                entityId = expected.id,
+                field = "created",
+                changedBy = memberId,
+                subjectMemberId = memberId,
+                newValue = mapOf("mediaItemId" to item.id.toString(), "type" to "MOVIE"),
+            )
+        }
+    }
 
     /** Guards against the actual bug this delegation was introduced to fix: a bare `mediaItemRepository.findOrCreate`
      * (this used to call that directly) never creates the Series *catalog* row, so a series added straight to the
@@ -157,6 +184,36 @@ class WatchlistServiceTest {
         }
 
     @Test
+    fun `moveEntry logs the position change`(): Unit = runBlocking {
+        val entryId = Uuid.random()
+        val otherId = Uuid.random()
+        val ownerId = Uuid.random()
+        val current = entry(id = entryId, memberId = ownerId, position = 1)
+        val other = entry(id = otherId, memberId = ownerId, position = 0)
+
+        every { watchlistRepository.findById(entryId) } returns current
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { watchlistRepository.listByClub(clubId) } returns listOf(other, current)
+        every { watchlistRepository.updatePosition(entryId, 0) } returns current.copy(position = 0)
+        every { watchlistRepository.updatePosition(otherId, 1) } returns other.copy(position = 1)
+
+        watchlistService.moveEntry(entryId, memberId, 0)
+
+        verify {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = WATCHLIST_ENTRY,
+                entityId = entryId,
+                field = "position",
+                changedBy = memberId,
+                subjectMemberId = ownerId,
+                oldValue = mapOf("position" to "1"),
+                newValue = mapOf("position" to "0"),
+            )
+        }
+    }
+
+    @Test
     fun `moveEntry swaps across movie and series entries, since they now share one mixed list per member`(): Unit = runBlocking {
         val entryId = Uuid.random()
         val otherId = Uuid.random()
@@ -235,6 +292,29 @@ class WatchlistServiceTest {
     }
 
     @Test
+    fun `deleteEntry logs the deletion`() {
+        val entryId = Uuid.random()
+        val current = entry(id = entryId, memberId = memberId, type = MOVIE)
+        every { watchlistRepository.findById(entryId) } returns current
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { watchlistRepository.delete(entryId) } returns Unit
+
+        watchlistService.deleteEntry(entryId, memberId)
+
+        verify {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = WATCHLIST_ENTRY,
+                entityId = entryId,
+                field = "deleted",
+                changedBy = memberId,
+                subjectMemberId = memberId,
+                oldValue = mapOf("mediaItemId" to current.mediaItemId.toString(), "type" to "MOVIE"),
+            )
+        }
+    }
+
+    @Test
     fun `moveEntryToMeeting adds the movie to the meeting and deletes the entry, even when acting member isn't the owner`(): Unit =
         runBlocking {
             val entryId = Uuid.random()
@@ -253,6 +333,34 @@ class WatchlistServiceTest {
             assertEquals(createdMovie, result)
             verify { watchlistRepository.delete(entryId) }
         }
+
+    @Test
+    fun `moveEntryToMeeting logs the entry's deletion`(): Unit = runBlocking {
+        val entryId = Uuid.random()
+        val meetingId = Uuid.random()
+        val ownerId = Uuid.random()
+        val movieEntry = entry(id = entryId, memberId = ownerId, type = MOVIE)
+        val createdMovie = mockk<MovieRow>()
+
+        every { watchlistRepository.findById(entryId) } returns movieEntry
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        coEvery { movieService.addMovie(meetingId, memberId, movieEntry.imdbId) } returns createdMovie
+        every { watchlistRepository.delete(entryId) } returns Unit
+
+        watchlistService.moveEntryToMeeting(entryId, meetingId, memberId)
+
+        verify {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = WATCHLIST_ENTRY,
+                entityId = entryId,
+                field = "deleted",
+                changedBy = memberId,
+                subjectMemberId = ownerId,
+                oldValue = mapOf("mediaItemId" to movieEntry.mediaItemId.toString(), "type" to "MOVIE"),
+            )
+        }
+    }
 
     @Test
     fun `moveEntryToMeeting throws BadRequestException for a series entry`(): Unit = runBlocking {
