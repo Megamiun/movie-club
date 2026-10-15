@@ -173,6 +173,25 @@
     always started blank) plus quality/sentiment auto-save built on the combined PUT endpoint, since neither has a
     split PATCH like Movie/Episode.
 
+- [ ] Give a friend read-only, live access to the DB data — two options discussed, not yet implemented:
+  - Easiest, no infra change: share the club via the existing public visualization view
+    (`is_publicly_viewable` + per-member `reviews_public`/`watchlist_public` opt-ins, see the entry above) and
+    just send her the `/public/{clubId}` link.
+  - If she actually wants raw SQL/table access instead: a dedicated read-only Postgres role
+    (`friend_readonly`, `GRANT SELECT` only) plus a restricted unix user on the EC2 box reachable only via SSH
+    key, locked down with `permitopen="127.0.0.1:5432"` so the tunnel can't reach anything else on the box/VPC.
+    Needs real infra changes first:
+    - `security.tf`'s `ssh_allowed_cidr` is a single fixed CIDR (your own `/32`) — needs to become a list
+      (`ssh_allowed_cidrs`) to admit her IP too.
+    - Postgres isn't published on the host at all in prod (`infra/templates/docker-compose.yml.tpl`'s `db`
+      service has no `ports:`, unlike the dev `docker-compose.yml`) — needs `"127.0.0.1:5432:5432"` added so an
+      SSH tunnel has something on the host to forward to (loopback-only, never the public interface).
+    - The restricted unix user/`authorized_keys` entry itself can't go through `user_data.sh.tpl` for the
+      *current* instance — that script only runs on first boot (`ec2.tf` deliberately ignores `user_data`
+      changes on an already-running instance) — so it'd need to be set up by hand over an existing SSH session,
+      with the same steps added to the template separately if it should also survive a future instance
+      replacement.
+
 # Stretch goals (only start after asked)
 
 - [ ] Drag-and-drop on mobile — meetings table uses `@dnd-kit` (desktop mouse drag works), but touch drag doesn't
