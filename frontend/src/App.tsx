@@ -26,6 +26,17 @@ import { SeriesDetailPage } from './pages/SeriesDetailPage'
 import { SeriesListPage } from './pages/SeriesListPage'
 import { WatchlistPage } from './pages/WatchlistPage'
 import { theme } from './theme'
+import { getLastVisitedClubId } from './utils/lastVisitedClub'
+
+/** Sends a returning member straight into their last-visited club instead of always landing on the bare club
+ * list -- "last visited" doubles as "home", updated automatically by `ClubLayout` on every club-scoped page visit
+ * (no separate "set as home" control needed). Falls back to the club list when nothing's stored yet, or if the
+ * remembered club turns out to be stale (left/deleted) -- same as any other broken deep link, not specially
+ * handled here. */
+function HomeRedirect() {
+  const lastClubId = getLastVisitedClubId()
+  return <Navigate to={lastClubId ? `/clubs/${lastClubId}` : '/clubs'} replace />
+}
 
 function App() {
   return (
@@ -53,7 +64,7 @@ function App() {
                       </RequireAuth>
                     }
                   >
-                    <Route index element={<Navigate to="/clubs" replace />} />
+                    <Route index element={<HomeRedirect />} />
                     <Route path="/clubs" element={<ClubsPage />} />
                     <Route path="/invite" element={<InvitePage />} />
                     <Route path="/admin" element={<AdminPage />} />

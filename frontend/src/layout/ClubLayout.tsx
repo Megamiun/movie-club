@@ -1,10 +1,11 @@
 import { Box, Tab, Tabs, Typography } from '@mui/material'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Link as RouterLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { AsyncState } from '../components/AsyncState'
 import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import { clubsApi } from '../api/clubs'
+import { setLastVisitedClubId } from '../utils/lastVisitedClub'
 
 const TABS = [
   { path: '', label: 'Meetings' },
@@ -19,6 +20,10 @@ export function ClubLayout() {
   const location = useLocation()
   const { data: club, loading, error, reload, silentReload } = useAsync(() => clubsApi.get(clubId!), [clubId])
   useSmartPolling(silentReload, 7500)
+
+  useEffect(() => {
+    if (clubId) setLastVisitedClubId(clubId)
+  }, [clubId])
 
   const activeTab = useMemo(() => {
     const suffix = location.pathname.split(`/clubs/${clubId}/`)[1] ?? ''
