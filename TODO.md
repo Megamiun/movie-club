@@ -30,9 +30,14 @@
 
 - [ ] Is filtering meetings per year a good choice?
 
-- [ ] Keep outline if one of the choices not made
+- [x] Keep outline if one of the choices not made — `InlineRatingEditor`'s dashed outline was dropped as soon as
+  *either* quality or sentiment was set (`hasAnyRating`), leaving the still-unrated half with neither fill nor
+  border once the other half was. Now keyed off `bothSet` instead, so the outline stays until both are given.
 
-- [ ] When translation info needed, consult an translations endpoint, so we can minimize data transferred
+- [x] When translation info needed, consult an translations endpoint, so we can minimize data transferred — see
+  the "Validate why requests are so slow" entry above, same piece of work.
+
+- Change import to admin
 
 - [ ] Change watchlist meeting move to a dialog
   - [ ] Have an upper selection of Month Year

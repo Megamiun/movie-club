@@ -617,9 +617,10 @@ enforces those automatically. This section is for conventions ktlint can't check
   rather than have screen width decide for them. A rating that hasn't been given renders with no fill color at
   all (fully transparent, no text regardless of the fill-content setting) — never the other rating filling the whole
   box — so fill color only ever represents a rating that was actually given; the blend band itself is only ever
-  drawn when both quality and sentiment are set. The box's own dashed outline (in the member's own club color) is
-  always shown regardless, though, even for a fully unrated cell — it's the click target, not a rating indicator,
-  so there's still something to click even when nothing's been rated yet. Hovering the box shows a structured
+  drawn when both quality and sentiment are set. The box's own dashed outline (in the member's own club color)
+  stays visible until *both* ratings are set, not just while the cell is fully unrated — a half with only one of
+  the two given is still half-transparent, and without the outline that half would have no fill and no border,
+  leaving nothing to show it's still clickable. Hovering the box shows a structured
   tooltip (member name, then one line per scale with a small dot in the option's own color and its label, or a
   muted "Not rated") instead of the old single-line "Member: label / label" string, which read as a run-on and
   gave no visual weight to color

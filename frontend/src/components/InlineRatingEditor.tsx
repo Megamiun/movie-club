@@ -136,11 +136,10 @@ export function InlineRatingEditor({
   }
 
   const memberBorderColor = memberColor ? strongPastelHex(memberColor) : 'rgba(0, 0, 0, 0.18)'
-  // No rating at all yet -> a dashed outline in the member's color is the box's only click target (its fill is
-  // otherwise fully transparent, see the background gradient below). Once at least one rating is set, the fill
-  // color itself defines the box, so the border is dropped entirely rather than outlining an already-colored shape.
-  const hasAnyRating = Boolean(qualityOption || sentimentOption)
-  const border = hasAnyRating ? 'none' : `1.75px dashed ${memberBorderColor}`
+  // Either half still unrated renders transparent (see the background gradient below), so the dashed outline stays
+  // until *both* are set -- otherwise an unrated half would have neither fill nor border, leaving no visible click
+  // target for it. Only once both are given does the fill fully define the box on its own.
+  const border = bothSet ? 'none' : `1.75px dashed ${memberBorderColor}`
   const tooltip = (
     <Stack spacing={0.5} sx={{ py: 0.25 }}>
       <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1.4 }}>
