@@ -1,3 +1,14 @@
+/** Picks the year a year-tab picker should default to when nothing on the URL names one yet: the current
+ * calendar year if it has any data, else the *nearest* future year with data (closest to "coming up next"),
+ * else the most recent year with data overall (everything on record is in the past). [availableYears] need not
+ * be sorted, and an empty list falls back to [currentYear] itself (there's nothing else to pick). */
+export function pickDefaultYear(availableYears: number[], currentYear: number): number {
+  if (availableYears.length === 0) return currentYear
+  if (availableYears.includes(currentYear)) return currentYear
+  const future = availableYears.filter((year) => year > currentYear).sort((a, b) => a - b)
+  return future.length > 0 ? future[0] : Math.max(...availableYears)
+}
+
 /** Orders a list of meetings for a picker so the most likely target is easy to find rather than scrolling a long
  * chronological list: the 4 closest to [referenceDate] (either direction) first, then everyone else chronologically.
  * Shared by the meeting detail page's swap/merge picker (referenceDate = that meeting's own date, excluding itself)

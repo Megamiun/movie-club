@@ -1,7 +1,6 @@
 import AddIcon from '@mui/icons-material/Add'
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
-import TodayIcon from '@mui/icons-material/Today'
 import TuneIcon from '@mui/icons-material/Tune'
 import {
   Alert,
@@ -458,15 +457,15 @@ function RatingDisplaySettingsButton() {
 }
 
 
-/** Small inline marker shown next to a meeting's date when it falls in the current calendar week (see
- * `isCurrentWeek`) -- there's no server-side "current meeting" concept, so this is purely a client-side date
- * comparison recomputed on every render. */
-function CurrentWeekBadge() {
-  return (
-    <Tooltip title="This week">
-      <TodayIcon fontSize="inherit" color="primary" sx={{ verticalAlign: 'text-bottom', ml: 0.5 }} />
-    </Tooltip>
-  )
+/** Row background for a meeting that falls in the current calendar week (see `isCurrentWeek`) -- a whole-row
+ * tint rather than a separate icon badge, so it reads as "this one" at a glance without adding a new element.
+ * `action.focus` is MUI's own token for exactly this kind of subtle, non-interactive emphasis, distinct from
+ * `action.selected`/`action.hover` (which still win when both apply, since an active hover is more pressing than
+ * a static "this week" marker). There's no server-side "current meeting" concept, so this is purely a
+ * client-side date comparison recomputed on every render. */
+function currentWeekBg(isThisWeek: boolean, isHovered: boolean) {
+  if (isHovered) return 'action.selected'
+  return isThisWeek ? 'action.focus' : undefined
 }
 
 /** A meeting's header row is always a drop target (even for an empty meeting with no pick rows of its own to
@@ -495,14 +494,13 @@ function MeetingDropRow({
   return (
     <TableRow
       ref={rowRef}
-      sx={{ '& td': { bgcolor: isHovered ? 'action.selected' : 'action.hover', fontWeight: 600 } }}
+      sx={{ '& td': { bgcolor: currentWeekBg(isCurrentWeek(meeting.date), isHovered) ?? 'action.hover', fontWeight: 600 } }}
     >
       <TableCell width={28} />
       <TableCell sx={{ whiteSpace: 'nowrap' }}>
         <Link component={RouterLink} to={`/meetings/${meeting.id}`} underline="hover" color="inherit" sx={DATE_TEXT_SX}>
           {formatMeetingDate(meeting.date, dateStyle)}
         </Link>
-        {isCurrentWeek(meeting.date) && <CurrentWeekBadge />}
       </TableCell>
       <TableCell colSpan={columnCount - 2}>
         <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 400 }}>
@@ -569,14 +567,13 @@ const MeetingRows = memo(function MeetingRows({
         firstGroupHasLabelRow && (
           <TableRow
             ref={(el: HTMLTableRowElement | null) => registerRow(meeting.id, el)}
-            sx={{ borderTop: '2px solid', borderTopColor: 'divider', bgcolor: isHovered ? 'action.selected' : undefined }}
+            sx={{ borderTop: '2px solid', borderTopColor: 'divider', bgcolor: currentWeekBg(thisWeek, isHovered) }}
           >
             <TableCell width={28} sx={{ border: 0, pb: 0 }} />
             <TableCell sx={{ fontWeight: 600, color: 'text.secondary', border: 0, pb: 0, whiteSpace: 'nowrap' }}>
               <Link component={RouterLink} to={`/meetings/${meeting.id}`} underline="hover" color="inherit" sx={DATE_TEXT_SX}>
                 {formattedDate}
               </Link>
-              {thisWeek && <CurrentWeekBadge />}
             </TableCell>
             <TableCell colSpan={columnCount - 2} sx={{ fontWeight: 600, color: 'text.secondary', border: 0, pb: 0 }}>
               <SeriesTitle series={visibleEpisodeGroups[0].series!} club={club} />
@@ -814,7 +811,7 @@ const MovieRow = memo(function MovieRow({
         opacity: isDragging ? 0.4 : 1,
         ...(blockHeader && {
           '& td': { borderTop: '2px solid', borderTopColor: 'divider' },
-          bgcolor: blockHeader.isHovered ? 'action.selected' : undefined,
+          bgcolor: currentWeekBg(blockHeader.isThisWeek, blockHeader.isHovered),
         }),
       }}
     >
@@ -841,7 +838,6 @@ const MovieRow = memo(function MovieRow({
             {blockHeader.date}
           </Link>
         )}
-        {blockHeader?.isThisWeek && <CurrentWeekBadge />}
       </TableCell>
       <TableCell>
         <MemberBadge member={club.members.find((m) => m.memberId === movie.chosenById)} />
@@ -975,7 +971,7 @@ const EpisodeRow = memo(function EpisodeRow({
         opacity: isDragging ? 0.4 : 1,
         ...(blockHeader && {
           '& td': { borderTop: '2px solid', borderTopColor: 'divider' },
-          bgcolor: blockHeader.isHovered ? 'action.selected' : undefined,
+          bgcolor: currentWeekBg(blockHeader.isThisWeek, blockHeader.isHovered),
         }),
       }}
     >
@@ -1002,7 +998,6 @@ const EpisodeRow = memo(function EpisodeRow({
             {blockHeader.date}
           </Link>
         )}
-        {blockHeader?.isThisWeek && <CurrentWeekBadge />}
       </TableCell>
       <TableCell>
         {series ? <MemberBadge member={club.members.find((m) => m.memberId === series.chosenById)} /> : '—'}

@@ -14,6 +14,9 @@
   already cover getting back to either, and the new prev/next buttons above cover the "keep moving through the
   schedule" case these were really standing in for.
 
+- [ ] Allow users to choose 4 favourite movies
+  - [ ] Use then on dashboard
+
 - [x] Change sorting to media release date inside meetings — movies now order by `Movies.release_date` (day-level
   TMDB precision, not just `year`), episodes by `Episodes.air_date`, both ASC with Postgres' own NULLS LAST
   default for a never-refreshed pick; original title (movies) / season+episode number (episodes) breaks ties or
@@ -58,6 +61,15 @@
   No page ever shows more than one year at once, so a single param covers it cleanly; a given year's view is now
   bookmarkable/shareable and survives a refresh. Verified in a real browser: tab click updates the URL,
   `history.length` stays unchanged (confirms `replace`), and navigating fresh to a `?year=` URL lands on that year.
+  - [x] If param not on URL, should infer year to current year, or next available year, or latest, in this order
+    - New `pickDefaultYear` (`utils/meetings.ts`), shared by `useMeetingYears`/`useYearTabs`: current year if it
+      has data, else the *nearest future* year with data (not just whichever's numerically largest), else the
+      most recent year overall. `meetingsApi.list`/`listYears`-backed pages always called the fetch with a
+      resolved year already (that part wasn't actually broken), but the URL itself stayed bare until the reader
+      clicked a tab -- both hooks now write the inferred default onto `?year=` once their data has loaded, so a
+      fresh/bookmarked page reflects the year it landed on instead of looking unset.
+    - [x] Always make sure meetings is called with an year param -- already true (`effectiveYear` always
+      resolves to a concrete number before the fetch fires); the actual gap was the URL, fixed above.
 
 - [x] `GET /clubs/{clubId}/meetings` wasn't actually using the year filter — the `?year=` param above only ever
   filtered client-side; the backend still returned the club's *entire* meeting history on every call (and every
@@ -258,6 +270,10 @@
     - Meetings (table page):
         - [x] Add a visual indicator for the current week's meeting — a small "This week" calendar-icon badge next to
           the date (`isCurrentWeek`, Monday-Sunday).
+          - [x] Remove icon, add a slight focus coloration so it is clear — dropped `CurrentWeekBadge`/`TodayIcon`
+            entirely; the whole row now tints with MUI's `action.focus` token instead (`currentWeekBg`), across
+            all four places a meeting's date renders (the drop-row, the inline series-label row, and the first
+            `MovieRow`/`EpisodeRow` of a block) -- `action.selected` (hover) still wins over it when both apply.
         - [x] Change the date format shown in the Meetings table — same `DateDisplayContext` fix as above.
         - [x] Change the IMDB link icon to the actual IMDB logo/icon (same ask as Watchlist above) — same shared
           `ImdbIcon` fix.
