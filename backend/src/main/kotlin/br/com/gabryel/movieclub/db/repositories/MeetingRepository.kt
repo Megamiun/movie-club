@@ -11,7 +11,9 @@ interface MeetingRepository {
 
     fun findByClubAndDate(clubId: Uuid, date: LocalDate): MeetingRow?
 
-    fun listByClub(clubId: Uuid): List<MeetingRow>
+    fun listByClub(clubId: Uuid, year: Int? = null): List<MeetingRow>
+
+    fun listYears(clubId: Uuid): List<Int>
 
     fun updateDate(id: Uuid, date: LocalDate): MeetingRow
 

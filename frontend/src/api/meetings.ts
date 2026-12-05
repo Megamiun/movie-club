@@ -2,7 +2,10 @@ import { api } from './client'
 import type { Meeting, MeetingWithPicks } from './types'
 
 export const meetingsApi = {
-  list: (clubId: string) => api.get<MeetingWithPicks[]>(`/clubs/${clubId}/meetings`),
+  list: (clubId: string, year?: number) =>
+    api.get<MeetingWithPicks[]>(`/clubs/${clubId}/meetings${year ? `?year=${year}` : ''}`),
+
+  listYears: (clubId: string) => api.get<number[]>(`/clubs/${clubId}/meetings/years`),
 
   create: (clubId: string, date: string, assignedMemberId?: string) =>
     api.post<Meeting>(`/clubs/${clubId}/meetings`, { date, assignedMemberId }),

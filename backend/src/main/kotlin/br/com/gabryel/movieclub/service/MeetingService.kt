@@ -67,9 +67,14 @@ class MeetingService(
         return meeting
     }
 
-    fun listMeetings(clubId: Uuid, actingMemberId: Uuid): List<MeetingWithPicks> {
+    fun listMeetings(clubId: Uuid, actingMemberId: Uuid, year: Int? = null): List<MeetingWithPicks> {
         clubService.requireMembership(clubId, actingMemberId)
-        return loadPicks(meetingRepository.listByClub(clubId))
+        return loadPicks(meetingRepository.listByClub(clubId, year))
+    }
+
+    fun listYears(clubId: Uuid, actingMemberId: Uuid): List<Int> {
+        clubService.requireMembership(clubId, actingMemberId)
+        return meetingRepository.listYears(clubId)
     }
 
     fun getMeeting(meetingId: Uuid, actingMemberId: Uuid): MeetingWithPicks =

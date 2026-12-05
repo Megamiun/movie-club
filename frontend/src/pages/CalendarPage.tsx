@@ -12,9 +12,9 @@ import { AsyncState } from '../components/AsyncState'
 import { MediaTypeFilterButtons, type MediaTypeFilters } from '../components/MediaTypeFilterButtons'
 import { useAsync } from '../hooks/useAsync'
 import { useContainerWidth } from '../hooks/useContainerWidth'
+import { useMeetingYears } from '../hooks/useMeetingYears'
 import { useSeasonNumbers } from '../hooks/useSeasonNumbers'
 import { useSmartPolling } from '../hooks/useSmartPolling'
-import { useYearTabs } from '../hooks/useYearTabs'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
 import { episodeCode } from '../utils/episode'
 import { generateMonthShareImage } from '../utils/monthShareImage'
@@ -63,11 +63,17 @@ interface PosterCardInfo {
 export function CalendarPage() {
   const { club } = useOutletContext<ClubOutletContext>()
   const { member } = useAuth()
-  const { data: meetings, loading, error, silentReload } = useAsync(() => meetingsApi.list(club.id), [club.id])
+  const {
+    years, effectiveYear, setSelectedYear,
+    loading: yearsLoading, error: yearsError, silentReload: silentReloadYears,
+  } = useMeetingYears(club.id)
+  const { data: meetings, loading, error, silentReload } =
+    useAsync(() => meetingsApi.list(club.id, effectiveYear), [club.id, effectiveYear])
   const { data: scales, silentReload: silentReloadScales } = useAsync(() => clubsApi.getRatingScales(club.id), [club.id])
   useSmartPolling(() => {
     silentReload()
     silentReloadScales()
+    silentReloadYears()
   }, 5_000)
   const [mediaFilters, setMediaFilters] = useState(loadCalendarMediaFilters)
   const [sharingMonth, setSharingMonth] = useState<string | null>(null)
@@ -143,7 +149,7 @@ export function CalendarPage() {
     (meetings ?? []).flatMap((meeting) => meeting.episodes.map((pick) => pick.episode.seasonId)),
   )
 
-  const { sorted, years, effectiveYear, itemsForYear: meetingsForYear, setSelectedYear } = useYearTabs(meetings ?? [])
+  const meetingsForYear = meetings ?? []
 
   const months = groupByMonth(meetingsForYear)
 
@@ -162,8 +168,8 @@ export function CalendarPage() {
         </Alert>
       )}
 
-      <AsyncState loading={loading} error={error}>
-        {sorted.length === 0 ? (
+      <AsyncState loading={loading || yearsLoading} error={error ?? yearsError}>
+        {years.length === 0 ? (
           <Typography color="text.secondary">No meetings yet.</Typography>
         ) : (
           <>

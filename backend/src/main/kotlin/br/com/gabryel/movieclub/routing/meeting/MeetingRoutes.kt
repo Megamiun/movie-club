@@ -4,6 +4,7 @@ import br.com.gabryel.movieclub.db.repositories.dto.MeetingRow
 import br.com.gabryel.movieclub.routing.actingMemberId
 import br.com.gabryel.movieclub.routing.movie.toResponse
 import br.com.gabryel.movieclub.routing.series.toResponse
+import br.com.gabryel.movieclub.routing.toIntOrBadRequest
 import br.com.gabryel.movieclub.routing.toUuidOrBadRequest
 import br.com.gabryel.movieclub.routing.uuidPathParam
 import br.com.gabryel.movieclub.service.MeetingEpisodePick
@@ -36,8 +37,14 @@ fun Route.meetingRoutes(meetingService: MeetingService) {
         }
 
         get("/clubs/{clubId}/meetings") {
-            val meetings = meetingService.listMeetings(call.uuidPathParam("clubId"), call.actingMemberId())
+            val year = call.request.queryParameters["year"]?.toIntOrBadRequest()
+            val meetings = meetingService.listMeetings(call.uuidPathParam("clubId"), call.actingMemberId(), year)
             call.respond(meetings.map { it.toResponse() })
+        }
+
+        get("/clubs/{clubId}/meetings/years") {
+            val years = meetingService.listYears(call.uuidPathParam("clubId"), call.actingMemberId())
+            call.respond(years)
         }
 
         get("/meetings/{meetingId}") {

@@ -8,8 +8,11 @@ import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder.ASC
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
@@ -41,12 +44,29 @@ class ExposedMeetingRepository : MeetingRepository {
             .singleOrNull()
     }
 
-    override fun listByClub(clubId: Uuid): List<MeetingRow> = transaction {
+    override fun listByClub(clubId: Uuid, year: Int?): List<MeetingRow> = transaction {
         Meetings
             .selectAll()
-            .where { Meetings.clubId eq clubId }
+            .where {
+                if (year == null) {
+                    Meetings.clubId eq clubId
+                } else {
+                    (Meetings.clubId eq clubId) and
+                        (Meetings.date greaterEq LocalDate(year, 1, 1)) and
+                        (Meetings.date lessEq LocalDate(year, 12, 31))
+                }
+            }
             .orderBy(Meetings.date to ASC)
             .map(::toRow)
+    }
+
+    override fun listYears(clubId: Uuid): List<Int> = transaction {
+        Meetings
+            .select(Meetings.date)
+            .where { Meetings.clubId eq clubId }
+            .map { it[Meetings.date].year }
+            .distinct()
+            .sortedDescending()
     }
 
     override fun updateDate(id: Uuid, date: LocalDate): MeetingRow = transaction {

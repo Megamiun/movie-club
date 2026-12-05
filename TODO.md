@@ -6,6 +6,11 @@
   not surfaced as a new Meetings-table fill-content mode; its only consumer right now is the Calendar share-image
   export below.
 
+- [ ] Add next/previous meeting buttons to meeting page
+- [ ] Remove Back to Meetings/Watchlist buttons
+
+- [ ] Change sorting to media release date inside meetings
+
 - [x] Validate why requests are so slow
     - [x] /meetings:
         - Waiting: 292 ms
@@ -34,6 +39,18 @@
   No page ever shows more than one year at once, so a single param covers it cleanly; a given year's view is now
   bookmarkable/shareable and survives a refresh. Verified in a real browser: tab click updates the URL,
   `history.length` stays unchanged (confirms `replace`), and navigating fresh to a `?year=` URL lands on that year.
+
+- [x] `GET /clubs/{clubId}/meetings` wasn't actually using the year filter — the `?year=` param above only ever
+  filtered client-side; the backend still returned the club's *entire* meeting history on every call (and every
+  5s poll). `MeetingRepository.listByClub` now takes an optional `year`, filtered at the SQL level
+  (`Meetings.date` between Jan 1/Dec 31 of that year); the route reads `?year=` and passes it through. A
+  year-scoped response can no longer tell the frontend which *other* years exist for the tab picker, so added a
+  sibling `GET /clubs/{clubId}/meetings/years` (`MeetingRepository.listYears`, a cheap distinct-years query) and
+  a new `useMeetingYears` hook (replacing `useYearTabs` for `MeetingsPage`/`CalendarPage` only — `useYearTabs`
+  itself is untouched, still used as-is by the public, unauthenticated Meetings/Calendar pages, which weren't
+  part of this pass). Verified against the real dev stack: initial load fetches `?year=<current>` plus
+  `/meetings/years` in one shot, clicking a different year tab re-fires the meetings request scoped to that
+  year, and the Calendar tab's translations backfill/poster grid still work unchanged.
 
 - [x] Change import to admin — moved the CSV import form off its own top-level "Import" tab (visible to every
   member, even though `ImportService`'s methods already call `ClubService.requireAdmin` server-side, so a

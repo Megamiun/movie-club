@@ -61,9 +61,9 @@ import { TruncatedList } from '../components/TruncatedList'
 import { useAuth } from '../auth/AuthContext'
 import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
+import { useMeetingYears } from '../hooks/useMeetingYears'
 import { useSeasonNumbers, type SeasonCodeInfo } from '../hooks/useSeasonNumbers'
 import { useTranslations } from '../hooks/useTranslations'
-import { useYearTabs } from '../hooks/useYearTabs'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
 import { useDateDisplay } from '../settings/DateDisplayContext'
 import { useRatingDisplay, type RatingFillWith } from '../settings/RatingDisplayContext'
@@ -124,7 +124,12 @@ function loadMeetingTypeFilters(): MeetingTypeFilters {
 export function MeetingsPage() {
   const { club } = useOutletContext<ClubOutletContext>()
   const { member } = useAuth()
-  const { data: meetings, loading, error, reload, silentReload, setData: updateMeetings } = useAsync(() => meetingsApi.list(club.id), [club.id])
+  const {
+    years, currentYear, effectiveYear, setSelectedYear,
+    loading: yearsLoading, error: yearsError, reload: reloadYears, silentReload: silentReloadYears,
+  } = useMeetingYears(club.id)
+  const { data: meetings, loading, error, reload, silentReload, setData: updateMeetings } =
+    useAsync(() => meetingsApi.list(club.id, effectiveYear), [club.id, effectiveYear])
   const { data: scales, silentReload: silentReloadScales } = useAsync(() => clubsApi.getRatingScales(club.id), [club.id])
   const [date, setDate] = useState('')
   const [assignedMemberId, setAssignedMemberId] = useState<string | null>(null)
@@ -137,6 +142,7 @@ export function MeetingsPage() {
   useSmartPolling(() => {
     silentReload()
     silentReloadScales()
+    silentReloadYears()
   }, 5_000)
 
   useEffect(() => {
@@ -229,7 +235,8 @@ export function MeetingsPage() {
     setSubmitError(null)
     try {
       await meetingsApi.create(club.id, date, assignedMemberId ?? undefined)
-      setSelectedYear(date.slice(0, 4))
+      setSelectedYear(Number(date.slice(0, 4)))
+      reloadYears()
       setDate('')
       setAssignedMemberId(null)
       reload()
@@ -239,11 +246,11 @@ export function MeetingsPage() {
   }
 
   const columnCount = 11 + club.members.length
-  const { sorted, years, currentYear, effectiveYear, itemsForYear: meetingsForYear, setSelectedYear } = useYearTabs(meetings ?? [])
-  const seasonNumbers = useSeasonNumbers(sorted.flatMap((meeting) => meeting.episodes.map((pick) => pick.episode.seasonId)))
+  const meetingsForYear = meetings ?? []
+  const seasonNumbers = useSeasonNumbers(meetingsForYear.flatMap((meeting) => meeting.episodes.map((pick) => pick.episode.seasonId)))
 
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>())
-  const focusedYearRef = useRef<string | null>(null)
+  const focusedYearRef = useRef<number | null>(null)
 
   // Stable across renders (unlike an inline closure recreated per meeting on every `MeetingsPage` render) so
   // `MeetingRows` can be `memo`d -- a fresh `registerRow` reference every render would otherwise defeat that
@@ -281,8 +288,8 @@ export function MeetingsPage() {
         </Alert>
       )}
 
-      <AsyncState loading={loading} error={error}>
-        {sorted.length === 0 ? (
+      <AsyncState loading={loading || yearsLoading} error={error ?? yearsError}>
+        {years.length === 0 ? (
           <Typography color="text.secondary">No meetings yet.</Typography>
         ) : (
           <>
