@@ -107,7 +107,6 @@ fun Application.module() {
         episodeRepository,
         seriesRepository,
         clubService,
-        clubRepository,
         auditLogService,
     )
     val movieService = MovieService(

@@ -76,17 +76,25 @@ class ExposedEpisodeRepository : EpisodeRepository {
             .map(::toRow)
     }
 
+    // Ordered by release (air) date, not season/episode number -- a meeting mixing episodes from different
+    // seasons/series should read in the order they actually aired, matching Movie's own release-date order
+    // (see ExposedMovieRepository.listByMeeting). Postgres' own default null ordering for ASC is NULLS LAST, so
+    // a never-refreshed episode (airDate still null) falls through to the season/episode-number tiebreak below
+    // rather than needing an explicit NULLS LAST clause.
     override fun listByMeeting(meetingId: Uuid): List<EpisodeRow> = transaction {
         (MeetingEpisodes innerJoin Episodes)
             .leftJoin(Seasons)
             .leftJoin(People)
             .selectAll()
             .where { MeetingEpisodes.meetingId eq meetingId }
-            .orderBy(Episodes.number)
-            .orderBy(Seasons.number)
+            .orderBy(Episodes.airDate to ASC)
+            .orderBy(Seasons.number to ASC)
+            .orderBy(Episodes.number to ASC)
             .map(::toRow)
     }
 
+    /** Batched form of [listByMeeting] -- see its doc for the release-date ordering. Ordering before the
+     * per-meeting `groupBy` (not after) is enough, same reasoning as [ExposedMovieRepository.listByMeetings]. */
     override fun listByMeetings(meetingIds: List<Uuid>): Map<Uuid, List<EpisodeRow>> {
         if (meetingIds.isEmpty()) return emptyMap()
         return transaction {
@@ -95,8 +103,9 @@ class ExposedEpisodeRepository : EpisodeRepository {
                 .leftJoin(People)
                 .selectAll()
                 .where { MeetingEpisodes.meetingId inList meetingIds }
-                .orderBy(Episodes.number)
-                .orderBy(Seasons.number)
+                .orderBy(Episodes.airDate to ASC)
+                .orderBy(Seasons.number to ASC)
+                .orderBy(Episodes.number to ASC)
                 .groupBy({ it[MeetingEpisodes.meetingId].value }, ::toRow)
         }
     }

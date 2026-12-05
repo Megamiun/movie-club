@@ -6,10 +6,29 @@
   not surfaced as a new Meetings-table fill-content mode; its only consumer right now is the Calendar share-image
   export below.
 
-- [ ] Add next/previous meeting buttons to meeting page
-- [ ] Remove Back to Meetings/Watchlist buttons
+- [x] Add next/previous meeting buttons to meeting page — flank the meeting detail page's heading
+  (`NavigateBeforeIcon`/`NavigateNextIcon`), stepping chronologically through the club's *entire* history (not
+  just the current year tab) via the full `meetingsApi.list(clubId)` fetch the page already had for its
+  swap/merge picker. Disabled at either end of history.
+- [x] Remove Back to Meetings/Watchlist buttons — removed from the meeting detail page; the club nav tabs
+  already cover getting back to either, and the new prev/next buttons above cover the "keep moving through the
+  schedule" case these were really standing in for.
 
-- [ ] Change sorting to media release date inside meetings
+- [x] Change sorting to media release date inside meetings — movies now order by `Movies.release_date` (day-level
+  TMDB precision, not just `year`), episodes by `Episodes.air_date`, both ASC with Postgres' own NULLS LAST
+  default for a never-refreshed pick; original title (movies) / season+episode number (episodes) breaks ties or
+  stands in when the date is unknown. This reverses the earlier documented choice to leave episode order on
+  season/episode number — explicitly requested this time.
+  - [x] Applied at the repository level (`ExposedMovieRepository`/`ExposedEpisodeRepository`'s `listByMeeting`/
+    `listByMeetings`), not re-sorted per caller, so it's automatically consistent across the meeting detail page
+    (`MovieSection`/`EpisodeSection`, which call these directly), the all-meetings table and Calendar tab (both
+    via `MeetingService.loadPicks`, which no longer needs its own rotation-order comparator — removed along
+    with the now-unused `clubRepository` dependency on `MeetingService`). Verified via new repository
+    integration tests (distinct release/air dates sort correctly; missing dates fall back to title/season+episode
+    number) plus a live before/after check against real DB rows with the dates flipped. Note: existing seed/
+    pre-existing production rows mostly have `release_date` still null (added as a column after they were last
+    refreshed) — they'll fall back to the title tiebreak until a metadata refresh backfills it, not a bug in this
+    change.
 
 - [x] Validate why requests are so slow
     - [x] /meetings:

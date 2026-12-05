@@ -1,6 +1,8 @@
 import AddIcon from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/Delete'
 import EventRepeatIcon from '@mui/icons-material/EventRepeat'
+import NavigateBeforeIcon from '@mui/icons-material/NavigateBefore'
+import NavigateNextIcon from '@mui/icons-material/NavigateNext'
 import {
   Alert,
   Autocomplete,
@@ -72,6 +74,20 @@ export function MeetingDetailPage() {
 
   const otherMeetings = meeting && clubMeetings ? orderMeetingsByProximity(clubMeetings, meeting.date, meeting.id) : []
 
+  // Chronological, not `clubMeetings`' own fetch order -- lets a member step through the club's history one
+  // meeting at a time regardless of which year tab they arrived from (`clubMeetings` is always the club's full,
+  // unscoped history, see its own `meetingsApi.list` call above). Tied dates (a swap/merge sharing the same day)
+  // break on id for a stable, repeatable order.
+  const sortedClubMeetings = [...(clubMeetings ?? [])].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
+  )
+  const currentMeetingIndex = meeting ? sortedClubMeetings.findIndex((m) => m.id === meeting.id) : -1
+  const previousMeeting = currentMeetingIndex > 0 ? sortedClubMeetings[currentMeetingIndex - 1] : null
+  const nextMeeting =
+    currentMeetingIndex !== -1 && currentMeetingIndex < sortedClubMeetings.length - 1
+      ? sortedClubMeetings[currentMeetingIndex + 1]
+      : null
+
   const handlePostpone = async () => {
     if (!newDate || !meetingId) return
     setActionError(null)
@@ -125,17 +141,20 @@ export function MeetingDetailPage() {
       <AsyncState loading={loading} error={error}>
         {meeting && (
           <>
-            <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-              <Button component={RouterLink} to={`/clubs/${meeting.clubId}`}>
-                &larr; Back to meetings
-              </Button>
-              <Button component={RouterLink} to={`/clubs/${meeting.clubId}/watchlist`}>
-                &larr; Back to watchlist
-              </Button>
-            </Stack>
-
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 2 }}>
+              <IconButton
+                {...(previousMeeting ? { component: RouterLink, to: `/meetings/${previousMeeting.id}` } : { disabled: true })}
+                title="Previous meeting"
+              >
+                <NavigateBeforeIcon />
+              </IconButton>
               <Typography variant="h4">Meeting — {formatMeetingDate(meeting.date, dateStyle)}</Typography>
+              <IconButton
+                {...(nextMeeting ? { component: RouterLink, to: `/meetings/${nextMeeting.id}` } : { disabled: true })}
+                title="Next meeting"
+              >
+                <NavigateNextIcon />
+              </IconButton>
               <IconButton onClick={(e) => setAddMenuAnchor(e.currentTarget)} title="Add movie or series">
                 <AddIcon />
               </IconButton>

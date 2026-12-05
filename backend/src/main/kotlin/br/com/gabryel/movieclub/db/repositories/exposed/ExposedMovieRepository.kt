@@ -82,30 +82,36 @@ class ExposedMovieRepository : MovieRepository {
             .singleOrNull()
     }
 
-    /** Ordered by [MeetingMovies.createdAt] (oldest first) -- without an explicit order, Postgres doesn't guarantee
-     * row order is stable across repeated queries, so the meetings table's movie order could silently shuffle
-     * between polls with nothing in the app itself having changed. [EpisodeRepository]'s equivalent methods already
-     * order by season/episode number for the same reason; Movie has no natural sequence number of its own, so
-     * insertion order (when each movie was added to the meeting) is the next best stable choice. */
+    /** Ordered by release date (TMDB's `release_date`, day-level precision -- `year` alone would tie on every
+     * same-year double feature), then original title, then [MeetingMovies.createdAt] as a last-resort tiebreak
+     * for full determinism -- without *some* explicit order, Postgres doesn't guarantee row order is stable
+     * across repeated queries, so the meetings table's movie order could silently shuffle between polls with
+     * nothing in the app itself having changed. Postgres' own default null ordering for `ASC` is NULLS LAST, so a
+     * movie with no `release_date` yet (never refreshed) sorts after every dated one rather than needing an
+     * explicit NULLS LAST clause. [EpisodeRepository]'s equivalent methods order by `airDate` the same way. */
     override fun listByMeeting(meetingId: Uuid): List<MovieRow> = transaction {
         joined()
             .selectAll()
             .where { MeetingMovies.meetingId eq meetingId }
-            .orderBy(MeetingMovies.createdAt)
+            .orderBy(Movies.releaseDate to SortOrder.ASC)
+            .orderBy(Movies.originalTitle to SortOrder.ASC)
+            .orderBy(MeetingMovies.createdAt to SortOrder.ASC)
             .map(::toRow)
     }
 
-    /** Batched form of [listByMeeting] -- see its doc for why this orders by [MeetingMovies.createdAt]. Ordering by
-     * `createdAt` alone (not also grouping by `meetingId` first) is enough: the caller (`MeetingService.loadPicks`)
-     * regroups this flat list with `groupBy { it.meetingId }`, which preserves encounter order within each group
-     * regardless of how meetings interleave in the flat list. */
+    /** Batched form of [listByMeeting] -- see its doc for the release-date ordering. Ordering the flat result set
+     * (not also grouping by `meetingId` first) is enough: the caller (`MeetingService.loadPicks`) regroups this
+     * flat list with `groupBy { it.meetingId }`, which preserves encounter order within each group regardless of
+     * how meetings interleave in the flat list. */
     override fun listByMeetings(meetingIds: List<Uuid>): List<MovieRow> {
         if (meetingIds.isEmpty()) return emptyList()
         return transaction {
             joined()
                 .selectAll()
                 .where { MeetingMovies.meetingId inList meetingIds }
-                .orderBy(MeetingMovies.createdAt)
+                .orderBy(Movies.releaseDate to SortOrder.ASC)
+                .orderBy(Movies.originalTitle to SortOrder.ASC)
+                .orderBy(MeetingMovies.createdAt to SortOrder.ASC)
                 .map(::toRow)
         }
     }

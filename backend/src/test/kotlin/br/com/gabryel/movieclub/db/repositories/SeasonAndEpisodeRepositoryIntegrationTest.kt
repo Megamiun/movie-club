@@ -1,5 +1,6 @@
 package br.com.gabryel.movieclub.db.repositories
 
+import br.com.gabryel.movieclub.db.repositories.dto.TmdbEpisodeMetadata
 import br.com.gabryel.movieclub.db.repositories.exposed.ExposedEpisodeRepository
 import br.com.gabryel.movieclub.db.repositories.exposed.ExposedSeasonRepository
 import br.com.gabryel.movieclub.db.tables.Clubs
@@ -13,6 +14,7 @@ import br.com.gabryel.movieclub.db.tables.RatingOptions
 import br.com.gabryel.movieclub.db.tables.RatingScales
 import br.com.gabryel.movieclub.db.tables.Seasons
 import br.com.gabryel.movieclub.db.tables.Series
+import kotlinx.datetime.LocalDate
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -182,6 +184,41 @@ class SeasonAndEpisodeRepositoryIntegrationTest {
         val next = episodeRepository.findNextUnscheduled(clubB, series)
 
         assertEquals(episode.id, next?.id, "club B hasn't scheduled this episode itself, so it's still next for them")
+    }
+
+    @Test
+    fun `listByMeeting orders episodes by air date, not episode number`() {
+        val season = seasonRepository.create(newSeries(), 1)
+        val meeting = newMeeting()
+        val episode1 = episodeRepository.create(season.id, 1, "First")
+        val episode2 = episodeRepository.create(season.id, 2, "Second")
+        val episode3 = episodeRepository.create(season.id, 3, "Third")
+        // Air dates deliberately out of episode-number order, so an ordering bug that fell back to
+        // Episodes.number would produce a different (wrong) result than the assertion below.
+        episodeRepository.updateTmdbMetadata(episode1.id, TmdbEpisodeMetadata(airDate = LocalDate(2020, 3, 1)))
+        episodeRepository.updateTmdbMetadata(episode2.id, TmdbEpisodeMetadata(airDate = LocalDate(2020, 1, 1)))
+        episodeRepository.updateTmdbMetadata(episode3.id, TmdbEpisodeMetadata(airDate = LocalDate(2020, 2, 1)))
+        episodeRepository.assignToMeeting(episode1.id, meeting)
+        episodeRepository.assignToMeeting(episode2.id, meeting)
+        episodeRepository.assignToMeeting(episode3.id, meeting)
+
+        val result = episodeRepository.listByMeeting(meeting)
+
+        assertEquals(listOf(episode2.id, episode3.id, episode1.id), result.map { it.id })
+    }
+
+    @Test
+    fun `listByMeeting falls back to season and episode number when air date is missing`() {
+        val season = seasonRepository.create(newSeries(), 1)
+        val meeting = newMeeting()
+        val episode2 = episodeRepository.create(season.id, 2, "Second")
+        val episode1 = episodeRepository.create(season.id, 1, "First")
+        episodeRepository.assignToMeeting(episode2.id, meeting)
+        episodeRepository.assignToMeeting(episode1.id, meeting)
+
+        val result = episodeRepository.listByMeeting(meeting)
+
+        assertEquals(listOf(episode1.id, episode2.id), result.map { it.id })
     }
 
     @Test

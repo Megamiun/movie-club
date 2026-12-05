@@ -12,6 +12,7 @@ import br.com.gabryel.movieclub.db.tables.Members
 import br.com.gabryel.movieclub.db.tables.Movies
 import br.com.gabryel.movieclub.db.tables.RatingOptions
 import br.com.gabryel.movieclub.db.tables.RatingScales
+import kotlinx.datetime.LocalDate
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -251,16 +252,40 @@ class MovieRepositoryIntegrationTest {
     }
 
     @Test
-    fun `listByMeeting returns picks in the order they were added, not left to Postgres' own row order`() {
+    fun `listByMeeting orders picks by release date, not insertion order`() {
         val member = newMember()
         val meeting = newMeeting()
-        val first = movieRepository.create(meeting, member, "tt2911666", metadata())
-        val second = movieRepository.create(meeting, member, "tt0111161", metadata(originalTitle = "The Shawshank Redemption"))
-        val third = movieRepository.create(meeting, member, "tt0068646", metadata(originalTitle = "The Godfather"))
+        // Added newest-first on purpose -- if this came back in insertion order, the release-date assertion below
+        // would fail even if the ordering code were accidentally removed.
+        val newest = movieRepository.create(meeting, member, "tt2911666", metadata(releaseDate = LocalDate(2014, 10, 24)))
+        val oldest = movieRepository.create(
+            meeting,
+            member,
+            "tt0068646",
+            metadata(originalTitle = "The Godfather", releaseDate = LocalDate(1972, 3, 24)),
+        )
+        val middle = movieRepository.create(
+            meeting,
+            member,
+            "tt0111161",
+            metadata(originalTitle = "The Shawshank Redemption", releaseDate = LocalDate(1994, 9, 23)),
+        )
 
         val result = movieRepository.listByMeeting(meeting)
 
-        assertEquals(listOf(first.id, second.id, third.id), result.map { it.id })
+        assertEquals(listOf(oldest.id, middle.id, newest.id), result.map { it.id })
+    }
+
+    @Test
+    fun `listByMeeting falls back to original title when release date is missing or tied`() {
+        val member = newMember()
+        val meeting = newMeeting()
+        val zebra = movieRepository.create(meeting, member, "tt2911666", metadata(originalTitle = "Zebra"))
+        val apple = movieRepository.create(meeting, member, "tt0111161", metadata(originalTitle = "apple"))
+
+        val result = movieRepository.listByMeeting(meeting)
+
+        assertEquals(listOf(apple.id, zebra.id), result.map { it.id })
     }
 
     @Test
@@ -302,11 +327,12 @@ class MovieRepositoryIntegrationTest {
         assertEquals(emptyList(), movieRepository.listReviewsByMovies(emptyList()))
     }
 
-    private fun metadata(originalTitle: String = "John Wick") = TmdbMovieMetadata(
+    private fun metadata(originalTitle: String = "John Wick", releaseDate: LocalDate? = null) = TmdbMovieMetadata(
         tmdbId = "245891",
         originalTitle = originalTitle,
         translations = emptyList(),
-        year = 2014,
+        year = releaseDate?.year ?: 2014,
+        releaseDate = releaseDate,
         runtimeMinutes = 101,
         genre = listOf("Action"),
         originCountry = listOf("US"),
