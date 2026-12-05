@@ -1,12 +1,12 @@
 import { api } from './client'
-import type { Movie, MovieReview, TmdbSearchResult } from './types'
+import type { Movie, MovieReview, TmdbSearchResult, Translation } from './types'
 
 export const moviesApi = {
   list: (meetingId: string) => api.get<Movie[]>(`/meetings/${meetingId}/movies`),
 
   search: (query: string) => api.get<TmdbSearchResult[]>(`/movies/search?q=${encodeURIComponent(query)}`),
 
-  get: (movieId: string) => api.get<Movie>(`/movies/${movieId}`),
+  getTranslations: (movieId: string) => api.get<Translation[]>(`/movies/${movieId}/translations`),
 
   add: (meetingId: string, imdbUrlOrId: string, watchLink?: string) =>
     api.post<Movie>(`/meetings/${meetingId}/movies`, { imdbUrlOrId, watchLink }),

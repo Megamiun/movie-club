@@ -41,7 +41,12 @@
   same way the page's other admin-only sections already are (`if (!isAdmin) return null`). Verified in a real
   browser: the nav no longer shows an Import tab, and the section renders correctly at the bottom of Overview.
 
-- [ ] Home is the person last visited club, the person can change it.
+- [x] Home is the person last visited club, the person can change it. — `ClubLayout` persists `clubId` to
+  `localStorage` (`utils/lastVisitedClub.ts`) on every club-scoped page visit; the root `/` route resolves to a
+  new `HomeRedirect` that sends a returning member straight there instead of always landing on the bare club
+  list, falling back to it if nothing's stored yet (or the remembered club turns out stale). "The person can
+  change it" just by visiting a different club — no separate "set as home" control. Verified in a real browser
+  across repeated runs.
 
 - [x] Keep outline if one of the choices not made — `InlineRatingEditor`'s dashed outline was dropped as soon as
   *either* quality or sentiment was set (`hasAnyRating`), leaving the still-unrated half with neither fill nor
@@ -49,7 +54,12 @@
 
 - [x] When translation info needed, consult an translations endpoint, so we can minimize data transferred — see
   the "Validate why requests are so slow" entry above, same piece of work.
-  - [ ] Currently we are getting the whole film data. We should only bring translations data on the endpoint
+  - [x] Currently we are getting the whole film data. We should only bring translations data on the endpoint —
+    `GET /movies/{movieId}` (its only consumer was this exact backfill) replaced outright with
+    `GET /movies/{movieId}/translations`, returning just the list. Series keeps its existing full `GET
+    /series/{seriesId}` (SeriesDetailPage/SeasonDetailPage genuinely need the whole object) and gains a sibling
+    `GET /series/{seriesId}/translations` alongside it. Verified in a real browser: every `/translations` call
+    returns 200, and nothing still calls the old full `GET /movies/{movieId}`.
   - [ ] Remove translations from any other endpoint
 
 - [ ] Change watchlist meeting move to a dialog
@@ -68,7 +78,7 @@
   - [x] Add some margin above, adding music hides the month header in Instagram — split the old single `PADDING`
     constant's top-margin role into a dedicated `TOP_MARGIN` (160px, up from the old 60px), used only for the
     space above the header label/grid, leaving the side/bottom margins (`PADDING`) unchanged.
-  - [x] Add emojis of your review to the top right of the movie poster. Half of the emoji will be outside the poster
+  - [ ] Add emojis of your review to the top right of the movie poster. Half of the emoji will be outside the poster
     — `CalendarPage`'s poster cards now carry the viewer's own quality+sentiment emoji(s) for that pick (whichever
     rated option(s) have one configured, empty when unrated or no emoji set — no fallback), threaded through
     `generateMonthShareImage`'s new `MonthSharePoster` shape and drawn by `drawEmojiBadges` as circular badges
@@ -107,7 +117,11 @@
     on purpose, so the auth boundary for this first real "public club data" surface stays visible at a glance.
     New `PublicClubServiceTest` covers the hide-whole-pick vs. filter-reviews-only distinction, the null-series
     case, and the 404-parity requirement.
-  - [ ] Public should have similar
+  - [ ] Public should have similar functionalities than normal view:
+    - [ ] Filter out films/series
+    - [ ] All films from the club should be visible, independent of chooser
+    - [ ] UI should match private UI as much as possible
+    - [ ] If possible, reuse same page, but with limitations
 
 - [x] Added a "← Back to watchlist" link on the meeting detail page, next to the existing "← Back to meetings" one.
 - [x] Moved the watch-link input onto its own line in the add/edit movie form so it's not cramped on narrow

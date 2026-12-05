@@ -73,6 +73,13 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
             call.respond(series.toResponse())
         }
 
+        // The on-demand fetch path for MeetingRoutes' includeTranslations = false -- just the list, not the whole
+        // series, since the full detail above is only ever needed by SeriesDetailPage/SeasonDetailPage, not here.
+        get("/series/{seriesId}/translations") {
+            val series = seriesService.getSeries(call.uuidPathParam("seriesId"), call.actingMemberId())
+            call.respond(series.translations.map { it.toResponse() })
+        }
+
         patch("/series/{seriesId}") {
             val body = call.receive<UpdateSeriesRequest>()
             val series = seriesService.updateDisplayTitle(

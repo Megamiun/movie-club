@@ -25,10 +25,10 @@ export function fetchTranslations(kind: TranslatableKind, id: string): Promise<T
   const pending = inFlight.get(key)
   if (pending) return pending
 
-  const request = (kind === 'movie' ? moviesApi.get(id) : seriesApi.get(id))
-    .then((media) => {
-      cache.set(key, media.translations)
-      return media.translations
+  const request = (kind === 'movie' ? moviesApi.getTranslations(id) : seriesApi.getTranslations(id))
+    .then((translations) => {
+      cache.set(key, translations)
+      return translations
     })
     .finally(() => inFlight.delete(key))
   inFlight.set(key, request)

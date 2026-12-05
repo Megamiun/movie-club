@@ -53,10 +53,12 @@ fun Route.movieRoutes(movieService: MovieService, watchlistService: WatchlistSer
             call.respond(movies.map { it.toResponse() })
         }
 
-        // Full detail, translations included -- the on-demand fetch path for MeetingRoutes' includeTranslations = false.
-        get("/movies/{movieId}") {
+        // The on-demand fetch path for MeetingRoutes' includeTranslations = false -- just the list, not the whole
+        // movie, since this is its only consumer and the rest of the payload would otherwise go over the wire
+        // for nothing.
+        get("/movies/{movieId}/translations") {
             val movie = movieService.getMovie(call.uuidPathParam("movieId"), call.actingMemberId())
-            call.respond(movie.toResponse())
+            call.respond(movie.translations.map { it.toResponse() })
         }
 
         patch("/movies/{movieId}") {

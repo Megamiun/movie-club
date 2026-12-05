@@ -8,6 +8,7 @@ import type {
   Series,
   SeriesReview,
   TmdbSearchResult,
+  Translation,
 } from './types'
 
 export const seriesApi = {
@@ -20,6 +21,8 @@ export const seriesApi = {
   addByTmdbId: (clubId: string, tmdbId: string) => api.post<Series>(`/clubs/${clubId}/series`, { tmdbId }),
 
   get: (seriesId: string) => api.get<Series>(`/series/${seriesId}`),
+
+  getTranslations: (seriesId: string) => api.get<Translation[]>(`/series/${seriesId}/translations`),
 
   updateDisplayTitle: (seriesId: string, preference: string, customTitle?: string, languageCode?: string) =>
     api.patch<Series>(`/series/${seriesId}`, { customTitle, preference, languageCode }),
