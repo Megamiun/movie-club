@@ -15,6 +15,7 @@ import br.com.gabryel.movieclub.db.repositories.exposed.ExposedWatchlistReposito
 import br.com.gabryel.movieclub.plugins.configureAuthentication
 import br.com.gabryel.movieclub.plugins.configureCORS
 import br.com.gabryel.movieclub.plugins.configureCallLogging
+import br.com.gabryel.movieclub.plugins.configureCompression
 import br.com.gabryel.movieclub.plugins.configureDatabase
 import br.com.gabryel.movieclub.plugins.configureErrors
 import br.com.gabryel.movieclub.plugins.configureMetrics
@@ -186,6 +187,7 @@ fun Application.module() {
 
     configureCallLogging()
     configureSerialization()
+    configureCompression()
     configureCORS()
     configureErrors()
     configureAuthentication(jwtService)
