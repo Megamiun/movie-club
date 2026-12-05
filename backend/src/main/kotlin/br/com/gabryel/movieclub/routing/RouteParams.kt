@@ -7,6 +7,7 @@ import br.com.gabryel.movieclub.exception.UnauthorizedException
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.principal
+import kotlinx.datetime.LocalDate
 import kotlin.uuid.Uuid
 
 internal fun ApplicationCall.uuidPathParam(name: String): Uuid =
@@ -31,3 +32,6 @@ internal fun String.toDisplayTitlePreferenceOrBadRequest(): DisplayTitlePreferen
 internal fun String.toMediaItemTypeOrBadRequest(): MediaItemType =
     MediaItemType.entries.find { it.name == this }
         ?: throw BadRequestException("Invalid media item type: $this")
+
+internal fun String.toLocalDateOrBadRequest(): LocalDate =
+    runCatching { LocalDate.parse(this) }.getOrNull() ?: throw BadRequestException("Invalid date: $this")

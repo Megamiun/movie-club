@@ -44,17 +44,21 @@ class ExposedMeetingRepository : MeetingRepository {
             .singleOrNull()
     }
 
-    override fun listByClub(clubId: Uuid, year: Int?): List<MeetingRow> = transaction {
+    override fun listByClub(clubId: Uuid, year: Int?): List<MeetingRow> =
+        if (year == null) {
+            listByClubInRange(clubId)
+        } else {
+            listByClubInRange(clubId, LocalDate(year, 1, 1), LocalDate(year, 12, 31))
+        }
+
+    override fun listByClubInRange(clubId: Uuid, from: LocalDate?, to: LocalDate?): List<MeetingRow> = transaction {
         Meetings
             .selectAll()
             .where {
-                if (year == null) {
-                    Meetings.clubId eq clubId
-                } else {
-                    (Meetings.clubId eq clubId) and
-                        (Meetings.date greaterEq LocalDate(year, 1, 1)) and
-                        (Meetings.date lessEq LocalDate(year, 12, 31))
-                }
+                var condition = Meetings.clubId eq clubId
+                if (from != null) condition = condition and (Meetings.date greaterEq from)
+                if (to != null) condition = condition and (Meetings.date lessEq to)
+                condition
             }
             .orderBy(Meetings.date to ASC)
             .map(::toRow)

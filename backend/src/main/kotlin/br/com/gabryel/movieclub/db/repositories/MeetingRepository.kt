@@ -13,6 +13,10 @@ interface MeetingRepository {
 
     fun listByClub(clubId: Uuid, year: Int? = null): List<MeetingRow>
 
+    /** Generalizes [listByClub]'s own year-only filter to an arbitrary inclusive date range, for the dashboard's
+     * month/grouped-period filtering -- a bare year doesn't fit a "specific month" or "grouped months" period. */
+    fun listByClubInRange(clubId: Uuid, from: LocalDate? = null, to: LocalDate? = null): List<MeetingRow>
+
     fun listYears(clubId: Uuid): List<Int>
 
     fun updateDate(id: Uuid, date: LocalDate): MeetingRow

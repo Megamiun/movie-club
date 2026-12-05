@@ -321,3 +321,60 @@ export interface ImportMemberMapping {
   csvDisplayName: string
   memberId: string
 }
+
+/** Carries the same raw title fields every other movie reference does (minus `translations`, backfilled lazily
+ * via `useTranslations`/`moviesApi.getTranslations(movieId)` only when actually rendered -- see
+ * `DashboardService.toHighlight`'s own comment on the backend), so a dashboard highlight's title resolves
+ * through `resolveTitle` the same way every other movie title in the app does, instead of showing the raw
+ * original/custom title regardless of the club's language preferences. */
+export interface MovieHighlight {
+  movieId: string
+  originalTitle: string
+  originalLanguage: string | null
+  customTitle: string | null
+  displayTitlePreference: DisplayTitlePreference
+  displayLanguageCode: string | null
+  detail: string | null
+}
+
+/** One category's slice of a dashboard distribution (a genre, a country, a release year, a rating option, an
+ * IMDb band) -- [movies] backs each chart's optional drill-down, see `DashboardStats` on the backend. */
+export interface Bucket {
+  label: string
+  count: number
+  movies: MovieHighlight[]
+}
+
+export interface MemberProfile {
+  memberId: string
+  displayName: string
+  color: string | null
+  topQualityMovies: MovieHighlight[]
+  bottomQualityMovies: MovieHighlight[]
+  mostPickedGenres: string[]
+  bestLikedGenres: string[]
+}
+
+export interface UnanimousPick {
+  movie: MovieHighlight
+  raterCount: number
+}
+
+export interface DashboardStats {
+  movieCount: number
+  totalRuntimeMinutes: number
+  averageRuntimeMinutes: number | null
+  longestMovies: MovieHighlight[]
+  shortestMovies: MovieHighlight[]
+  genreCounts: Bucket[]
+  countryCounts: Bucket[]
+  releaseYearBuckets: Bucket[]
+  qualityDistribution: Bucket[]
+  sentimentDistribution: Bucket[]
+  imdbBuckets: Bucket[]
+  averageImdbRating: number | null
+  highestImdbMovies: MovieHighlight[]
+  lowestImdbMovies: MovieHighlight[]
+  memberProfiles: MemberProfile[]
+  unanimousTopPicks: UnanimousPick[]
+}

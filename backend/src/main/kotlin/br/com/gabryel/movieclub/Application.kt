@@ -24,6 +24,7 @@ import br.com.gabryel.movieclub.plugins.configureSerialization
 import br.com.gabryel.movieclub.service.AdminService
 import br.com.gabryel.movieclub.service.AuditLogService
 import br.com.gabryel.movieclub.service.ClubService
+import br.com.gabryel.movieclub.service.DashboardService
 import br.com.gabryel.movieclub.service.EpisodeService
 import br.com.gabryel.movieclub.service.MediaItemService
 import br.com.gabryel.movieclub.service.MeetingService
@@ -181,6 +182,7 @@ fun Application.module() {
         ratingScaleRepository,
     )
     val adminService = AdminService(memberRepository, mediaItemRepository, metadataRefreshJob)
+    val dashboardService = DashboardService(meetingRepository, meetingService, clubService)
     val meterRegistry = PrometheusMeterRegistry(PrometheusConfig.DEFAULT)
     scheduleNightlyMetadataRefresh(metadataRefreshJob)
 
@@ -208,6 +210,7 @@ fun Application.module() {
         mediaItemService,
         meterRegistry,
         publicClubService,
+        dashboardService,
     )
 }
 

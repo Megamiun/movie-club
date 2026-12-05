@@ -1,0 +1,107 @@
+import { Box, Stack, Typography } from '@mui/material'
+import { useOutletContext } from 'react-router-dom'
+import { dashboardApi } from '../api/dashboard'
+import { meetingsApi } from '../api/meetings'
+import { AsyncState } from '../components/AsyncState'
+import { CategoryDistributionCard } from '../components/dashboard/CategoryDistributionCard'
+import { DashboardPeriodControls } from '../components/dashboard/DashboardPeriodControls'
+import { DurationStatsCard } from '../components/dashboard/DurationStatsCard'
+import { GenreComparisonView } from '../components/dashboard/GenreComparisonView'
+import { MemberProfileCard } from '../components/dashboard/MemberProfileCard'
+import { TimelineCard } from '../components/dashboard/TimelineCard'
+import { UnanimousPicksBanner } from '../components/dashboard/UnanimousPicksBanner'
+import { WorldMapCard } from '../components/dashboard/WorldMapCard'
+import { useAsync } from '../hooks/useAsync'
+import { useDashboardPeriod } from '../hooks/useDashboardPeriod'
+import { useMovieHighlightTitle } from '../hooks/useMovieHighlightTitle'
+import { useSmartPolling } from '../hooks/useSmartPolling'
+import type { ClubOutletContext } from '../layout/ClubOutletContext'
+import type { DashboardStats } from '../api/types'
+import type { LanguagePreferences } from '../utils/title'
+
+function ImdbSummaryLine({ stats, club }: { stats: DashboardStats; club: LanguagePreferences }) {
+  const highestTitle = useMovieHighlightTitle(stats.highestImdbMovies[0], club)
+  const lowestTitle = useMovieHighlightTitle(stats.lowestImdbMovies[0], club)
+  if (stats.averageImdbRating == null) return null
+  return (
+    <Typography variant="body2" color="text.secondary">
+      Average IMDb rating: {stats.averageImdbRating.toFixed(1)} · Highest: {highestTitle} · Lowest: {lowestTitle}
+    </Typography>
+  )
+}
+
+export function DashboardPage() {
+  const { club } = useOutletContext<ClubOutletContext>()
+  const period = useDashboardPeriod()
+
+  const { data: years } = useAsync(() => meetingsApi.listYears(club.id), [club.id])
+  const {
+    data: stats,
+    loading,
+    error,
+    silentReload,
+  } = useAsync(() => dashboardApi.get(club.id, period.from ?? undefined, period.to ?? undefined), [club.id, period.from, period.to])
+  useSmartPolling(silentReload, 7500)
+
+  return (
+    <Box>
+      <DashboardPeriodControls period={period} availableYears={years ?? []} />
+      <AsyncState loading={loading} error={error}>
+        {stats && (
+          <Stack spacing={3}>
+            <DurationStatsCard
+              movieCount={stats.movieCount}
+              totalRuntimeMinutes={stats.totalRuntimeMinutes}
+              averageRuntimeMinutes={stats.averageRuntimeMinutes}
+              longestMovies={stats.longestMovies}
+              shortestMovies={stats.shortestMovies}
+              club={club}
+            />
+
+            <GenreComparisonView clubId={club.id} currentLabel={period.label} currentBuckets={stats.genreCounts} availableYears={years ?? []} />
+
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr' }, gap: 3 }}>
+              <WorldMapCard buckets={stats.countryCounts} emptyMessage="No countries to show for this period." />
+            </Box>
+
+            <TimelineCard buckets={stats.releaseYearBuckets} emptyMessage="No release years to show for this period." club={club} />
+
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' }, gap: 3 }}>
+              <CategoryDistributionCard
+                title="Quality ratings"
+                buckets={stats.qualityDistribution}
+                emptyMessage="No quality ratings for this period."
+              />
+              <CategoryDistributionCard
+                title="Reactions"
+                buckets={stats.sentimentDistribution}
+                emptyMessage="No reactions for this period."
+              />
+            </Box>
+
+            <CategoryDistributionCard
+              title="IMDb ratings"
+              buckets={stats.imdbBuckets}
+              mutedLabels={['No IMDb rating']}
+              emptyMessage="No IMDb ratings for this period."
+            />
+            <ImdbSummaryLine stats={stats} club={club} />
+
+            <UnanimousPicksBanner picks={stats.unanimousTopPicks} club={club} />
+
+            <Box>
+              <Typography variant="h6" gutterBottom>
+                Member profiles
+              </Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' }, gap: 2 }}>
+                {stats.memberProfiles.map((profile) => (
+                  <MemberProfileCard key={profile.memberId} profile={profile} club={club} />
+                ))}
+              </Box>
+            </Box>
+          </Stack>
+        )}
+      </AsyncState>
+    </Box>
+  )
+}

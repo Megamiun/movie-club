@@ -13,6 +13,7 @@ import { AdminPage } from './pages/AdminPage'
 import { CalendarPage } from './pages/CalendarPage'
 import { ClubOverviewPage } from './pages/ClubOverviewPage'
 import { ClubsPage } from './pages/ClubsPage'
+import { DashboardPage } from './pages/DashboardPage'
 import { InvitePage } from './pages/InvitePage'
 import { LoginPage } from './pages/LoginPage'
 import { MeetingDetailPage } from './pages/MeetingDetailPage'
@@ -77,6 +78,7 @@ function App() {
                       <Route path="series" element={<SeriesListPage />} />
                       <Route path="watchlist" element={<WatchlistPage />} />
                       <Route path="calendar" element={<CalendarPage />} />
+                      <Route path="dashboard" element={<DashboardPage />} />
                       <Route path="overview" element={<ClubOverviewPage />} />
                     </Route>
                   </Route>

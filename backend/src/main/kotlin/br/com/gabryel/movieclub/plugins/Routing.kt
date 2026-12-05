@@ -3,6 +3,7 @@ package br.com.gabryel.movieclub.plugins
 import br.com.gabryel.movieclub.routing.admin.adminRoutes
 import br.com.gabryel.movieclub.routing.auth.authRoutes
 import br.com.gabryel.movieclub.routing.club.clubRoutes
+import br.com.gabryel.movieclub.routing.dashboard.dashboardRoutes
 import br.com.gabryel.movieclub.routing.import.importRoutes
 import br.com.gabryel.movieclub.routing.mediaitem.mediaItemRoutes
 import br.com.gabryel.movieclub.routing.meeting.meetingRoutes
@@ -13,6 +14,7 @@ import br.com.gabryel.movieclub.routing.series.seriesRoutes
 import br.com.gabryel.movieclub.routing.watchlist.watchlistRoutes
 import br.com.gabryel.movieclub.service.AdminService
 import br.com.gabryel.movieclub.service.ClubService
+import br.com.gabryel.movieclub.service.DashboardService
 import br.com.gabryel.movieclub.service.EpisodeService
 import br.com.gabryel.movieclub.service.MediaItemService
 import br.com.gabryel.movieclub.service.MeetingService
@@ -47,6 +49,7 @@ fun Application.configureRouting(
     mediaItemService: MediaItemService,
     meterRegistry: PrometheusMeterRegistry,
     publicClubService: PublicClubService,
+    dashboardService: DashboardService,
 ) {
     routing {
         get("/health") {
@@ -71,5 +74,6 @@ fun Application.configureRouting(
         adminRoutes(adminService)
         mediaItemRoutes(tmdbClient, mediaItemService)
         publicRoutes(publicClubService)
+        dashboardRoutes(dashboardService)
     }
 }
