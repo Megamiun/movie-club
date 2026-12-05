@@ -35,7 +35,11 @@
   bookmarkable/shareable and survives a refresh. Verified in a real browser: tab click updates the URL,
   `history.length` stays unchanged (confirms `replace`), and navigating fresh to a `?year=` URL lands on that year.
 
-- [ ] Change import to admin
+- [x] Change import to admin — moved the CSV import form off its own top-level "Import" tab (visible to every
+  member, even though `ImportService`'s methods already call `ClubService.requireAdmin` server-side, so a
+  non-admin would only find out after submitting) onto `ClubOverviewPage` as a new `ImportSection`, gated the
+  same way the page's other admin-only sections already are (`if (!isAdmin) return null`). Verified in a real
+  browser: the nav no longer shows an Import tab, and the section renders correctly at the bottom of Overview.
 
 - [ ] Home is the person last visited club, the person can change it.
 
@@ -103,6 +107,7 @@
     on purpose, so the auth boundary for this first real "public club data" surface stays visible at a glance.
     New `PublicClubServiceTest` covers the hide-whole-pick vs. filter-reviews-only distinction, the null-series
     case, and the 404-parity requirement.
+  - [ ] Public should have similar
 
 - [x] Added a "← Back to watchlist" link on the meeting detail page, next to the existing "← Back to meetings" one.
 - [x] Moved the watch-link input onto its own line in the add/edit movie form so it's not cramped on narrow
