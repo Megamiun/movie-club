@@ -97,12 +97,12 @@ private fun MeetingWithPicks.toResponse() = MeetingWithPicksResponse(
 )
 
 private fun MeetingMoviePick.toResponse() = MeetingMoviePickResponse(
-    movie = movie.toResponse(),
+    movie = movie.toResponse(includeTranslations = false),
     reviews = reviews.map { it.toResponse() },
 )
 
 private fun MeetingEpisodePick.toResponse() = MeetingEpisodePickResponse(
     episode = episode.toResponse(),
     reviews = reviews.map { it.toResponse() },
-    series = series?.toResponse(),
+    series = series?.toResponse(includeTranslations = false),
 )

@@ -6,6 +6,35 @@
   not surfaced as a new Meetings-table fill-content mode; its only consumer right now is the Calendar share-image
   export below.
 
+- [x] Validate why requests are so slow
+    - [x] /meetings:
+        - Waiting: 292 ms
+        - Receiving: 854 ms
+        - Content: 3 MB
+        - Confirmed: every Movie/Series pick embeds its full TMDB `translations` array (up to ~80 entries), even
+          though `resolveTitle` only ever consults it once a pick's original-language is on the club's
+          `ignoredLanguages` (empty by default) — dead weight on nearly every poll tick, worse for episode picks
+          since each one re-embeds its *entire* parent series (translations included).
+    - [x] Dropped `translations` from the movie/series picks embedded in `GET /clubs/{clubId}/meetings` and
+      `GET /meetings/{meetingId}` (`MovieRow`/`SeriesRow.toResponse(includeTranslations = false)` in
+      `MeetingRoutes.kt` — the public, unauthenticated `/public/{clubId}` views were deliberately left untouched,
+      since they have no authenticated on-demand endpoint to backfill from and aren't polled at the same 5s
+      cadence). Backfilled on demand instead, never requiring an extra click: a new `GET /movies/{movieId}`
+      (mirroring the existing `GET /series/{seriesId}`) is fetched lazily — `frontend/src/hooks/useTranslations.ts`
+      for row components (`MeetingsPage.tsx`'s `MovieRow`/new `SeriesTitle`, `MovieSection.tsx`'s title dialog),
+      a plain cache read in `CalendarPage.tsx`'s `cardsFor` (which builds poster-card data outside a render, so it
+      can't use the hook) backed by a background effect that kicks off the same fetch. Cached per movie/series id
+      for the tab's lifetime in `utils/translationsCache.ts`, since translations only change on a metadata
+      refresh. `utils/title.ts`'s new `needsTranslations()` mirrors `resolveTitle`'s own ignored-language
+      short-circuit to decide when a fetch is actually worth it — for most clubs/picks, never.
+
+- [ ] Change watchlist meeting move to a dialog
+  - [ ] Have an upper selection of Month Year
+    - [ ] Open dialog on the one that has the next meeting without a contribution from the member
+    - [ ] If the member is making changes in the last 5 minutes, try to reopen on his latest choice (on device)
+
+- [ ] Add pagination to all list endpoints. You may pull everything, but prepare to use pagination structures
+
 - [ ] Change Image Export:
   - [ ] If on mobile, prefer the default share menu, with direct link to platforms — already implemented
     (`CalendarPage.handleShare` tries `navigator.share`/`canShare` with the generated file, falling back to a

@@ -19,7 +19,8 @@ import type { ClubOutletContext } from '../layout/ClubOutletContext'
 import { episodeCode } from '../utils/episode'
 import { generateMonthShareImage } from '../utils/monthShareImage'
 import { balancedColumns, chunkRows } from '../utils/posterGrid'
-import { resolveTitle } from '../utils/title'
+import { needsTranslations, resolveTitle } from '../utils/title'
+import { cachedTranslations, fetchTranslations } from '../utils/translationsCache'
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' })
 
@@ -77,6 +78,26 @@ export function CalendarPage() {
   useEffect(() => {
     localStorage.setItem(CALENDAR_MEDIA_FILTERS_KEY, JSON.stringify(mediaFilters))
   }, [mediaFilters])
+
+  // cardsFor runs outside any component render, so it can't call useTranslations -- this bumps a tick once a
+  // background fetch resolves so the next render's cardsFor call picks the newly cached value up.
+  const [, bumpTranslations] = useState(0)
+  useEffect(() => {
+    if (!meetings) return
+    for (const meeting of meetings) {
+      for (const pick of meeting.movies) {
+        if (needsTranslations(pick.movie, club) && pick.movie.translations.length === 0 && !cachedTranslations('movie', pick.movie.id)) {
+          fetchTranslations('movie', pick.movie.id).then(() => bumpTranslations((n) => n + 1))
+        }
+      }
+      for (const pick of meeting.episodes) {
+        const series = pick.series
+        if (series && needsTranslations(series, club) && series.translations.length === 0 && !cachedTranslations('series', series.id)) {
+          fetchTranslations('series', series.id).then(() => bumpTranslations((n) => n + 1))
+        }
+      }
+    }
+  }, [meetings, club])
 
   /** Generates that month's poster grid as a 1080x1920 PNG (Instagram Stories' own aspect ratio) and either hands
    * it to the OS share sheet (phones -- lets the member pick Instagram, Messages, etc. directly) or falls back to
@@ -248,7 +269,7 @@ function cardsFor(
         key: pick.movie.id,
         meetingId: meeting.id,
         date: meeting.date,
-        title: resolveTitle(pick.movie, club),
+        title: resolveTitle({ ...pick.movie, translations: cachedTranslations('movie', pick.movie.id) ?? pick.movie.translations }, club),
         posterUrl: pick.movie.posterUrl,
         isEpisode: false,
         emojis: emojisFor(pick.reviews, scales, memberId),
@@ -259,7 +280,9 @@ function cardsFor(
     ? meeting.episodes.map((pick: MeetingEpisodePick) => {
         const seasonCode = seasonNumbers?.get(pick.episode.seasonId)
         const code = episodeCode(seasonCode?.number, pick.episode.number, seasonCode?.seasonDigits, seasonCode?.episodeDigits)
-        const seriesTitle = pick.series ? resolveTitle(pick.series, club) : null
+        const seriesTitle = pick.series
+          ? resolveTitle({ ...pick.series, translations: cachedTranslations('series', pick.series.id) ?? pick.series.translations }, club)
+          : null
         const codeAndName = `${code}${pick.episode.title ? ` - ${pick.episode.title}` : ''}`
         return {
           key: pick.episode.id,

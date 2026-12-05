@@ -6,6 +6,8 @@ export const moviesApi = {
 
   search: (query: string) => api.get<TmdbSearchResult[]>(`/movies/search?q=${encodeURIComponent(query)}`),
 
+  get: (movieId: string) => api.get<Movie>(`/movies/${movieId}`),
+
   add: (meetingId: string, imdbUrlOrId: string, watchLink?: string) =>
     api.post<Movie>(`/meetings/${meetingId}/movies`, { imdbUrlOrId, watchLink }),
 

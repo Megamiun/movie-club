@@ -53,6 +53,12 @@ fun Route.movieRoutes(movieService: MovieService, watchlistService: WatchlistSer
             call.respond(movies.map { it.toResponse() })
         }
 
+        // Full detail, translations included -- the on-demand fetch path for MeetingRoutes' includeTranslations = false.
+        get("/movies/{movieId}") {
+            val movie = movieService.getMovie(call.uuidPathParam("movieId"), call.actingMemberId())
+            call.respond(movie.toResponse())
+        }
+
         patch("/movies/{movieId}") {
             val movieId = call.uuidPathParam("movieId")
             val actingMemberId = call.actingMemberId()
@@ -123,7 +129,9 @@ fun Route.movieRoutes(movieService: MovieService, watchlistService: WatchlistSer
     }
 }
 
-internal fun MovieRow.toResponse() = MovieResponse(
+// includeTranslations = false omits the (up to ~80-entry) translations array for the meetings response, which
+// polls every 5s and rarely reads it -- see GET /movies/{movieId} above for the on-demand fetch.
+internal fun MovieRow.toResponse(includeTranslations: Boolean = true) = MovieResponse(
     id = id.toString(),
     meetingId = meetingId.toString(),
     chosenById = chosenById.toString(),
@@ -131,7 +139,7 @@ internal fun MovieRow.toResponse() = MovieResponse(
     tmdbId = tmdbId,
     originalTitle = originalTitle,
     originalLanguage = originalLanguage,
-    translations = translations.map { it.toResponse() },
+    translations = if (includeTranslations) translations.map { it.toResponse() } else emptyList(),
     customTitle = customTitle,
     displayTitlePreference = displayTitlePreference.name,
     displayLanguageCode = displayLanguageCode,

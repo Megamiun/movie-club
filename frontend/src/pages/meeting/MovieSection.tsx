@@ -41,9 +41,10 @@ import { useAuth } from '../../auth/AuthContext'
 import { useAsync } from '../../hooks/useAsync'
 import { useContainerWidth } from '../../hooks/useContainerWidth'
 import { useSmartPolling } from '../../hooks/useSmartPolling'
+import { useTranslations } from '../../hooks/useTranslations'
 import { formatDuration } from '../../utils/duration'
 import { ratingLabel } from '../../utils/rating'
-import { resolveTitle, type LanguagePreferences } from '../../utils/title'
+import { needsTranslations, resolveTitle, type LanguagePreferences } from '../../utils/title'
 
 const COLLAPSED_POSTER_WIDTH = 64
 const EXPANDED_POSTER_WIDTH = 350
@@ -237,7 +238,8 @@ function MovieItem({
   const [watchLinkDialogOpen, setWatchLinkDialogOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const title = resolveTitle(movie, languagePrefs)
+  const translations = useTranslations('movie', movie.id, movie.translations, needsTranslations(movie, languagePrefs) || titleDialogOpen)
+  const title = resolveTitle({ ...movie, translations }, languagePrefs)
   const chooser = members.find((m) => m.memberId === movie.chosenById)
   const myReview = reviews?.find((r) => r.memberId === viewer?.id)
 
@@ -484,7 +486,7 @@ function MovieItem({
               value="LANGUAGE"
               control={<Radio />}
               label="Language"
-              disabled={movie.translations.length === 0}
+              disabled={translations.length === 0}
             />
             {titleMode === 'LANGUAGE' && (
               <Select
@@ -497,7 +499,7 @@ function MovieItem({
                 <MenuItem value="" disabled>
                   <em>Choose a language</em>
                 </MenuItem>
-                {movie.translations.map((t) => (
+                {translations.map((t) => (
                   <MenuItem key={`${t.languageCode}-${t.countryCode}`} value={t.languageCode}>
                     {t.title} ({t.englishName})
                   </MenuItem>

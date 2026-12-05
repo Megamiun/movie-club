@@ -62,6 +62,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import { useSeasonNumbers, type SeasonCodeInfo } from '../hooks/useSeasonNumbers'
+import { useTranslations } from '../hooks/useTranslations'
 import { useYearTabs } from '../hooks/useYearTabs'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
 import { useDateDisplay } from '../settings/DateDisplayContext'
@@ -71,7 +72,7 @@ import { formatDuration } from '../utils/duration'
 import { episodeCode } from '../utils/episode'
 import { memberName } from '../utils/members'
 import { ratingLabel } from '../utils/rating'
-import { resolveTitle } from '../utils/title'
+import { needsTranslations, resolveTitle } from '../utils/title'
 
 /** Data every draggable pick row carries -- [label] is precomputed at render time (the row already resolves its
  * own display title/code) so `DragOverlay` doesn't need a second lookup by id at the page level. */
@@ -509,6 +510,11 @@ function MeetingDropRow({
 // `memo`d -- effective as long as its callers (`onMovieRate`/`onEpisodeRate`/`registerRow`) hand it stable
 // references, which `MeetingsPage` now does via `useCallback`, so a rating change in one meeting no longer forces
 // every other meeting's rows to re-render too.
+function SeriesTitle({ series, club }: { series: Series; club: ClubOutletContext['club'] }) {
+  const translations = useTranslations('series', series.id, series.translations, needsTranslations(series, club))
+  return <>{resolveTitle({ ...series, translations }, club)}</>
+}
+
 const MeetingRows = memo(function MeetingRows({
   meeting,
   club,
@@ -566,7 +572,7 @@ const MeetingRows = memo(function MeetingRows({
               {thisWeek && <CurrentWeekBadge />}
             </TableCell>
             <TableCell colSpan={columnCount - 2} sx={{ fontWeight: 600, color: 'text.secondary', border: 0, pb: 0 }}>
-              {resolveTitle(visibleEpisodeGroups[0].series!, club)}
+              <SeriesTitle series={visibleEpisodeGroups[0].series!} club={club} />
             </TableCell>
           </TableRow>
         )
@@ -599,7 +605,7 @@ const MeetingRows = memo(function MeetingRows({
           {group.series && !(groupIndex === 0 && firstGroupHasLabelRow) && (
             <TableRow>
               <TableCell colSpan={columnCount} sx={{ fontWeight: 600, color: 'text.secondary', border: 0, pb: 0 }}>
-                {resolveTitle(group.series, club)}
+                <SeriesTitle series={group.series} club={club} />
               </TableCell>
             </TableRow>
           )}
@@ -744,7 +750,9 @@ const MovieRow = memo(function MovieRow({
 }) {
   const { movie } = pick
   const [error, setError] = useState<string | null>(null)
-  const dragData: PickDragData = { kind: 'movie', fromMeetingId: meetingId, label: resolveTitle(movie, club) }
+  const translations = useTranslations('movie', movie.id, movie.translations, needsTranslations(movie, club))
+  const title = resolveTitle({ ...movie, translations }, club)
+  const dragData: PickDragData = { kind: 'movie', fromMeetingId: meetingId, label: title }
   const { attributes, listeners, setNodeRef: setDraggableRef, isDragging } = useDraggable({ id: movie.id, data: dragData })
   const { setNodeRef: setDroppableRef } = useDroppable({ id: `drop-${meetingId}-movie-${movie.id}`, data: { meetingId } satisfies MeetingDropData })
   const rowRef = useForkRef(setDraggableRef, setDroppableRef, registerRow)
@@ -839,7 +847,7 @@ const MovieRow = memo(function MovieRow({
           color="inherit"
           onClick={(e) => e.stopPropagation()}
         >
-          {resolveTitle(movie, club)}
+          {title}
         </Link>
         <ImdbLink imdbId={movie.imdbId} />
         {error && (

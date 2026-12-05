@@ -48,6 +48,18 @@ function isIgnoredLanguage(languageCode: string, ignoredLanguages: string[]): bo
  * preferred/ignored entry may be region-qualified ("pt-BR") to match a specific `Translation.countryCode`, or
  * bare ("pt") to match any region of that language.
  */
+/**
+ * Whether resolving [media]'s title would actually consult its `translations` list -- mirrors `resolveTitle`'s
+ * own short-circuit (CUSTOM wins outright; an original title whose language isn't ignored always wins outright
+ * too) without duplicating the full resolution. Used to decide whether a pick embedded in the meetings/calendar
+ * response -- which now ships an empty `translations` placeholder, see MeetingDtos.kt's includeTranslations --
+ * needs its full list backfilled from the movie/series' own detail endpoint.
+ */
+export function needsTranslations(media: TitledMedia, club: LanguagePreferences): boolean {
+  if (media.displayTitlePreference === 'CUSTOM' && media.customTitle) return false
+  return Boolean(media.originalLanguage) && isIgnoredLanguage(media.originalLanguage!, club.ignoredLanguages)
+}
+
 export function resolveTitle(media: TitledMedia, club: LanguagePreferences): string {
   if (media.displayTitlePreference === 'CUSTOM' && media.customTitle) {
     return media.customTitle

@@ -292,7 +292,8 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
     }
 }
 
-internal fun SeriesRow.toResponse() = SeriesResponse(
+// Same param/reasoning as MovieRow.toResponse.
+internal fun SeriesRow.toResponse(includeTranslations: Boolean = true) = SeriesResponse(
     id = id.toString(),
     clubId = clubId.toString(),
     chosenById = chosenById.toString(),
@@ -300,7 +301,7 @@ internal fun SeriesRow.toResponse() = SeriesResponse(
     tmdbId = tmdbId,
     originalTitle = originalTitle,
     originalLanguage = originalLanguage,
-    translations = translations.map { it.toResponse() },
+    translations = if (includeTranslations) translations.map { it.toResponse() } else emptyList(),
     customTitle = customTitle,
     displayTitlePreference = displayTitlePreference.name,
     displayLanguageCode = displayLanguageCode,
