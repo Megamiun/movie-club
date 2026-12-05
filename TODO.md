@@ -78,7 +78,7 @@
   - [x] Add some margin above, adding music hides the month header in Instagram — split the old single `PADDING`
     constant's top-margin role into a dedicated `TOP_MARGIN` (160px, up from the old 60px), used only for the
     space above the header label/grid, leaving the side/bottom margins (`PADDING`) unchanged.
-  - [ ] Add emojis of your review to the top right of the movie poster. Half of the emoji will be outside the poster
+  - [x] Add emojis of your review to the top right of the movie poster. Half of the emoji will be outside the poster
     — `CalendarPage`'s poster cards now carry the viewer's own quality+sentiment emoji(s) for that pick (whichever
     rated option(s) have one configured, empty when unrated or no emoji set — no fallback), threaded through
     `generateMonthShareImage`'s new `MonthSharePoster` shape and drawn by `drawEmojiBadges` as circular badges

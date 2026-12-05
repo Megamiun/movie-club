@@ -19,7 +19,7 @@ export function LoginPage() {
     setError(null)
     try {
       await login(email, password)
-      const from = (location.state as { from?: Location })?.from?.pathname ?? '/clubs'
+      const from = (location.state as { from?: Location })?.from?.pathname ?? '/'
       navigate(from, { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong')
