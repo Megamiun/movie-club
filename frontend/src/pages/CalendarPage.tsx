@@ -17,6 +17,7 @@ import { useSeasonNumbers } from '../hooks/useSeasonNumbers'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
 import { episodeCode } from '../utils/episode'
+import { groupMeetingsByMonth } from '../utils/meetings'
 import { generateMonthShareImage } from '../utils/monthShareImage'
 import { balancedColumns, chunkRows } from '../utils/posterGrid'
 import { needsTranslations, resolveTitle } from '../utils/title'
@@ -151,7 +152,7 @@ export function CalendarPage() {
 
   const meetingsForYear = meetings ?? []
 
-  const months = groupByMonth(meetingsForYear)
+  const months = groupMeetingsByMonth(meetingsForYear)
 
   return (
     <Box>
@@ -228,20 +229,6 @@ export function CalendarPage() {
       </AsyncState>
     </Box>
   )
-}
-
-function groupByMonth(meetings: MeetingWithPicks[]) {
-  const order: string[] = []
-  const byMonth = new Map<string, MeetingWithPicks[]>()
-  for (const meeting of meetings) {
-    const month = meeting.date.slice(0, 7)
-    if (!byMonth.has(month)) {
-      byMonth.set(month, [])
-      order.push(month)
-    }
-    byMonth.get(month)!.push(meeting)
-  }
-  return order.map((month) => ({ month, meetings: byMonth.get(month)! }))
 }
 
 /** The viewer's own quality/sentiment emojis for one pick's reviews -- quality first, then sentiment, skipping

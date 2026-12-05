@@ -15,6 +15,7 @@ import br.com.gabryel.movieclub.db.repositories.dto.MeetingRow
 import br.com.gabryel.movieclub.db.repositories.dto.MovieReviewRow
 import br.com.gabryel.movieclub.db.repositories.dto.MovieRow
 import br.com.gabryel.movieclub.db.repositories.dto.RegisteredMember
+import br.com.gabryel.movieclub.db.repositories.dto.SeriesRow
 import br.com.gabryel.movieclub.db.repositories.dto.WatchlistEntryRow
 import br.com.gabryel.movieclub.exception.NotFoundException
 import io.mockk.coEvery
@@ -59,7 +60,7 @@ class PublicClubServiceTest {
     }
 
     @Test
-    fun `listPublicMeetings hides a movie pick entirely when its chooser has opted reviews out`() {
+    fun `listPublicMeetings keeps a movie pick visible but hides chooser attribution when they opted reviews out`() {
         every { clubService.requirePubliclyViewable(clubId) } returns clubRow()
         every { clubRepository.listMembers(clubId) } returns listOf(membership(chooser, reviewsPublic = false))
         val pick = MeetingMoviePick(movie(chosenById = chooser), emptyList())
@@ -68,7 +69,10 @@ class PublicClubServiceTest {
 
         val result = publicClubService.listPublicMeetings(clubId)
 
-        assertEquals(emptyList(), result.meetings.single().movies)
+        // The pick itself is never hidden -- only the chooser's own identity, which never makes it into `members`
+        // (so the frontend's `PublicMember` lookup for `movie.chosenById` comes back empty / unattributed).
+        assertEquals(pick.movie, result.meetings.single().movies.single().movie)
+        assertEquals(emptyList(), result.members)
     }
 
     @Test
@@ -104,6 +108,20 @@ class PublicClubServiceTest {
         val resultPick = result.meetings.single().episodes.single()
         assertEquals(emptyList(), resultPick.reviews)
         assertEquals(pick.episode, resultPick.episode)
+    }
+
+    @Test
+    fun `listPublicMeetings keeps an episode pick visible but hides series-chooser attribution when they opted reviews out`() {
+        every { clubService.requirePubliclyViewable(clubId) } returns clubRow()
+        every { clubRepository.listMembers(clubId) } returns listOf(membership(chooser, reviewsPublic = false))
+        val pick = MeetingEpisodePick(episode(), emptyList(), series = series(chosenById = chooser))
+        every { meetingRepository.listByClub(clubId) } returns listOf(meeting())
+        every { meetingService.loadPicks(listOf(meeting())) } returns listOf(withPicks(episodes = listOf(pick)))
+
+        val result = publicClubService.listPublicMeetings(clubId)
+
+        assertEquals(pick.series, result.meetings.single().episodes.single().series)
+        assertEquals(emptyList(), result.members)
     }
 
     @Test
@@ -169,6 +187,18 @@ class PublicClubServiceTest {
     )
 
     private fun episode() = EpisodeRow(id = Uuid.random(), seasonId = Uuid.random(), number = 1, title = "Pilot")
+
+    private fun series(chosenById: Uuid) = SeriesRow(
+        id = Uuid.random(),
+        globalSeriesId = Uuid.random(),
+        clubId = clubId,
+        chosenById = chosenById,
+        imdbId = "tt0903747",
+        originalTitle = "Breaking Bad",
+        translations = emptyList(),
+        displayTitlePreference = ORIGINAL,
+        createdAt = Clock.System.now(),
+    )
 
     private fun watchlistEntry(memberId: Uuid) = WatchlistEntryRow(
         id = Uuid.random(),

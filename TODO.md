@@ -157,13 +157,38 @@
     separate, unauthenticated `routing/publicview/PublicRoutes.kt` (not nested inside any `authenticate {}`, same
     posture as the existing image-proxy route) — kept physically apart from every authenticated `*Routes.kt` file
     on purpose, so the auth boundary for this first real "public club data" surface stays visible at a glance.
-    New `PublicClubServiceTest` covers the hide-whole-pick vs. filter-reviews-only distinction, the null-series
-    case, and the 404-parity requirement.
-  - [ ] Public should have similar functionalities than normal view:
-    - [ ] Filter out films/series
-    - [ ] All films from the club should be visible, independent of chooser
-    - [ ] UI should match private UI as much as possible
-    - [ ] If possible, reuse same page, but with limitations
+    `PublicClubServiceTest` covers the null-series case and the 404-parity requirement (see below for the pick-
+    visibility distinction it originally covered, since reworked).
+  - [x] Public should have similar functionalities than normal view:
+    - [x] All films from the club should be visible, independent of chooser — reworked the rule above: a pick is
+      now *never* hidden for being someone's choice. `reviewsPublic = false` now only hides that member's own
+      rating/comment wherever it appears, and — when they're a pick's chooser — their attribution (name/color
+      badge) to it, via `collectSurfacedMemberIds` simply not resolving an opted-out chooser into the public
+      `members` list (the frontend's `PublicMemberBadge` already rendered "—" for an unresolved member, so this
+      needed zero frontend change). Confirmed live: a club member with `reviewsPublic=false` still has their pick
+      fully visible (title/year/director/genre/country/rating), just with "—" instead of their badge, while a
+      third member's own opted-in review on that same pick still shows.
+    - [x] Filter out films/series — added the same movies/episodes `MediaTypeFilterButtons` toggle the private
+      Meetings/Calendar pages have, to both `PublicMeetingsPage` and `PublicCalendarPage` (the latter previously
+      had no toggle at all despite its own doc comment claiming "movies-only by default" — it actually always
+      showed both unconditionally, a stale comment now made true). Not `localStorage`-persisted like the private
+      pages' — there's no single viewer's preference to remember on a shared/anonymous link.
+    - [x] UI should match private UI as much as possible — added the same year/director/runtime/genre/country/
+      IMDb-rating fields the private table shows, to the public pick cards, built from the *same* shared
+      utilities (`formatDuration`, `CountryFlags`, `TruncatedList`, `ratingLabel`) the table cells call, via one
+      new `PickMetaLine` component — so the formatting itself can't drift between the two surfaces even though
+      the layouts (table vs. flowing card line) necessarily differ. Also extracted `groupMeetingsByMonth` to
+      `utils/meetings.ts` — `CalendarPage`/`PublicCalendarPage` had a byte-identical copy of it, the one actual
+      case of real duplication found while looking at this.
+    - [x] If possible, reuse same page, but with limitations — looked at this directly: the private Meetings
+      table's column model (one fixed column per club member) is structurally incompatible with public view,
+      where the visible member set varies *per pick* (each reviewer independently filtered by their own opt-in).
+      Sharing the actual table component would mean redesigning that column model for the page every member uses
+      daily, plus threading an `editable` flag through drag-and-drop/optimistic-save internals that should never
+      be reachable unauthenticated — concluded not worth it. Kept the pages separate but closed the gap another
+      way: everything that's genuinely shareable (title resolution, poster-grid math, year tabs, season numbers,
+      the media-type toggle, and now the metadata formatting above) already lives in one place either way, so a
+      future formatting change still only happens once.
 
 - [x] Added a "← Back to watchlist" link on the meeting detail page, next to the existing "← Back to meetings" one.
 - [x] Moved the watch-link input onto its own line in the add/edit movie form so it's not cramped on narrow

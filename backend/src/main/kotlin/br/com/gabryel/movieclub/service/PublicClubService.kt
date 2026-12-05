@@ -22,15 +22,15 @@ data class PublicWatchlistBundle(val members: List<PublicMember>, val entries: L
  * them for an anonymous viewer, the same "cross-entity orchestration lives in a service, not a repository"
  * posture this codebase already uses elsewhere (see CLAUDE.md's Movie/Series sections).
  *
- * Visibility rules (confirmed with the product owner, not guessed): a member's own
- * [ClubMembershipRow.reviewsPublic] = false hides their *entire* pick -- not just their rating/comment -- when
- * they're that pick's chooser; when they're only a reviewer on someone else's still-visible pick, just their own
- * review entry is dropped, the pick itself stays. [ClubMembershipRow.watchlistPublic] = false hides that
- * member's whole watchlist section, nothing partial. A meeting's own `assignedMemberId` is dropped from the
- * public response outright, never gated -- there's no public member roster to justify surfacing it independent
- * of any specific pick's own chooser/reviewer flags. An episode pick with no linked series (so no chooser to
- * check at all) is kept, with only its own reviews filtered -- "nothing to hide behind" isn't the same as
- * "hidden". */
+ * Visibility rules (confirmed with the product owner, not guessed): every pick (movie/episode) a club watched is
+ * always shown -- what the club watched is itself not private, only the per-member opinions about it are. A
+ * member's own [ClubMembershipRow.reviewsPublic] = false hides that member's own rating/comment wherever it
+ * appears, and -- when they're a pick's chooser -- their attribution to it (name/color badge on that pick), but
+ * never the pick itself. [ClubMembershipRow.watchlistPublic] = false hides that member's whole watchlist section,
+ * nothing partial (a watchlist entry has no equivalent "the item itself is public data" argument a meeting pick
+ * does). A meeting's own `assignedMemberId` is dropped from the public response outright, never gated -- there's
+ * no public member roster to justify surfacing it independent of any specific pick's own chooser/reviewer flags.
+ * An episode pick with no linked series (so no chooser to check at all) keeps its reviews filtered the same way. */
 class PublicClubService(
     private val clubService: ClubService,
     private val clubRepository: ClubRepository,
@@ -56,11 +56,12 @@ class PublicClubService(
         val filtered = meetingService.loadPicks(meetingRepository.listByClub(clubId)).map { meeting ->
             meeting.copy(
                 assignedMemberId = null,
-                movies = meeting.movies.mapNotNull { filterMoviePick(it, reviewsPublicByMember) },
-                episodes = meeting.episodes.mapNotNull { filterEpisodePick(it, reviewsPublicByMember) },
+                movies = meeting.movies.map { filterMoviePick(it, reviewsPublicByMember) },
+                episodes = meeting.episodes.map { filterEpisodePick(it, reviewsPublicByMember) },
             )
         }
-        return PublicMeetingsBundle(resolveMembers(collectSurfacedMemberIds(filtered), memberships), filtered)
+        val surfacedMemberIds = collectSurfacedMemberIds(filtered, reviewsPublicByMember)
+        return PublicMeetingsBundle(resolveMembers(surfacedMemberIds, memberships), filtered)
     }
 
     suspend fun listPublicWatchlist(clubId: Uuid): PublicWatchlistBundle {
@@ -71,25 +72,29 @@ class PublicClubService(
         return PublicWatchlistBundle(resolveMembers(publicMemberIds, memberships), entries)
     }
 
-    private fun filterMoviePick(pick: MeetingMoviePick, reviewsPublicByMember: Map<Uuid, Boolean>): MeetingMoviePick? {
-        if (reviewsPublicByMember[pick.movie.chosenById] != true) return null
-        return pick.copy(reviews = pick.reviews.filter { reviewsPublicByMember[it.memberId] == true })
-    }
+    private fun filterMoviePick(pick: MeetingMoviePick, reviewsPublicByMember: Map<Uuid, Boolean>): MeetingMoviePick =
+        pick.copy(reviews = pick.reviews.filter { reviewsPublicByMember[it.memberId] == true })
 
-    private fun filterEpisodePick(pick: MeetingEpisodePick, reviewsPublicByMember: Map<Uuid, Boolean>): MeetingEpisodePick? {
-        val chooserId = pick.series?.chosenById
-        if (chooserId != null && reviewsPublicByMember[chooserId] != true) return null
-        return pick.copy(reviews = pick.reviews.filter { reviewsPublicByMember[it.memberId] == true })
-    }
+    private fun filterEpisodePick(pick: MeetingEpisodePick, reviewsPublicByMember: Map<Uuid, Boolean>): MeetingEpisodePick =
+        pick.copy(reviews = pick.reviews.filter { reviewsPublicByMember[it.memberId] == true })
 
-    private fun collectSurfacedMemberIds(meetings: List<MeetingWithPicks>): Set<Uuid> = buildSet {
+    /** Only adds a pick's chooser when they've opted their reviews public -- the pick (added via [filterMoviePick]/
+     * [filterEpisodePick] above) stays in the response either way, but an opted-out chooser must never resolve to
+     * a name/color via [resolveMembers], or their attribution would leak back in through the member lookup even
+     * though the pick itself no longer hides to enforce it. Reviewers are always safe to add as-is here -- their
+     * review rows were already filtered down to opted-in members before this runs. */
+    private fun collectSurfacedMemberIds(
+        meetings: List<MeetingWithPicks>,
+        reviewsPublicByMember: Map<Uuid, Boolean>,
+    ): Set<Uuid> = buildSet {
         meetings.forEach { meeting ->
             meeting.movies.forEach { pick ->
-                add(pick.movie.chosenById)
+                if (reviewsPublicByMember[pick.movie.chosenById] == true) add(pick.movie.chosenById)
                 pick.reviews.forEach { add(it.memberId) }
             }
             meeting.episodes.forEach { pick ->
-                pick.series?.let { add(it.chosenById) }
+                val chooserId = pick.series?.chosenById
+                if (chooserId != null && reviewsPublicByMember[chooserId] == true) add(chooserId)
                 pick.reviews.forEach { add(it.memberId) }
             }
         }
