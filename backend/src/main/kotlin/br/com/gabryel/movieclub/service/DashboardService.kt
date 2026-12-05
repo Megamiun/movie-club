@@ -145,8 +145,10 @@ class DashboardService(
         val bestOptionId = qualityOptions.minByOrNull { it.position }?.id ?: return emptyList()
         return picks.mapNotNull { pick ->
             val raters = pick.reviews.filter { it.qualityOptionId != null }
-            if (raters.size < 2 || raters.any { it.qualityOptionId != bestOptionId }) null
-            else UnanimousPick(pick.movie.toHighlight(), raters.size)
+            if (raters.size < 2 || raters.any { it.qualityOptionId != bestOptionId })
+                null
+            else
+                UnanimousPick(pick.movie.toHighlight(), raters.size)
         }
     }
 
