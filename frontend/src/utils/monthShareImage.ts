@@ -176,7 +176,7 @@ function drawEmojiBadges(ctx: CanvasRenderingContext2D, emojis: string[], x: num
     ctx.save()
     ctx.beginPath()
     ctx.arc(cx, cy, radius, 0, Math.PI * 2)
-    ctx.fillStyle = 'rgba(10, 10, 10, 0.85)'
+    ctx.fillStyle = 'rgba(10, 10, 10, 0.5)'
     ctx.fill()
     ctx.font = `${radius * 1.3}px system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif`
     ctx.textAlign = 'center'
