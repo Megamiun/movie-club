@@ -85,6 +85,12 @@
     centered on each tile's top edge near the right corner (half above/outside, half below/inside), stacking
     leftward if both quality and sentiment are set. On-screen poster cards are untouched — this only shows up in
     the exported/shared image, per scope.
+    - Re-verified end-to-end against current source (real browser, seeded dev stack): set an emoji on a rating
+      option, rated a movie with it, exported the share image — badge renders correctly. No code bug found.
+      Reported "not appearing" is most likely a deployment gap, not a regression: this feature landed after the
+      last successful production deploy (still stuck since 2026-09-14, see the earlier deploy-pipeline findings),
+      so it simply isn't live yet if that's what was being checked. Left unchecked pending confirmation of which
+      environment was tested.
 
 - [x] Add a public visualization view, where we can turn certain thing public for a club
   - [x] like overview, meetings, watchlist and calendar — "overview" turned out to mean the main meetings-over-
