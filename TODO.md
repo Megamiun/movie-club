@@ -28,6 +28,12 @@
       refresh. `utils/title.ts`'s new `needsTranslations()` mirrors `resolveTitle`'s own ignored-language
       short-circuit to decide when a fetch is actually worth it — for most clubs/picks, never.
 
+- [ ] Is filtering meetings per year a good choice?
+
+- [ ] Keep outline if one of the choices not made
+
+- [ ] When translation info needed, consult an translations endpoint, so we can minimize data transferred
+
 - [ ] Change watchlist meeting move to a dialog
   - [ ] Have an upper selection of Month Year
     - [ ] Open dialog on the one that has the next meeting without a contribution from the member
@@ -127,9 +133,15 @@
 - [ ] Feedback from Camila Defensor (2026-09-13), grouped by area:
     - Watchlist:
         - [ ] Fix the meeting-selector icon on the Watchlist page — the arrow renders crooked/misaligned and it's
-          visually bothersome.
-        - [ ] Clicking the Watchlist's meeting selector doesn't change the cursor to a pointer — it should look
-          clickable/actionable on hover.
+          visually bothersome. Investigated in a real browser (seeded local dev stack): the popup-indicator arrow
+          is precisely centered in its button (28px button, 24px icon, 2px padding all sides) — not reproducible
+          as-is. Left open pending a fresh repro (different browser/zoom/width?) rather than guessing at a fix for
+          something that measures as correct.
+        - [x] Clicking the Watchlist's meeting selector doesn't change the cursor to a pointer — it should look
+          clickable/actionable on hover. Confirmed via computed style (hovering the field hit an `<input>` with
+          `cursor: text`) and fixed with a targeted `sx` override on the Autocomplete
+          (`& .MuiInputBase-input { cursor: pointer }`) rather than `readOnly`, which would have also blocked
+          typing to filter the meeting list.
         - [x] Change the IMDB link icon on the Watchlist to the actual IMDB logo/icon instead of the current generic
           one. Fixed via a shared `ImdbIcon` component, so this also covers the same ask on the Meetings table below.
         - [x] Add a movie/series add box at the top of the Watchlist page, and allow any member to add entries to

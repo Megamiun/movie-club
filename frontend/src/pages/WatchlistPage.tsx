@@ -403,6 +403,7 @@ function WatchlistCard({
             value={orderedMeetings.find((m) => m.id === targetMeetingId)}
             onChange={(_, option) => setTargetMeetingId(option?.id ?? '')}
             renderInput={(params) => <TextField {...params} label="Move to meeting" />}
+            sx={{ '& .MuiInputBase-input': { cursor: 'pointer' } }}
           />
           <Button
             size="small"
