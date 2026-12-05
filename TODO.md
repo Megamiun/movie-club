@@ -28,7 +28,16 @@
       refresh. `utils/title.ts`'s new `needsTranslations()` mirrors `resolveTitle`'s own ignored-language
       short-circuit to decide when a fetch is actually worth it — for most clubs/picks, never.
 
-- [ ] Is filtering meetings per year a good choice?
+- [x] Is filtering meetings per year a good choice? — kept the year-tab approach (matches how the schedule is
+  generated, bounds render cost without real pagination), but moved `useYearTabs`' selected year from local
+  `useState` to a `?year=` URL search param (`replace: true`, so switching years doesn't spam browser history).
+  No page ever shows more than one year at once, so a single param covers it cleanly; a given year's view is now
+  bookmarkable/shareable and survives a refresh. Verified in a real browser: tab click updates the URL,
+  `history.length` stays unchanged (confirms `replace`), and navigating fresh to a `?year=` URL lands on that year.
+
+- [ ] Change import to admin
+
+- [ ] Home is the person last visited club, the person can change it.
 
 - [x] Keep outline if one of the choices not made — `InlineRatingEditor`'s dashed outline was dropped as soon as
   *either* quality or sentiment was set (`hasAnyRating`), leaving the still-unrated half with neither fill nor
@@ -36,8 +45,8 @@
 
 - [x] When translation info needed, consult an translations endpoint, so we can minimize data transferred — see
   the "Validate why requests are so slow" entry above, same piece of work.
-
-- Change import to admin
+  - [ ] Currently we are getting the whole film data. We should only bring translations data on the endpoint
+  - [ ] Remove translations from any other endpoint
 
 - [ ] Change watchlist meeting move to a dialog
   - [ ] Have an upper selection of Month Year
