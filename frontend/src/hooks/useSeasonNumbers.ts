@@ -10,9 +10,8 @@ export interface SeasonCodeInfo {
   episodeDigits: number
 }
 
-/** Digit width needed to display up to [max] without truncation (e.g. `digitsOf(130)` is 3, for zero-padding a
- * code like "E007"..."E130" to a consistent width) -- shared by `SeasonDetailPage`, which already has its episode
- * list in-page and derives this directly rather than going through this hook. */
+/** Digit width needed to display up to [max] (e.g. `digitsOf(130)` is 3). Also used directly by
+ * `SeasonDetailPage`, which already has its episode list in-page. */
 export const digitsOf = (max: number) => Math.max(max, 1).toString().length
 
 const seasonCache = new Map<string, SeasonCodeInfo>()
@@ -45,10 +44,9 @@ async function fetchSeasonCodeInfo(seasonId: string): Promise<SeasonCodeInfo> {
   return promise
 }
 
-/** Resolves everything an "S#E#" code needs for a set of episodes that may span several seasons/series (e.g. a
- * meeting's episode picks) -- `Episode` itself only carries `seasonId`, not the season's own `number` or either
- * digit width, so this fetches each distinct season's siblings (for the season-number width) and episode list
- * (for the episode-number width) once and returns a lookup keyed by `seasonId`. Cached across polls. */
+/** Resolves "S#E#" code info for episodes that may span several seasons -- `Episode` only carries `seasonId`, not
+ * the season's `number` or digit widths, so this fetches each distinct season's siblings/episodes once, keyed by
+ * `seasonId`. Cached across polls. */
 export function useSeasonNumbers(seasonIds: string[]) {
   const distinctIds = [...new Set(seasonIds)].sort()
   const key = distinctIds.join(',')

@@ -1,6 +1,5 @@
-/** ISO 639-1 language codes -- the base option list `LanguagePreferencesSection`'s autocomplete suggests from.
- * A region-qualified preference (e.g. "pt-BR") is still accepted via free text, see `parseLanguageCode` -- this
- * list only needs to cover the un-qualified, most-common case for suggestions to be useful. */
+/** Base option list `LanguagePreferencesSection`'s autocomplete suggests from. A region-qualified preference
+ * (e.g. "pt-BR") is still accepted via free text, see `parseLanguageCode`. */
 export const ISO_639_1_CODES = [
   'aa', 'ab', 'ae', 'af', 'ak', 'am', 'an', 'ar', 'as', 'av', 'ay', 'az',
   'ba', 'be', 'bg', 'bh', 'bi', 'bm', 'bn', 'bo', 'br', 'bs',
@@ -33,26 +32,23 @@ export const ISO_639_1_CODES = [
 const languageNames = typeof Intl !== 'undefined' && 'DisplayNames' in Intl ? new Intl.DisplayNames(['en'], { type: 'language' }) : null
 const regionNames = typeof Intl !== 'undefined' && 'DisplayNames' in Intl ? new Intl.DisplayNames(['en'], { type: 'region' }) : null
 
-/** Splits a language-preference code into its ISO 639-1 language part and optional ISO 3166-1 region part --
- * accepts both a bare language ("pt") and a language-region form ("pt-BR", "pt-PT"). Returns null when the code
- * isn't even shaped like one. */
+/** Splits a bare ("pt") or language-region ("pt-BR") code into its parts. Returns null if not shaped like one. */
 export function parseLanguageCode(code: string): { language: string; region: string | null } | null {
   const match = /^([a-z]{2,3})(?:-([a-z]{2}))?$/i.exec(code.trim())
   if (!match) return null
   return { language: match[1].toLowerCase(), region: match[2] ? match[2].toUpperCase() : null }
 }
 
-/** Re-joins a parsed code back into its canonical form (lowercase language, uppercase region) -- used to normalize
- * user input before it's persisted, since the raw input's casing shouldn't matter. */
+/** Re-joins a parsed code into canonical form (lowercase language, uppercase region), to normalize user input
+ * before it's persisted. */
 export function normalizeLanguageCode(code: string): string | null {
   const parsed = parseLanguageCode(code)
   if (!parsed) return null
   return parsed.region ? `${parsed.language}-${parsed.region}` : parsed.language
 }
 
-/** Human-readable name for a language-preference code (e.g. "pt" -> "Portuguese", "pt-BR" -> "Brazilian
- * Portuguese") via Intl.DisplayNames -- falls back to the raw code when Intl isn't available or the code isn't
- * recognized. */
+/** Human-readable name via Intl.DisplayNames (e.g. "pt-BR" -> "Brazilian Portuguese"); falls back to the raw
+ * code when unavailable or unrecognized. */
 export function languageName(code: string): string {
   const parsed = parseLanguageCode(code)
   if (!parsed || !languageNames) return code
@@ -64,9 +60,8 @@ export function languageName(code: string): string {
 }
 
 /** Whether [code] is a real, recognized language (optionally with a real region) -- an unrecognized subtag comes
- * back unchanged (case-insensitively) from `Intl.DisplayNames.of`, which is how this tells "not a real one" from
- * a genuine match. When Intl isn't available at all, falls back to just checking the code is shaped like a
- * language tag, rather than blocking input outright. */
+ * back unchanged from `Intl.DisplayNames.of`, which is how a non-match is detected. Falls back to just checking
+ * the shape when Intl is unavailable. */
 export function isValidLanguageCode(code: string): boolean {
   const parsed = parseLanguageCode(code)
   if (!parsed) return false

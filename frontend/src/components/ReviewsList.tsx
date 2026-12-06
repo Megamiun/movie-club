@@ -10,11 +10,8 @@ interface ReviewLike {
   comment: string | null
 }
 
-/** One row per club member, always -- reserves the same space whether or not that member has rated yet, using the
- * same InlineRatingEditor box the Meetings table renders per column (dashed border when unrated). Any logged-in
- * viewer may edit any row's quality/sentiment (see InlineRatingEditor's own doc comment); only [viewerMemberId]'s
- * own row gets the comment editor, via `commentEditable` -- a comment stays self-only even though the rating
- * itself no longer is. */
+/** One row per club member, always, reserving the same space whether or not that member has rated yet. Any
+ * logged-in viewer may edit any row's quality/sentiment; only [viewerMemberId]'s own row gets the comment editor. */
 export function ReviewsList({
   reviews,
   scales,

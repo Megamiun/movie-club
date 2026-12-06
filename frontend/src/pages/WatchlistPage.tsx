@@ -50,10 +50,8 @@ import { orderMeetingsByProximity } from '../utils/meetings'
 import { ratingLabel } from '../utils/rating'
 import { resolveTitle, type LanguagePreferences } from '../utils/title'
 
-/** One mixed, member-ordered list (movies and series together, see `WatchlistService.moveEntry`/`create` on the
- * backend) rather than the old two-board-per-type layout -- each member gets one full-width section, viewer's own
- * first, then everyone else in the club's rotation order, so on a phone you see your own whole list before
- * anyone else's instead of a cramped side-scrolling column per member. */
+/** One mixed, member-ordered list (movies and series together) per member, full-width, viewer's own section
+ * first -- so on a phone you see your own whole list before anyone else's. */
 export function WatchlistPage() {
   const { club } = useOutletContext<ClubOutletContext>()
   const { member } = useAuth()
@@ -129,18 +127,11 @@ function WatchlistMemberSection({
   const [dragError, setDragError] = useState<string | null>(null)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
-  /** One call moves the dragged entry straight to its dropped index -- `WatchlistService.moveEntry` shifts every
-   * sibling in between to make room server-side, rather than the frontend replaying an adjacent-swap call once per
-   * slot crossed. Each section gets its own `DndContext`, so a card can never even be dropped into a different
-   * member's section in the first place -- entries are personal, ownership isn't reassignable.
-   * `rectSortingStrategy` (not `verticalListSortingStrategy`) since cards now wrap into a grid, not a single
-   * column.
-   *
-   * `onReorder` applies the new order to local state *before* the PATCH resolves -- dnd-kit's own drag transform
-   * is purely visual and resets the instant the card is dropped, so without this the card would snap back to its
-   * pre-drag position (still what `entries` says) and only jump to the real new spot once the request finishes,
-   * a visible flash-back-then-correct. Rolled back to the pre-drag order on failure, same optimistic/rollback
-   * shape as the Meetings table's inline rating save. */
+  /** `WatchlistService.moveEntry` shifts every sibling in between server-side, so one call moves the entry
+   * straight to its dropped index. Each section has its own `DndContext`, so a card can't be dropped into
+   * another member's section. `onReorder` applies the new order optimistically before the PATCH resolves --
+   * otherwise dnd-kit's drag transform resets visually and the card flashes back before snapping to the real
+   * position; rolled back on failure. */
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event
     if (!over || active.id === over.id) return
@@ -181,6 +172,7 @@ function WatchlistMemberSection({
       )}
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        {/* rectSortingStrategy, not verticalListSortingStrategy -- cards wrap into a grid, not a single column. */}
         <SortableContext items={entries.map((entry) => entry.id)} strategy={rectSortingStrategy}>
           <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${CARD_WIDTH}px, 1fr))`, gap: 1.5 }}>
             {entries.map((entry) => (
@@ -200,11 +192,8 @@ function WatchlistMemberSection({
   )
 }
 
-/** Lives once at the top of the page rather than repeated per-member section -- any club member may add to any
- * other member's watchlist (see `WatchlistService.addEntry`'s `targetMemberId`, not owner-restricted, the same
- * posture `moveEntry`/`moveEntryToMeeting` already had), so there's one form with an explicit target-member picker
- * instead of only ever offering "add to my own list" from inside the viewer's own section. Defaults to the
- * viewer's own list, since that's still the overwhelmingly common case. */
+/** One form at the top of the page, not repeated per-member section -- any member may add to any other member's
+ * watchlist (not owner-restricted), so this has an explicit target-member picker defaulting to the viewer's own list. */
 function AddToWatchlistForm({
   clubId,
   members,
@@ -313,14 +302,11 @@ function WatchlistCard({
   }
 
   const rating = ratingLabel(entry)
-  // Not owner-restricted, unlike editing/deleting an entry -- any club member may schedule a movie sitting in
-  // someone else's Watchlist onto a meeting, the same way any member can already add a movie to a meeting from
-  // scratch (see WatchlistService.moveEntryToMeeting).
+  // Not owner-restricted, unlike editing/deleting -- any member may schedule a movie from someone else's
+  // Watchlist onto a meeting, same as adding one from scratch.
   const canMoveToMeeting = entry.type === 'MOVIE' && meetings.length > 0
   const orderedMeetings = orderMeetingsByProximity(meetings, new Date().toISOString().slice(0, 10))
-  // A watchlist entry has no Movie/Series pick of its own, so no customTitle/displayTitlePreference/
-  // displayLanguageCode to read -- its title always resolves as if ORIGINAL (see CLAUDE.md's WatchlistEntry
-  // section and the backend's WatchlistEntryRow doc comment for why).
+  // No customTitle/displayTitlePreference/displayLanguageCode on a watchlist entry -- title always resolves as ORIGINAL.
   const title = resolveTitle(
     {
       originalTitle: entry.title,

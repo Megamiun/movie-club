@@ -5,15 +5,12 @@ import java.math.BigDecimal
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
-/** The externally-visible "watchlist entry" -- a flattened join of the `WatchlistEntries` pick row (just
- * `position`) and the [MediaItemRow] it references, same shape convention as [MovieRow]/[SeriesRow]. [id] is the
- * entry's own id; [mediaItemId] is the referenced [MediaItemRow]'s id, needed to check "is this already on the
- * watchlist" without a second lookup. [originalLanguage]/[translations] aren't part of the `WatchlistEntries`/
- * `MediaItems` join itself -- `WatchlistService` fills them in afterward via [MovieRepository]/
- * [SeriesRepository.findCatalogTitleInfoByMediaItemIds], since an entry has no Movie/Series pick of its own to
- * source them from directly. There's no `displayTitlePreference`/`customTitle`/`displayLanguageCode` here at all
- * (unlike [MovieRow]/[SeriesRow]) -- a Watchlist entry has no per-pick storage for those overrides, so its title
- * always resolves as if `ORIGINAL`. */
+/** Flattened join of the `WatchlistEntries` pick row and the [MediaItemRow] it references, same shape
+ * convention as [MovieRow]/[SeriesRow]. [mediaItemId] lets callers check "is this already on the watchlist"
+ * without a second lookup. [originalLanguage]/[translations] aren't part of the join itself -- `WatchlistService`
+ * fills them in via [MovieRepository]/[SeriesRepository.findCatalogTitleInfoByMediaItemIds], since an entry has
+ * no Movie/Series pick to source them from. No `displayTitlePreference`/`customTitle`/`displayLanguageCode`
+ * either -- an entry has no per-pick storage for overrides, so its title always resolves as ORIGINAL. */
 data class WatchlistEntryRow(
     val id: Uuid,
     val clubId: Uuid,

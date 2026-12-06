@@ -21,11 +21,8 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
-/**
- * Verifies the global-catalog-vs-per-club-pick split for Series, and [SeriesRepository.findClubSeriesForMember]'s
- * cross-table membership lookup -- neither can be verified with mocks. Talks to a real (fresh, throwaway) Postgres,
- * like [ClubRepositoryIntegrationTest].
- */
+/** Verifies the global-catalog-vs-per-club-pick split for Series, and [SeriesRepository.findClubSeriesForMember]'s
+ * cross-table lookup -- needs a real Postgres, like [ClubRepositoryIntegrationTest]. */
 class SeriesRepositoryIntegrationTest {
     companion object {
         init {

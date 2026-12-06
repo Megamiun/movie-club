@@ -94,11 +94,8 @@ class MovieService(
     }
 
     /** Ensures a MediaItem *and* the shared Movie catalog row exist for [tmdbId], without picking it to any
-     * meeting -- used when adding straight to a Watchlist (`WatchlistService.fetchMovieMediaItem`), so
-     * `resolveTitle`'s language-preference logic (frontend `utils/title.ts`) has real
-     * `originalLanguage`/`translations` to work with. Without this, a movie that had never been picked to a
-     * meeting had no catalog row at all (see [MovieRepository.findOrCreateCatalogEntry]'s comment), so the club's
-     * language rules were silently never applied to it on the Watchlist. */
+     * meeting -- used for a Watchlist-only add (`WatchlistService.fetchMovieMediaItem`), so `resolveTitle` has
+     * real `originalLanguage`/`translations` to work with instead of silently skipping the club's language rules. */
     suspend fun findOrCreateCatalogMediaItem(tmdbId: Int): MediaItemRow {
         val details = tmdbClient.getMovieDetails(tmdbId)
         val imdbId = details.externalIds?.imdbId
@@ -112,11 +109,9 @@ class MovieService(
         return mediaItem
     }
 
-    /** Same as [findOrCreateCatalogMediaItem], for a caller that only has [imdbId] and possibly-null [knownTmdbId]
-     * (a `RefreshCandidateRow`/a MediaItem's own cached field, either of which can predate this app tracking a
-     * `tmdbId` reliably) -- resolves one via TMDB search first when it's missing, the same fallback
-     * [addMovie]/[refreshMetadata] already use. Used by `MediaItemService`'s consolidated refresh endpoint and the
-     * nightly metadata-refresh job (`MetadataRefreshJob`). */
+    /** Same as [findOrCreateCatalogMediaItem], for a caller that only has [imdbId] and a possibly-null
+     * [knownTmdbId] -- resolves one via TMDB search first when missing. Used by `MediaItemService`'s consolidated
+     * refresh endpoint and `MetadataRefreshJob`. */
     suspend fun refreshByImdbId(imdbId: String, knownTmdbId: String? = null): MediaItemRow {
         val tmdbId = knownTmdbId?.toIntOrNull()
             ?: tmdbClient.findByImdbId(imdbId)?.id
@@ -138,10 +133,8 @@ class MovieService(
         return movieRepository.updateTmdbMetadata(movieId, metadata, mediaItem.id)
     }
 
-    /** Resolves (find-or-creating) the [br.com.gabryel.movieclub.db.repositories.dto.PersonRow] for the credited
-     * director, keyed primarily on [directorTmdbId] (always known from `credits`) since the IMDB id lookup below
-     * is itself best-effort -- like [OmdbClient.getImdbRating], a person lookup failing (rate limit, no linked
-     * IMDB page, etc.) should never block adding/refreshing the movie itself. */
+    /** Find-or-creates the director's [br.com.gabryel.movieclub.db.repositories.dto.PersonRow], keyed primarily on
+     * [directorTmdbId] -- the IMDB id lookup is itself best-effort and must never block adding/refreshing the movie. */
     private suspend fun resolveDirectorPersonId(directorName: String?, directorTmdbId: Int?): Uuid? {
         if (directorName == null) return null
         val directorImdbId = directorTmdbId?.let { runCatching { tmdbClient.getPersonExternalIds(it).imdbId }.getOrNull() }
@@ -193,9 +186,8 @@ class MovieService(
     }
 
     /** Repoints the same pick row at a different meeting -- unlike delete-then-re-add, this keeps the pick's id,
-     * reviews, custom title, and watch link intact (the same primitive [MeetingService.mergeMeetings] uses for
-     * every movie at once). Both meetings must belong to the same club, and the movie can't already be picked
-     * there (same duplicate rule as adding it fresh). */
+     * reviews, custom title, and watch link intact (same primitive [MeetingService.mergeMeetings] uses). Both
+     * meetings must belong to the same club, and the movie can't already be picked there. */
     fun moveToMeeting(movieId: Uuid, actingMemberId: Uuid, newMeetingId: Uuid): MovieRow {
         val movie = requireMovieAccess(movieId, actingMemberId)
         val newMeeting = requireMeetingAccess(newMeetingId, actingMemberId)
@@ -253,13 +245,10 @@ class MovieService(
         return updated
     }
 
-    /** Sets only the quality rating, leaving sentiment/comment untouched -- see
-     * [MovieRepository.updateReviewQuality] for why this is safe against a concurrent [rateSentiment] call on the
-     * same review, unlike [rate], which always overwrites all three fields together. [targetMemberId] (defaults
-     * to [actingMemberId]) is deliberately not restricted to the acting member -- any club member may correct any
-     * other member's quality/sentiment pick, the same "not owner-restricted" posture [WatchlistService.addEntry]
-     * already documents for its own [targetMemberId]. [rate] (comment-inclusive) is *not* given the same
-     * parameter -- that's what keeps comments self-only without a separate guard. */
+    /** Sets only the quality rating, leaving sentiment/comment untouched -- see [MovieRepository.updateReviewQuality]
+     * for why this is safe against a concurrent [rateSentiment] call. [targetMemberId] isn't restricted to the
+     * acting member: any club member may correct another's quality/sentiment pick. [rate] has no such parameter,
+     * keeping comments self-only. */
     fun rateQuality(movieId: Uuid, actingMemberId: Uuid, qualityOptionId: Uuid?, targetMemberId: Uuid = actingMemberId): MovieReviewRow {
         val (clubId, globalMovieId) = requireMovieClub(movieId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(clubId, targetMemberId)
@@ -286,11 +275,9 @@ class MovieService(
         return updated
     }
 
-    /** Logs one history row per review field that actually changed (quality/sentiment/comment), comparing
-     * [previous] (read just before the write -- best-effort for history purposes only; the write itself stays
-     * atomic via [MovieRepository.updateReviewQuality]/[updateReviewSentiment], this read never gates it) against
-     * [updated]. [subjectMemberId] is whose review this is (the `rateQuality`/`rateSentiment` target, which can
-     * differ from [changedBy] now that any club member may correct another's rating); for [rate] they're the same. */
+    /** Logs one history row per review field that actually changed, comparing [previous] (read just before the
+     * write, best-effort for history only -- the write itself stays atomic) against [updated]. [subjectMemberId]
+     * is whose review this is, which can differ from [changedBy] since any member may correct another's rating. */
     private fun logReviewChanges(
         clubId: Uuid,
         globalMovieId: Uuid,
@@ -337,8 +324,7 @@ class MovieService(
         }
     }
 
-    /** Resolves both the pick's club (for rating-option validation/target-membership checks) and its *global*
-     * movie id (what reviews actually key off -- see [MovieRow.globalMovieId]) in one access check. */
+    /** Resolves both the pick's club and its *global* movie id (what reviews key off -- see [MovieRow.globalMovieId]). */
     private fun requireMovieClub(movieId: Uuid, actingMemberId: Uuid): Pair<Uuid, Uuid> {
         val movie = requireMovieAccess(movieId, actingMemberId)
         val meeting = meetingRepository.findById(movie.meetingId) ?: throw NotFoundException("Meeting not found")

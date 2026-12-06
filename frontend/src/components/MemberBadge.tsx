@@ -15,9 +15,7 @@ export function MemberBadge({ member, size = 20 }: { member: ClubMember | undefi
 
   return (
     <Tooltip title={member.name}>
-      {/* A photo that fails to load (broken URL, offline) falls back to the initials below automatically -- MUI's
-       * Avatar only renders `src` inside an <img>, and its children stay in the DOM underneath as the fallback
-       * shown on that <img>'s error. */}
+      {/* MUI's Avatar falls back to its children automatically when `src` fails to load. */}
       <Avatar
         src={showPhotos ? (member.photoUrl ?? undefined) : undefined}
         sx={{ width: size, height: size, bgcolor: color, color: textColor, fontSize: size < 26 ? '0.6rem' : '0.75rem' }}

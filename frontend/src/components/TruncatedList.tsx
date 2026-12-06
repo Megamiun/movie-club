@@ -1,13 +1,8 @@
 import { Tooltip, Typography } from '@mui/material'
 
-/**
- * [maxChars], if given, caps the *joined* length of the shown items (beyond just their count via [limit]) so a
- * long second item doesn't wrap the row -- it's dropped into the "+N" count instead of being shown truncated or
- * overflowing. The budget reserves room for that " +N" suffix itself whenever fitting one more item would still
- * leave something hidden (a suffix is otherwise-unaccounted-for width that'd push the row over -- e.g.
- * "Animation, Comedy" alone fits 20 chars, but "Animation, Comedy +1" no longer does). The first item is always
- * shown in full even if it alone exceeds [maxChars], so there's never nothing to show.
- */
+/** [maxChars], if given, caps the joined length of the shown items so a long one doesn't wrap the row -- it's
+ * dropped into the "+N" count instead. Reserves room for that suffix itself when computing the cutoff. The first
+ * item is always shown in full even if it alone exceeds [maxChars]. */
 export function TruncatedList({
   items,
   limit = 2,

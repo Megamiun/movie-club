@@ -65,9 +65,7 @@ export function ClubOverviewPage() {
   )
 }
 
-/** Admin-only "make this club publicly viewable" switch -- immediate PATCH on toggle, same silent-reload pattern
- * as the member-color editor and language preferences below (no spinner-flash for a single-field save). Shows
- * the public URL with a copy button once enabled, since that link is the whole point of turning this on. */
+/** Admin-only public-viewable toggle -- immediate PATCH, same silent-reload pattern as the sections below. */
 function PublicVisibilitySection({ club, onChange }: { club: ClubDetail; onChange: () => void }) {
   const { member: me } = useAuth()
   const myMembership = club.members.find((m) => m.memberId === me?.id)
@@ -392,12 +390,9 @@ function RotationSection({ club }: { club: ClubDetail }) {
   }, [memberIds])
 
   const move = async (index: number, direction: -1 | 1) => {
-    // Reads/writes `order` through the functional updater form rather than the closed-over `order` variable --
-    // two rapid clicks (e.g. up-up) can both fire from the same render before React re-renders in between, and a
-    // plain `[...order]` read in that window would have both computations start from the same stale array,
-    // silently dropping whichever move's setOrder call resolves first. Wrapped in `flushSync` -- see the longer
-    // note on `LanguagePreferencesSection.persist` below for why: without it, nothing guarantees `setOrder`'s
-    // updater runs before `next`/`previous` are read a few lines later.
+    // Functional setOrder + flushSync, not a closed-over `order` read: two rapid clicks can fire from the same
+    // render, and without this a stale array/unflushed update would silently drop one move. See
+    // `LanguagePreferencesSection.persist` below for the fuller writeup.
     let previous: string[] = []
     let next: string[] = []
     flushSync(() => {
@@ -586,14 +581,10 @@ function LanguagePreferencesSection({ club, onChange }: { club: ClubDetail; onCh
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [langKey])
 
-  // Both lists are updated through the functional setState form rather than the closed-over `preferred`/`ignored`
-  // variables -- two rapid actions (e.g. removing two chips back to back) can both fire from the same render
-  // before React re-renders in between, and a plain array read in that window would have both computations start
-  // from the same stale list, silently dropping whichever action's setState call resolves first. Identity
-  // (`(c) => c`) is passed for whichever list a given call site doesn't touch. The two `setState` calls are wrapped
-  // in `flushSync` -- without it, nothing guarantees the updater callbacks below run before the `nextPreferred`/
-  // `nextIgnored` they populate are read a few lines later, and the API call below was firing with `[]`/`[]` (their
-  // pre-`flushSync` initial values) instead of the actual new lists, silently wiping both on every single edit.
+  // Functional setState (identity `(c) => c` for whichever list a call doesn't touch), wrapped in flushSync --
+  // without it, two rapid actions in the same render could race on a stale list, and the updaters here weren't
+  // guaranteed to run before `nextPreferred`/`nextIgnored` were read below, so the API call was firing `[]`/`[]`
+  // and silently wiping both lists on every edit.
   const persist = async (updatePreferred: (current: string[]) => string[], updateIgnored: (current: string[]) => string[]) => {
     let previousPreferred: string[] = []
     let nextPreferred: string[] = []
@@ -748,10 +739,8 @@ function LanguagePreferencesSection({ club, onChange }: { club: ClubDetail; onCh
   )
 }
 
-/** Free-solo suggest-as-you-type language code input, shared by both the preferred and ignored add-forms above --
- * suggests from the bare ISO 639-1 list (`ISO_639_1_CODES`), matching on either the code itself or its English
- * name, but doesn't block typing a region-qualified code (e.g. "pt-BR") that isn't itself a suggested option.
- * Validation happens on submit (see `addPreferred`/`addIgnored`), not here -- this only offers suggestions. */
+/** Free-solo language code input, shared by the preferred/ignored add-forms -- suggests from `ISO_639_1_CODES`
+ * but doesn't block a region-qualified code (e.g. "pt-BR") that isn't itself a suggestion; validated on submit. */
 function LanguageCodeAutocomplete({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
     <Autocomplete
@@ -914,9 +903,8 @@ function DeleteRatingOptionDialog({
   )
 }
 
-/** Admin-only -- moved here from a standalone top-level "Import" tab (every club member could see and attempt a
- * CSV import, even though `ImportService`'s own methods already call `ClubService.requireAdmin`; a non-admin
- * would only find that out after submitting). Same admin-gating pattern as the other sections on this page. */
+/** Admin-only, same gating pattern as the other sections here -- previously a top-level tab any member could open
+ * and only find out was admin-only after submitting. */
 function ImportSection({ club }: { club: ClubDetail }) {
   const { member: me } = useAuth()
   const myMembership = club.members.find((m) => m.memberId === me?.id)

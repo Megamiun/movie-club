@@ -19,15 +19,11 @@ data class MovieCsvRow(
     val imdbId: String?,
 )
 
-/**
- * Parses one of the `Movie Club - Movies <year>.csv` files. Descriptive columns (title, year, director, etc.) are
- * TMDB's job -- the best-effort refresh in [br.com.gabryel.movieclub.service.csvimport.ImportService] fetches all
- * of that from the IMDB id, so only the fields TMDB can't supply are parsed here: who chose it, the ratings, and
- * the id itself. The watch-link column drifts by year (absent in 2025, called "Link" in 2026, and "Where to
- * watch?" in 2027) so it's resolved by name, tolerating the column not existing at all. A blank `When?` cell
- * inherits the nearest preceding non-blank date -- this is how consecutive rows collapse into movies sharing one
- * Meeting.
- */
+/** Parses one of the `Movie Club - Movies <year>.csv` files. Descriptive columns (title, year, director, etc.) are
+ * TMDB's job -- [ImportService]'s best-effort refresh fetches those from the IMDB id, so only who chose it, the
+ * ratings, and the id itself are parsed here. The watch-link column drifts by year ("Link" in 2026, "Where to
+ * watch?" in 2027, absent in 2025), so it's resolved by name. A blank `When?` cell inherits the nearest preceding
+ * date -- how consecutive rows collapse into one shared Meeting. */
 object MoviesCsvParser {
     fun parse(input: InputStream): List<MovieCsvRow> {
         val parser = CSVFormat.DEFAULT

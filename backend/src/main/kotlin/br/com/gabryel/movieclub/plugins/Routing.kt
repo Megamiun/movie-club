@@ -56,9 +56,7 @@ fun Application.configureRouting(
             call.respondText("OK")
         }
 
-        // Deliberately unauthenticated, like /health above -- request-rate/timing metrics aren't user data, and
-        // this is a single-operator instance with no monitoring stack to route auth through yet. Prometheus text
-        // format either way (`registry.scrape()`), scrapable directly once something's actually watching it.
+        // Unauthenticated like /health -- request metrics aren't user data, and there's no auth'd monitoring stack yet.
         get("/metrics") {
             call.respondText(meterRegistry.scrape())
         }

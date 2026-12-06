@@ -48,10 +48,9 @@ import { needsTranslations, resolveTitle, type LanguagePreferences } from '../..
 
 const COLLAPSED_POSTER_WIDTH = 64
 const EXPANDED_POSTER_WIDTH = 350
-// The narrowest the info column can get before it's no longer worth keeping beside the poster -- below this,
-// the poster+info row stacks instead (see the measured-width check in MovieItem below).
+// Below this the poster+info row stacks instead of squeezing (see MovieItem's measured-width check).
 const MIN_INFO_WIDTH = 220
-const ROW_GAP_PX = 16 // matches the row Stack's own spacing={2}
+const ROW_GAP_PX = 16 // matches the row Stack's spacing={2}
 
 export function MovieSection({
   meetingId,
@@ -72,13 +71,10 @@ export function MovieSection({
 }) {
   const { data: movies, loading, error, reload, silentReload } = useAsync(() => moviesApi.list(meetingId), [meetingId])
   useSmartPolling(silentReload, 7500)
-  // Hides the whole section (heading, divider included) once it's known there's nothing to show -- but the add
-  // Dialog below stays mounted regardless, since that's the only way to add the meeting's *first* movie once the
-  // heading that used to always announce "Movies" is gone.
+  // The add Dialog stays mounted even when hiding the section, since it's the only way to add the first movie.
   const isEmpty = !loading && !error && (movies?.length ?? 0) === 0
-  // A movie starts pre-expanded when the list is wide enough to comfortably fit two expanded posters side by
-  // side -- a simple, unit-based proxy for "this is a wide desktop view, not a cramped one" rather than an
-  // arbitrary pixel breakpoint disconnected from the poster size actually in play.
+  // Pre-expand once the list is wide enough for two expanded posters side by side, rather than an arbitrary
+  // pixel breakpoint disconnected from the actual poster size.
   const [listRef, listWidth] = useContainerWidth<HTMLDivElement>()
   const defaultExpanded = listWidth >= 2 * EXPANDED_POSTER_WIDTH
   const [addMode, setAddMode] = useState<'search' | 'imdb'>('search')
@@ -190,9 +186,8 @@ export function MovieSection({
   )
 }
 
-/** The merged title dialog's top-level choice -- 'LANGUAGE' picks the specific translation via a separate dropdown
- * (see `selectedLanguageCode` in `MovieItem`) rather than being one radio per translation, so the radio group
- * itself stays a fixed 3 options regardless of how many exhibition languages a movie has translations for. */
+/** 'LANGUAGE' picks the specific translation via a separate dropdown (`selectedLanguageCode` in `MovieItem`)
+ * rather than one radio per translation, keeping this radio group a fixed 3 options. */
 type TitleMode = 'ORIGINAL' | 'CUSTOM' | 'LANGUAGE'
 
 function titleModeFor(movie: Movie): TitleMode {
@@ -225,9 +220,8 @@ function MovieItem({
   useEffect(() => {
     if (defaultExpanded) setExpanded(true)
   }, [defaultExpanded])
-  // Measures the actual row width available to poster+info, rather than guessing from viewport size/orientation
-  // -- a poster-sized column that would leave the info column narrower than MIN_INFO_WIDTH stacks instead of
-  // squeezing, regardless of *why* the row is that narrow (a phone, a split-screen window, a resized browser).
+  // Measures the actual row width rather than guessing from viewport size, so it stacks whenever the info
+  // column would end up narrower than MIN_INFO_WIDTH regardless of why the row is narrow.
   const [rowRef, rowWidth] = useContainerWidth<HTMLDivElement>()
 
   const [titleMode, setTitleMode] = useState<TitleMode>(() => titleModeFor(movie))
@@ -321,9 +315,8 @@ function MovieItem({
     reloadReviews()
   }
 
-  // The combined PUT is the only endpoint that can touch a comment at all (no comment-only PATCH exists), so this
-  // has to pass the viewer's *current* quality/sentiment through unchanged -- otherwise saving just a comment
-  // would silently wipe out whatever rating handleSaveQuality/handleSaveSentiment already saved.
+  // No comment-only endpoint exists -- pass the current quality/sentiment through unchanged so this can't
+  // clobber whatever handleSaveQuality/handleSaveSentiment already saved.
   const handleSaveComment = async (comment: string | null) => {
     await moviesApi.rate(movie.id, myReview?.qualityOptionId ?? undefined, myReview?.sentimentOptionId ?? undefined, comment ?? undefined)
     reloadReviews()
@@ -337,8 +330,7 @@ function MovieItem({
         </Alert>
       )}
 
-      {/* Action icons sit above the poster, only shown once expanded -- same "click to reveal" shape the old
-       * Accordion had, just reordered so these no longer compete with the poster/text for space below it. */}
+      {/* Only shown once expanded, above the poster, so they don't compete with the poster/text for space below. */}
       <Collapse in={expanded}>
         <Stack direction="row" spacing={0.5} sx={{ mb: 1, flexWrap: 'wrap' }}>
           <IconButton size="small" onClick={handleOpenTitleDialog} title="Title">
@@ -360,17 +352,14 @@ function MovieItem({
       </Collapse>
 
       {(() => {
-        // Once expanded, the poster (350px, EXPANDED_POSTER_WIDTH) plus a legible info column (MIN_INFO_WIDTH)
-        // plus the gap between them may not fit the row's actual measured width -- when they don't, the poster
-        // occupies most of the row's width and the info moves below it instead of squeezing beside it. Collapsed
-        // (64px) always fits fine beside text, so this only ever applies once expanded. rowWidth starts at 0
-        // before the first ResizeObserver tick fires, so the check is skipped (not falsely triggered) until then.
+        // When expanded poster + info column + gap don't fit the measured row width, the info moves below the
+        // poster instead of squeezing beside it. rowWidth starts at 0 before the first ResizeObserver tick, so
+        // the check is skipped (not falsely triggered) until then.
         const wontFit = expanded && rowWidth > 0 && rowWidth < EXPANDED_POSTER_WIDTH + MIN_INFO_WIDTH + ROW_GAP_PX
         const posterWidth = expanded ? (wontFit ? '100%' : EXPANDED_POSTER_WIDTH) : COLLAPSED_POSTER_WIDTH
         return (
           <Stack ref={rowRef} direction={wontFit ? 'column' : 'row'} spacing={2}>
-            {/* One poster element total -- its width just grows on expand, rather than a second, separate image
-             * rendered inside the expanded details (the old Accordion summary/details split did exactly that). */}
+            {/* One poster element total -- width just grows on expand, no separate image for the expanded state. */}
             <Stack spacing={0.5} sx={{ alignItems: 'center', flexShrink: 0, width: wontFit ? '100%' : 'auto' }}>
               {movie.posterUrl ? (
                 <Box

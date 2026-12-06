@@ -1,7 +1,5 @@
-/** "S#E#" prefix used everywhere an episode is listed. `seasonNumber` is `undefined` while still loading (see
- * `useSeasonNumbers`) -- falls back to just "E#" rather than blocking the whole row on it. `seasonDigits`/
- * `episodeDigits`, when known, zero-pad each half to that width (e.g. `S03E07` in a series with 12 seasons and a
- * season with 20+ episodes) so codes line up; omitted (or while still loading) leaves that half unpadded. */
+/** Falls back to bare "E#" while `seasonNumber` is still loading (see `useSeasonNumbers`) rather than blocking
+ * the row on it. `seasonDigits`/`episodeDigits`, when known, zero-pad each half so codes line up (e.g. `S03E07`). */
 export function episodeCode(
   seasonNumber: number | undefined,
   episodeNumber: number,

@@ -2,15 +2,10 @@ import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { pickDefaultYear } from '../utils/meetings'
 
-/** Groups any date-bearing list into year tabs -- shared by `MeetingsPage` and `CalendarPage`, which both show the
- * same underlying meetings sorted newest-tab-first but as a different layout (table rows vs. a poster grid).
- * Defaults to the current calendar year, or the most recent year with any items if the current year has none yet;
- * `setSelectedYear` is exposed so a caller can also jump to a specific year itself (e.g. `MeetingsPage` switching
- * to the year of a meeting it just created). Backed by a `?year=` URL search param rather than local state --
- * no page ever shows more than one year at a time, so there's nothing a single param can't represent, and it
- * makes a given year's view bookmarkable/shareable and survives a refresh. `replace: true` keeps year switches
- * out of browser history (a filter, not a navigation) -- otherwise leaving the page after flipping through a
- * few years would take that many back-presses. */
+/** Groups any date-bearing list into year tabs -- shared by `MeetingsPage` and `CalendarPage`. Defaults to the
+ * current calendar year, or the most recent year with data if not. Backed by a `?year=` URL search param rather
+ * than local state, so a year is bookmarkable/shareable and survives a refresh; `replace: true` keeps year
+ * switches (a filter, not a navigation) out of browser history. */
 export function useYearTabs<T extends { date: string }>(items: T[]) {
   const [searchParams, setSearchParams] = useSearchParams()
   const selectedYear = searchParams.get('year')
@@ -33,11 +28,8 @@ export function useYearTabs<T extends { date: string }>(items: T[]) {
     )
   }
 
-  // Once the item list has actually loaded, write the inferred default onto the URL if nothing was there
-  // already -- without this, a fresh/bookmarked page (no `?year=`) rendered the right year but never reflected
-  // which one in the URL itself, until the reader happened to click a tab. Gated on `items.length` rather than
-  // running unconditionally, so this doesn't fire (and overwrite itself) while the caller's own fetch is still
-  // loading and `items` is still the empty initial state.
+  // Writes the inferred default year onto the URL once items have loaded, so a fresh/bookmarked page (no
+  // `?year=`) reflects it instead of showing the right year with a stale URL.
   useEffect(() => {
     if (items.length > 0 && selectedYear == null) setSelectedYear(defaultYear)
     // eslint-disable-next-line react-hooks/exhaustive-deps

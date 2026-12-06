@@ -1,9 +1,7 @@
 import SvgIcon, { type SvgIconProps } from '@mui/material/SvgIcon'
 
-/** IMDB has no icon in @mui/icons-material (a Material Symbols set, not brand marks), and pulling in a whole
- * brand-icon package (e.g. simple-icons) for this one glyph wasn't worth the added dependency -- this reproduces
- * IMDB's yellow badge/wordmark directly as an inline SVG, matching every other icon's `fontSize`/`sx` props via
- * `SvgIcon` (see `ImdbLink`, which is the only place this is used). */
+/** No IMDB icon in @mui/icons-material (brand marks aren't in that set) -- reproduced as an inline SVG instead of
+ * pulling in a whole brand-icon package for one glyph. */
 export function ImdbIcon(props: SvgIconProps) {
   return (
     <SvgIcon {...props} viewBox="0 0 24 24">

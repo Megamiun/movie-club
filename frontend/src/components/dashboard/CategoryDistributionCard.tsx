@@ -14,9 +14,8 @@ interface Props {
   emptyMessage: string
 }
 
-/** A 9th real category is never a generated hue -- fold anything past the palette's size into one "Other" bucket
- * (merging counts and drill-down movie lists) instead. Mainly matters for genre/country, which can have many
- * distinct values; quality/sentiment/IMDb bands never come close to this limit. */
+/** Folds anything past the palette's size into one "Other" bucket (merged counts and movie lists) rather than
+ * generating further hues -- mainly matters for genre/country, which can have many distinct values. */
 function foldToOther(buckets: Bucket[], max: number): Bucket[] {
   if (buckets.length <= max) return buckets
   const kept = buckets.slice(0, max - 1)
@@ -25,8 +24,7 @@ function foldToOther(buckets: Bucket[], max: number): Bucket[] {
   return [...kept, other]
 }
 
-/** The shared card used as-is for #7 (quality) and #8 (sentiment) -- literally the same component, fed that
- * scale's own options -- and for #4 (genre) and #9 (IMDb bands). */
+/** Shared across genre, IMDb-band, and quality/sentiment distributions -- just fed that case's own buckets. */
 export function CategoryDistributionCard({ title, buckets, mutedLabels = [], emptyMessage }: Props) {
   const { mode } = useColorScheme()
   const resolvedMode = mode === 'dark' ? 'dark' : 'light'

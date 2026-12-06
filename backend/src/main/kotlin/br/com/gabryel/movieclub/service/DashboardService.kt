@@ -11,11 +11,9 @@ import kotlinx.datetime.LocalDate
 import java.math.BigDecimal
 import kotlin.uuid.Uuid
 
-/** [movieId] is the pick's own id ([MovieRow.id]), the same id every other movie-scoped route/response uses.
- * Carries the same raw title fields [MovieRow] does (minus [MovieRow.translations], deliberately -- see
- * [toHighlight]) rather than a pre-resolved string, so the frontend can run its one real title resolution,
- * `resolveTitle` (`frontend/src/utils/title.ts`), the same way it does for every other movie reference in the
- * app -- a dashboard highlight is still a movie title a club may have a custom title/language preference for. */
+/** [movieId] is the pick's own id ([MovieRow.id]). Carries the same raw title fields [MovieRow] does (minus
+ * [MovieRow.translations] -- see [toHighlight]) rather than a pre-resolved string, so the frontend runs its usual
+ * `resolveTitle` on it like any other movie reference. */
 data class MovieHighlight(
     val movieId: Uuid,
     val originalTitle: String,
@@ -26,9 +24,7 @@ data class MovieHighlight(
     val detail: String? = null,
 )
 
-/** One category's slice of a distribution (a genre, a country, a release year, a rating option, an IMDb band) --
- * [movies] is kept alongside the bare [count] since every caller already has the grouped list in hand before
- * counting it, and several sub-issues' ACs ask for an optional per-category title list on top of the number. */
+/** One category's slice of a distribution (a genre, a country, a release year, a rating option, an IMDb band). */
 data class Bucket(val label: String, val count: Int, val movies: List<MovieHighlight>)
 
 data class MemberProfile(
@@ -73,8 +69,7 @@ class DashboardService(
     fun getDashboard(clubId: Uuid, actingMemberId: Uuid, from: LocalDate? = null, to: LocalDate? = null): DashboardStats {
         clubService.requireMembership(clubId, actingMemberId)
 
-        // Movies only -- series/episodes have a different (per-global-entity, not per-pick) review model and no
-        // series-level runtime/genre, so every chart below is built from movie picks alone.
+        // Movies only -- series/episodes have a different, per-global-entity review model and no series-level runtime/genre.
         val picks = meetingService.loadPicks(meetingRepository.listByClubInRange(clubId, from, to)).flatMap { it.movies }
         val movies = picks.map { it.movie }
         val scales = clubService.getRatingScales(clubId, actingMemberId)
@@ -94,8 +89,7 @@ class DashboardService(
             genreCounts = bucketsByMultiValue(movies) { it.genre },
             countryCounts = bucketsByMultiValue(movies) { it.originCountry },
             releaseYearBuckets = bucketsBySingleValue(movies) { it.year?.toString() }.sortedBy { it.label },
-            // A review that skipped quality/sentiment contributes no data point to that scale's distribution --
-            // neither surfaces its own "unrated" bucket, since an opinion simply never given isn't a rating value.
+            // A review that skipped quality/sentiment contributes no data point -- no "unrated" bucket either.
             qualityDistribution = ratingDistribution(picks, qualityOptions) { it.qualityOptionId },
             sentimentDistribution = ratingDistribution(picks, sentimentOptions) { it.sentimentOptionId },
             imdbBuckets = imdbBuckets(movies),
@@ -115,7 +109,7 @@ class DashboardService(
         val bestPosition = qualityOptions.minOfOrNull { it.position }
         val worstPosition = qualityOptions.maxOfOrNull { it.position }
         val positionByOptionId = qualityOptions.associate { it.id to it.position }
-        // "Concentration of top ratings" (#10's AC) reads as the scale's two best positions, not just the single best.
+        // "Top tier" means the scale's two best positions, not just the single best.
         val topTierPositions = qualityOptions.sortedBy { it.position }.take(2).map { it.position }.toSet()
 
         val myRatedMovies = picks.mapNotNull { pick ->
@@ -157,10 +151,7 @@ class DashboardService(
         options: List<RatingOptionRow>,
         optionIdOf: (MovieReviewRow) -> Uuid?,
     ): List<Bucket> {
-        // Per member review, not per movie -- unlike the issues' own mockup math (which implicitly assumes one
-        // rating per movie), this app's domain model has one independent rating per member per movie, so a movie
-        // watched by 3 members contributes 3 data points here, not 1. Reviews that left this scale blank
-        // contribute nothing at all (no "unrated" bucket) -- see getDashboard's comment.
+        // Per member review, not per movie -- a movie watched by 3 members contributes 3 data points here, not 1.
         val moviesByOption = options.associate { it.id to mutableListOf<MovieHighlight>() }
         for (pick in picks) {
             for (review in pick.reviews) {
@@ -235,12 +226,8 @@ class DashboardService(
 
     private fun average(values: List<Double>): Double? = if (values.isEmpty()) null else values.average()
 
-    // No [MovieRow.translations] here, deliberately -- the same movie highlight shows up across several buckets
-    // at once (genre, country, quality/sentiment option, IMDb band), and a translations list can run to ~80
-    // entries; shipping it per-occurrence would bloat the payload for highlights that mostly never render a
-    // title at all (see DashboardPage.tsx -- only longest/shortest/top/bottom/oldest/newest/unanimous-pick ever
-    // do). The frontend backfills it lazily, on demand, only for the few it actually renders -- the same
-    // `useTranslations`/`moviesApi.getTranslations(movieId)` path MeetingsPage/CalendarPage already use.
+    // No [MovieRow.translations] here -- the same highlight repeats across several buckets, and a translations
+    // list can run to ~80 entries. The frontend backfills it lazily via `useTranslations` for the few it renders.
     private fun MovieRow.toHighlight(detail: String? = null) = MovieHighlight(
         movieId = id,
         originalTitle = originalTitle,

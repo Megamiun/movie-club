@@ -57,9 +57,8 @@ export function EpisodeSection({
   const seasonNumbers = useSeasonNumbers((episodes ?? []).map((episode) => episode.seasonId))
   const [selectedEpisode, setSelectedEpisode] = useState<EpisodeSearchResult | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  // Hides the whole section (heading, divider included) once it's known there's nothing to show -- unlike
-  // MovieSection, "Up next" suggestions alone are still worth a heading to sit under, so the section only counts
-  // as empty when there's neither an assigned episode nor a suggestion. The add Dialog stays mounted regardless.
+  // Unlike MovieSection, "Up next" suggestions alone still justify a heading, so this only counts as empty when
+  // there's neither an episode nor a suggestion.
   const isEmpty = !loading && !error && (episodes?.length ?? 0) === 0 && (suggestions?.length ?? 0) === 0
 
   const handleAssign = async (event: FormEvent) => {

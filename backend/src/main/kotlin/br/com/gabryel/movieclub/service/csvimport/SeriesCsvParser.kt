@@ -49,16 +49,9 @@ data class SeriesBlock(
 private val SEASON_TITLE_REGEX = Regex("^Season (\\d+)$")
 private val EPISODE_NUMBER_REGEX = Regex("^\\d+$")
 
-/**
- * Parses `Movie Club - Series.csv`: a flat encoding of a 3-level series -> season -> episode hierarchy where the
- * `Choice` cell's content determines the row's meaning: a member initial starts a new series, blank + "Season N"
- * starts a new season within it, a bare number is an episode within the current season, "Film" is a standalone
- * movie tied to the current series (e.g. a companion film), and anything else (blank, or a member initial with a
- * blank title -- a "next pick not yet decided" placeholder) is a separator/no-op, not an error.
- *
- * `IMDB Id` is read by header name like the Movies parser's watch-link column -- it doesn't exist in the file yet,
- * but the user plans to add it, and this parser needs zero changes once it's there.
- */
+/** Parses `Movie Club - Series.csv`: a flat encoding of a series -> season -> episode hierarchy where the `Choice`
+ * cell determines the row's meaning -- a member initial starts a new series, blank + "Season N" starts a new
+ * season, a bare number is an episode, "Film" is a standalone companion movie, anything else is a no-op. */
 object SeriesCsvParser {
     fun parse(input: InputStream): List<SeriesBlock> {
         val parser = CSVFormat.DEFAULT
@@ -111,9 +104,7 @@ object SeriesCsvParser {
                         SeasonBuilder(SeasonHeaderRow(record.recordNumber.toInt(), number, ratingsFor(record)))
                 }
                 EPISODE_NUMBER_REGEX.matches(choice) -> {
-                    // Some series (e.g. The Peripheral, Cowboy Bebop) never have a "Season N" row at all --
-                    // their episodes follow the series header directly. Treat that as an implicit season 1
-                    // rather than silently dropping the episodes.
+                    // Some series never have a "Season N" row -- treat missing season as implicit season 1.
                     if (currentSeason == null) {
                         currentSeason = SeasonBuilder(SeasonHeaderRow(record.recordNumber.toInt(), 1, emptyMap()))
                     }

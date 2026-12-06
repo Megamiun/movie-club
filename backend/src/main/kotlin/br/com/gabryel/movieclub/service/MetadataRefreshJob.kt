@@ -37,38 +37,24 @@ private sealed class Candidate(val row: RefreshCandidateRow) {
 /**
  * Nightly (and admin-triggerable, see `AdminService.triggerMetadataRefresh`) sweep that keeps every Movie/Series/
  * Episode's TMDB/OMDb metadata from going stale -- backfills anything never fetched, and periodically re-fetches
- * already-fetched rows since IMDB ratings genuinely drift over time (more votes, occasional rediscovery), not just
- * for brand-new releases.
+ * already-fetched rows since IMDB ratings drift over time.
  *
- * Budget: [budgetFraction] (20%, per spec) of the *combined* Movie+Series+Episode catalog size, recomputed fresh
- * every run rather than a fixed number -- stays proportional as the catalog grows, and at this app's real scale
- * (a few hundred rows total) still fully cycles the whole catalog every ~5 runs while comfortably clearing OMDb's
- * free-tier daily quota (1,000 requests/day) even combined with the day's own organic adds/manual refreshes.
- * Movie/Series/Episode candidates are queried independently (each repository's own `findRefreshCandidates`, same
- * priority ordering) then merged into one list and re-sorted by that same priority before the budget is applied,
- * so e.g. a stale movie doesn't lose out to a merely-older-but-still-fresh episode just because episodes happen to
- * outnumber movies in the catalog.
+ * Budget: [budgetFraction] (20%) of the combined catalog size, recomputed each run so it stays proportional as
+ * the catalog grows, within OMDb's free-tier daily quota (1,000 requests/day). Movie/Series/Episode candidates
+ * are queried independently then merged and re-sorted by shared priority before the budget is applied, so a
+ * stale movie doesn't lose out just because episodes outnumber movies.
  *
- * Also merges in `MovieRepository`/`SeriesRepository.findWatchlistOnlyCandidates` -- MediaItems referenced only by
- * a Watchlist entry with no Movie/Series catalog row created for them at all (legacy entries added before
- * `WatchlistService`'s own find-or-create fix, see its doc). `findRefreshCandidates` alone can't see these since
- * it only ever refreshes rows that already exist in `Movies`/`Series` -- this run is what actually backfills them
- * server-side without waiting for someone to reload their Watchlist page (`WatchlistService.enrichCatalogTitles`
- * does the same backfill, but only for entries a given request happens to touch).
+ * Also merges in `MovieRepository`/`SeriesRepository.findWatchlistOnlyCandidates` -- MediaItems referenced only
+ * by a Watchlist entry with no Movie/Series catalog row at all (legacy entries predating `WatchlistService`'s
+ * find-or-create fix). `findRefreshCandidates` alone can't see these since it only refreshes rows that already
+ * exist in `Movies`/`Series`.
  *
- * Priority (see each repository's own `findRefreshCandidates` doc for the exact SQL-level ordering): not-yet-
- * released rows sort last regardless of anything else (nothing to meaningfully refresh yet), then no-rating rows,
- * then oldest-fetched first. A row fetched more recently than [staleAfter] ago is excluded entirely *unless* it
- * was released within [recentReleaseWindow] -- a rating that's still actively moving is worth checking every run
- * even if just checked.
+ * Priority: not-yet-released rows sort last regardless of anything else, then no-rating rows, then oldest-fetched
+ * first. A row fetched more recently than [staleAfter] ago is excluded unless released within
+ * [recentReleaseWindow].
  *
- * [callDelay] paces each individual refresh rather than firing the whole batch back-to-back -- there was no
- * throttling anywhere in this codebase before this (confirmed: `SeriesService.importSeasonsAndEpisodes`'s own bulk
- * TMDB/OMDb loop has none either), and OMDb's daily quota is shared with every other caller of the same key (new
- * adds, manual refreshes), so a deliberate pace here leaves headroom instead of risking a burst that exhausts it.
- *
- * One candidate failing (a transient TMDB/OMDb hiccup, a since-deleted row) doesn't stop the run -- best-effort,
- * same posture `SeriesService.importSeasonsAndEpisodes`'s own per-episode loop already takes.
+ * [callDelay] paces each refresh instead of firing the whole batch back-to-back, since OMDb's quota is shared
+ * with every other caller of the same key. One candidate failing doesn't stop the run -- best-effort.
  */
 class MetadataRefreshJob(
     private val movieRepository: MovieRepository,
@@ -91,10 +77,8 @@ class MetadataRefreshJob(
         val recentReleaseSince = today.minus(4, DateTimeUnit.MONTH)
 
         // Over-fetch [budget] from each type before merging -- the shared budget is applied only after combining
-        // and re-sorting all three, so any one type alone might contribute up to the full budget. The watchlist-
-        // only sources (see `MovieRepository.findWatchlistOnlyCandidates`'s doc) are a distinct kind of gap --
-        // never-fetched because no catalog row exists yet at all, not just stale -- but need no separate priority
-        // handling: a never-fetched row already sorts to the top tier below.
+        // and re-sorting all three. Watchlist-only candidates need no separate priority handling: a never-fetched
+        // row already sorts to the top tier below.
         val candidates = (
             movieRepository.findRefreshCandidates(budget, today, staleBefore, recentReleaseSince).map { Candidate.Movie(it) } +
                 seriesRepository.findRefreshCandidates(budget, today, staleBefore, recentReleaseSince).map { Candidate.Series(it) } +

@@ -103,11 +103,10 @@ class WatchlistServiceTest {
         }
     }
 
-    /** Guards against the actual bug this delegation was introduced to fix: a bare `mediaItemRepository.findOrCreate`
-     * (this used to call that directly) never creates the Series *catalog* row, so a series added straight to the
-     * Watchlist had no `originalLanguage`/`translations` for `resolveTitle` (frontend `utils/title.ts`) to work
-     * with -- the club's language preferences were silently never applied to it. Routing through
-     * `SeriesService.findOrCreateCatalogMediaItem` instead ensures that catalog row always exists. */
+    /** Regression guard: a bare `mediaItemRepository.findOrCreate` never creates the Series catalog row, so a
+     * series added straight to the Watchlist had no `originalLanguage`/`translations` for `resolveTitle` to use,
+     * silently ignoring the club's language preferences. Delegating to `SeriesService.findOrCreateCatalogMediaItem`
+     * ensures that catalog row always exists. */
     @Test
     fun `addEntry resolves a series through SeriesService, not a bare MediaItem lookup`(): Unit = runBlocking {
         every { clubService.requireMembership(clubId, memberId) } returns membership()
@@ -131,9 +130,9 @@ class WatchlistServiceTest {
             assertFailsWith<BadRequestException> { watchlistService.addEntry(clubId, memberId, MOVIE, "438631") }
         }
 
-    /** Any club member may add to any other member's watchlist -- not owner-restricted, the same posture
-     * `moveEntry`/`moveEntryToMeeting` already document. Both the acting member and the target must belong to the
-     * club, and the entry is created (and the duplicate check runs) against `targetMemberId`, not the caller. */
+    /** Any club member may add to any other member's watchlist -- same not-owner-restricted posture as
+     * `moveEntry`/`moveEntryToMeeting`. The entry is created, and the duplicate check runs, against
+     * `targetMemberId`, not the caller. */
     @Test
     fun `addEntry creates the entry under targetMemberId, not the acting member, when adding to someone else's list`(): Unit =
         runBlocking {
@@ -424,10 +423,9 @@ class WatchlistServiceTest {
         assertEquals(info.translations, result.translations)
     }
 
-    /** Covers the actual bug the user hit in production: a Watchlist entry added before `fetchMovieMediaItem`/
-     * `fetchSeriesMediaItem` started creating a real catalog row had a MediaItem but nothing in `Movies`, so
-     * `resolveTitle` silently ignored the club's language preferences for it forever. `listEntries` now self-heals
-     * this on the very next load instead of leaving it permanently blank. */
+    /** Production bug: an entry added before `fetchMovieMediaItem`/`fetchSeriesMediaItem` created real catalog
+     * rows had a MediaItem but nothing in `Movies`, so `resolveTitle` ignored language preferences forever.
+     * `listEntries` now self-heals this on the next load. */
     @Test
     fun `listEntries backfills a missing catalog row on the fly and returns its language info`(): Unit = runBlocking {
         every { clubService.requireMembership(clubId, memberId) } returns membership()

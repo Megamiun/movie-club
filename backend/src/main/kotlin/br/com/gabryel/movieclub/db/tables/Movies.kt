@@ -18,9 +18,8 @@ object Movies : UuidTable("movies") {
 
     val year = integer("year").nullable()
 
-    // TMDB's own release_date, kept alongside the derived `year` above rather than replacing it -- year is what
-    // every existing read path already displays, while this is only needed for day-level precision (e.g. "was
-    // this released in the last N months", see the nightly metadata-refresh job's recency check).
+    // TMDB's own release_date, kept alongside `year` for day-level precision (e.g. the nightly refresh job's
+    // "released in the last N months" check) -- year remains what every read path already displays.
     val releaseDate = date("release_date").nullable()
     val directorPersonId = reference("director_person_id", People).nullable()
     val runtimeMinutes = integer("runtime_minutes").nullable()

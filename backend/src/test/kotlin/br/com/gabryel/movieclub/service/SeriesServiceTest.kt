@@ -393,8 +393,7 @@ class SeriesServiceTest {
     @Test
     fun `importSeasonsAndEpisodes creates the episode under OMDb's canonical number when it disagrees with TMDB's`(): Unit =
         runBlocking {
-            // Reproduces the real Cowboy Bebop bug: TMDB numbers this episode 14 (broadcast order), but OMDb
-            // (IMDB) -- and every English-language source, including this club's own CSV -- calls it episode 4.
+            // Cowboy Bebop case: TMDB numbers this episode 14 (broadcast order), OMDb/IMDB calls it 4.
             val seriesId = Uuid.random()
             val globalSeriesId = Uuid.random()
             val seasonId = Uuid.random()
@@ -435,8 +434,7 @@ class SeriesServiceTest {
     @Test
     fun `importSeasonsAndEpisodes falls back to TMDB's own number for one episode OMDb has no confident match for`(): Unit =
         runBlocking {
-            // Season has two episodes; OMDb only has usable data for one of them (e.g. a title drifted too far,
-            // or OMDb is simply missing that entry) -- the other one keeps TMDB's own number, not a forced match.
+            // OMDb only has usable data for one of the season's two episodes -- the other keeps TMDB's own number.
             val seriesId = Uuid.random()
             val globalSeriesId = Uuid.random()
             val seasonId = Uuid.random()
@@ -520,10 +518,9 @@ class SeriesServiceTest {
     @Test
     fun `importSeasonsAndEpisodes falls back to TMDB's own number when the OMDb-corrected one collides with an unrelated episode`(): Unit =
         runBlocking {
-            // TMDB ep5 "Bonus Recap" has no OMDb match and already sits at its own TMDB number (5). TMDB ep14
-            // "Real Episode" gets OMDb-corrected to that same number (5) -- an unrelated coincidence, not the same
-            // story. (season, number) is a real DB uniqueness constraint, so "Real Episode" must fall back to its
-            // own TMDB number (14) rather than being silently dropped because 5 is already taken.
+            // ep5 "Bonus Recap" already sits at TMDB number 5; unrelated ep14 "Real Episode" gets OMDb-corrected
+            // to that same number by coincidence. (season, number) is a real DB constraint, so "Real Episode"
+            // must fall back to its own TMDB number (14) rather than being dropped because 5 is taken.
             val seriesId = Uuid.random()
             val globalSeriesId = Uuid.random()
             val seasonId = Uuid.random()
@@ -566,10 +563,8 @@ class SeriesServiceTest {
     @Test
     fun `importSeasonsAndEpisodes does not create a duplicate for a legacy episode already sitting under TMDB's old wrong number`(): Unit =
         runBlocking {
-            // A prior (pre-fix) import already created this episode under TMDB's own wrong number (14). Re-running
-            // now that OMDb corrects it to 4 must not create a second row for the same story at number 4 -- the
-            // stale number=14 row stays exactly as it is (per the "fill only, never renumber" decision), but no
-            // duplicate is created alongside it.
+            // A prior import already created this episode under TMDB's wrong number (14); re-running after OMDb
+            // corrects it to 4 must not create a duplicate -- the stale row stays (fill only, never renumber).
             val seriesId = Uuid.random()
             val globalSeriesId = Uuid.random()
             val seasonId = Uuid.random()
@@ -605,11 +600,9 @@ class SeriesServiceTest {
     @Test
     fun `importSeasonsAndEpisodes creates both halves of a two-parter, not just the first`(): Unit =
         runBlocking {
-            // Real bug, caught live against Cowboy Bebop: "Jupiter Jazz (1)" vs "Jupiter Jazz (2)" score 0.5 on
-            // episodeTitleSimilarity -- exactly TITLE_MATCH_THRESHOLD. On a fresh import (nothing pre-existing),
-            // the old code re-queried listBySeason() on every loop iteration, so by the time "(2)" was processed
-            // it saw "(1)" -- created moments earlier in this same run -- and treated it as "already exists",
-            // silently dropping the second half. Both must be created from an empty season.
+            // "Jupiter Jazz (1)"/"(2)" score exactly TITLE_MATCH_THRESHOLD on episodeTitleSimilarity -- the old
+            // code re-queried listBySeason() per loop iteration, so "(2)" saw "(1)" (created moments earlier in
+            // the same run) and treated it as already existing, silently dropping it.
             val seriesId = Uuid.random()
             val globalSeriesId = Uuid.random()
             val seasonId = Uuid.random()
@@ -692,10 +685,8 @@ class SeriesServiceTest {
     @Test
     fun `importSeasonsAndEpisodes recovers on retry after a transient failure partway through`(): Unit =
         runBlocking {
-            // Mirrors the real-world "Twin Peaks" symptom: a single best-effort import call hits a transient
-            // TMDB failure partway through, leaving later seasons permanently missing since nothing retries it.
-            // The fix is the manual re-import endpoint -- this proves calling importSeasonsAndEpisodes again
-            // picks up exactly what the first call didn't finish, without duplicating what it did.
+            // A transient TMDB failure partway through a best-effort import leaves later seasons missing; the
+            // manual re-import endpoint must pick up exactly what didn't finish, without duplicating what did.
             val seriesId = Uuid.random()
             val globalSeriesId = Uuid.random()
             val season1Id = Uuid.random()
@@ -782,9 +773,8 @@ class SeriesServiceTest {
 
     @Test
     fun `matchOmdbEpisodes pairs TMDB's mis-numbered episodes to OMDb's canonical numbering by title`() {
-        // Real Cowboy Bebop data: TMDB's own numbering is broadcast-order, not the internationally-known
-        // session order OMDb (IMDB) uses -- TMDB's episode 4 is "Waltz for Venus", but OMDb (correctly) calls
-        // that episode 8, and TMDB's episode 14 ("Gateway Shuffle" per TMDB) is OMDb's episode 4.
+        // TMDB numbers Cowboy Bebop by broadcast order, not OMDb/IMDB's session order: TMDB's "Waltz for Venus"
+        // (ep4) is OMDb's ep8, and TMDB's "Gateway Shuffle" (ep14) is OMDb's ep4.
         val tmdbEpisodes = listOf(
             TmdbEpisodeDetails(name = "Waltz for Venus", episodeNumber = 4),
             TmdbEpisodeDetails(name = "Gateway Shuffle", episodeNumber = 14),

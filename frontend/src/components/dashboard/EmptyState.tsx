@@ -4,8 +4,7 @@ interface Props {
   message: string
 }
 
-/** One friendly empty-state look, reused by every dashboard card instead of each writing its own -- satisfies the
- * "Estado Vazio" AC uniformly across every chart/card in the dashboard. */
+/** One shared empty-state look, reused by every dashboard card instead of each writing its own. */
 export function EmptyState({ message }: Props) {
   return (
     <Box sx={{ display: 'flex', justifyContent: 'center', py: 4, color: 'text.secondary' }}>

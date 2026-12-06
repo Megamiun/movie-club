@@ -5,9 +5,8 @@ import org.jetbrains.exposed.v1.core.dao.id.UuidTable
 import org.jetbrains.exposed.v1.datetime.timestamp
 
 /** Universal handle for anything sourced from TMDB, deduplicated by [imdbId] -- created only by a successful TMDB
- * lookup, never from freeform input. Movie and Series catalog rows each carry a [br.com.gabryel.movieclub.db.tables.Movies.mediaItemId] /
- * [br.com.gabryel.movieclub.db.tables.Series.mediaItemId] pointing here, kept in sync alongside their own richer
- * columns; this table isn't a replacement for those, just a shared cross-type reference point (e.g. for Watchlist). */
+ * lookup, never from freeform input. Movie/Series catalog rows each carry a `mediaItemId` pointing here as a
+ * shared cross-type reference point (e.g. for Watchlist), not a replacement for their own richer columns. */
 object MediaItems : UuidTable("media_items") {
     val type = enumerationByName<MediaItemType>("type", 16)
     val imdbId = varchar("imdb_id", 16).uniqueIndex()

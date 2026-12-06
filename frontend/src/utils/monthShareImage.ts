@@ -7,9 +7,8 @@ const GAP = 24
 const MAX_ROW_GAP = 150
 const CORNER_RADIUS = 16
 const HEADER_HEIGHT = 96
-/** Extra clearance above the header label, separate from `PADDING` (which also drives the grid's side/bottom
- * margins) -- Instagram's own sticker tray (e.g. the music sticker) defaults to sitting near the top of a shared
- * Story image and was covering the month/year label at the old, smaller top offset. */
+/** Taller than `PADDING` alone would give -- Instagram's sticker tray sits near the top of a shared Story and
+ * covered the label at a smaller offset. */
 const TOP_MARGIN = 160
 /** Relative to tile width -- keeps each emoji badge proportional whether the grid is 1 or 4 columns wide. */
 const EMOJI_BADGE_RADIUS_RATIO = 0.14
@@ -17,24 +16,13 @@ const EMOJI_BADGE_SPACING_RATIO = EMOJI_BADGE_RADIUS_RATIO * 1.9
 
 export interface MonthSharePoster {
   url: string
-  /** The viewer's own rating emoji(s) for this pick, quality first then sentiment -- drawn as badges straddling
-   * the poster's top-right corner (half above the top edge, see `drawEmojiBadges`). Empty when unrated or when
-   * the rated option has no emoji configured -- no badge is drawn in that case. */
+  /** Viewer's own rating emoji(s), quality then sentiment; empty when unrated or the option has no emoji set. */
   emojis: string[]
 }
 
-/** Renders a poster grid (no per-poster title/date text, no club branding -- just the month/year label at top and
- * the art) into a 1080x1920 PNG, Instagram Stories' own aspect ratio (9:16). Posters keep a consistent size and
- * outer margin (`PADDING`) regardless of how many there are; what changes is the *gap between rows* -- a sparse
- * grid (few rows relative to the available height) grows that gap (up to `MAX_ROW_GAP`) to use up the leftover
- * space instead of leaving it as blank margin above/below, so the frame reads consistently full whether a month
- * has 4 picks or 10. The cap matters most for a grid with very few rows (e.g. 2): uncapped, it would dump the
- * *entire* leftover into one absurdly wide gap instead of spreading it out -- whatever the cap leaves on the table
- * becomes symmetric top/bottom margin instead, same as the original centering behavior. Only falls back to
- * shrinking the tiles themselves (preserving aspect) if the grid doesn't fit *even at* the base gap. Both
- * directions center what's left over (a short last row centers on its own rather than trailing left-aligned).
- * Each poster is cover-fit (cropped, not stretched) into its tile, same as the on-screen `PosterCard`'s own
- * `object-fit: cover`. */
+/** Renders a poster grid into a 1080x1920 PNG (Instagram Stories' 9:16). Poster size and outer `PADDING` stay
+ * fixed; a sparse grid instead grows the row gap (capped at `MAX_ROW_GAP`) to fill leftover vertical space, only
+ * shrinking tiles if it still doesn't fit even at that cap. */
 export async function generateMonthShareImage(posters: MonthSharePoster[], label: string): Promise<Blob> {
   if (posters.length === 0) {
     throw new Error('Nothing with a poster to share this month')
@@ -69,16 +57,15 @@ export async function generateMonthShareImage(posters: MonthSharePoster[], label
   let rowGap = GAP
   let gridHeight = naturalGridHeight
   if (naturalGridHeight > availableHeight) {
-    // Doesn't fit even at the base gap -- shrink the tiles (and gap) proportionally instead.
+    // Doesn't fit even at the base gap -- shrink tiles and gap proportionally instead.
     const scale = availableHeight / naturalGridHeight
     tileWidth *= scale
     tileHeight *= scale
     rowGap *= scale
     gridHeight = availableHeight
   } else if (rows > 1) {
-    // Room to spare -- grow the row gap to absorb it rather than leaving blank margin top/bottom. Capped so a
-    // grid with very few rows (e.g. 2) doesn't dump the *entire* leftover into a single, absurdly wide gap --
-    // whatever growth the cap leaves on the table still ends up as symmetric top/bottom margin via `gridTop` below.
+    // Grow the row gap to absorb leftover space instead of leaving blank margin; capped so very few rows
+    // don't dump it all into one gap -- the rest becomes symmetric top/bottom margin via `gridTop` below.
     const leftover = availableHeight - naturalGridHeight
     rowGap = GAP + Math.min(leftover / (rows - 1), MAX_ROW_GAP - GAP)
     gridHeight = rows * tileHeight + (rows - 1) * rowGap
@@ -108,8 +95,7 @@ export async function generateMonthShareImage(posters: MonthSharePoster[], label
   })
 }
 
-/** 1-2 posters get one row; beyond that, more columns as the count grows, so a busy month doesn't end up with one
- * absurdly long single-file column. */
+/** 1-2 posters get one row; more columns as the count grows, so a busy month isn't one long single-file column. */
 function columnsFor(count: number): number {
   if (count <= 2) return count
   if (count <= 6) return 2
@@ -117,9 +103,8 @@ function columnsFor(count: number): number {
   return 4
 }
 
-/** TMDB's own CDN doesn't send CORS headers, so a poster loaded directly from `image.tmdb.org` would taint the
- * canvas and block `toBlob` entirely (see `MediaItemRoutes.kt`'s doc comment on the backend route this proxies
- * through) -- routed back through our own origin instead, which does send one. */
+/** TMDB's CDN sends no CORS headers, which would taint the canvas and break `toBlob` -- routed through our own
+ * origin instead (see `MediaItemRoutes.kt`'s image-proxy route). */
 function toProxiedPosterUrl(url: string): string {
   return `${BASE_URL}/media-items/image-proxy?url=${encodeURIComponent(url)}`
 }
@@ -162,11 +147,9 @@ function drawPoster(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: num
   ctx.restore()
 }
 
-/** Draws each emoji as its own circular badge straddling the poster's top-right corner, centered on the top edge
- * (`cy = y`) so half the badge sits above/outside the poster and half below/inside it -- drawn *after* `drawPoster`
- * restores its clip, since the whole point is for the badge to extend past the poster's own bounds rather than
- * being cut off by it. Multiple emojis (quality + sentiment both set) stack leftward from the corner, nearest-to-
- * the-corner first. */
+/** Draws each emoji as a circular badge straddling the poster's top-right corner (half above the edge, half
+ * below) -- must run after `drawPoster` releases its clip, or the badge would be cut off. Multiple emojis stack
+ * leftward from the corner. */
 function drawEmojiBadges(ctx: CanvasRenderingContext2D, emojis: string[], x: number, y: number, w: number) {
   const radius = w * EMOJI_BADGE_RADIUS_RATIO
   const spacing = w * EMOJI_BADGE_SPACING_RATIO

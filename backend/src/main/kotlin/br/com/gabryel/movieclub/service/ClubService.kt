@@ -55,16 +55,14 @@ private val DEFAULT_QUALITY_LABELS = listOf("Excepcional!", "Muito bom", "Bom", 
 private val DEFAULT_SENTIMENT_LABELS =
     listOf("Adorei", "Gostei!", "Ambivalente", "Indiferente", "Desgostei", "Detestei")
 
-/** Matches the original spreadsheet's own per-option chip colors (see `samples/img_1.png`/`img_2.png`) rather than
- * a generic shared gradient -- each scale has its own distinct best-to-worst palette, not just a lighter/darker
- * shade of the same color. Quality's chips are mostly solid/dark; sentiment's are consistently pastel -- the
- * frontend picks white-vs-dark text per chip by luminance (`contrastTextColor`) rather than assuming either style. */
+/** Matches the original spreadsheet's per-option chip colors (`samples/img_1.png`/`img_2.png`) -- each scale has
+ * its own best-to-worst palette rather than a shared gradient. Quality's chips are mostly solid/dark; sentiment's
+ * are consistently pastel, so the frontend picks chip text color by luminance rather than assuming either style. */
 private val DEFAULT_QUALITY_COLORS = listOf("#11734B", "#181492", "#487FBE", "#753800", "#B96713", "#B10202")
 private val DEFAULT_SENTIMENT_COLORS = listOf("#C6DBE1", "#D4EDBC", "#FFE5A0", "#FFE5A0", "#FFC8AA", "#FFCFC9")
 
-/** Auto-assigned to a member's own initials badge (meetings table, rotation list) when they join, cycling by
- * rotation order -- distinct from the rating-scale palettes above, which color rating *options*, not people.
- * Editable afterwards via [ClubService.updateColor]. */
+/** Auto-assigned to a member's initials badge when they join, cycling by rotation order -- distinct from the
+ * rating-scale palettes above, which color rating options, not people. Editable via [ClubService.updateColor]. */
 private val MEMBER_COLOR_PALETTE =
     listOf("#EF5350", "#42A5F5", "#66BB6A", "#FFCA28", "#AB47BC", "#26A69A", "#EC407A", "#8D6E63")
 
@@ -87,9 +85,8 @@ class ClubService(
             if (it.role != ADMIN) throw ForbiddenException("Must be a club admin")
         }
 
-    /** Gate for every public/unauthenticated route ([PublicClubService]) -- a missing club and an existing-but-
-     * private one both throw the exact same [NotFoundException], deliberately, so a public viewer can never tell
-     * the two apart (no existence leak for a club that simply hasn't opted in). */
+    /** Gate for every public/unauthenticated route -- a missing club and an existing-but-private one both throw
+     * the same [NotFoundException], so a public viewer can't tell a private club from a nonexistent one. */
     fun requirePubliclyViewable(clubId: Uuid): ClubRow =
         clubRepository.findById(clubId)?.takeIf { it.isPubliclyViewable } ?: throw NotFoundException("Club not found")
 
@@ -177,8 +174,8 @@ class ClubService(
         }
     }
 
-    /** A member's color is personal, like their watchlist -- self-service by default, with admins able to fix up
-     * anyone's (e.g. two members picking clashing colors) rather than gating it behind [requireAdmin] entirely. */
+    /** A member's color is personal -- self-service by default, with admins also able to fix one up (e.g. two
+     * members picking clashing colors). */
     fun updateColor(clubId: Uuid, actingMemberId: Uuid, targetMemberId: Uuid, color: String): ClubMemberDetail {
         val actingMembership = requireMembership(clubId, actingMemberId)
         if (actingMemberId != targetMemberId && actingMembership.role != ADMIN)
@@ -195,8 +192,7 @@ class ClubService(
         return club.toDetail(clubRepository.listMembers(clubId).map { it.toDetail() })
     }
 
-    /** Same self-or-admin posture as [updateColor] -- a member's own opt-in is personal, admins can only fix up
-     * someone else's on their behalf (e.g. at that member's own request), not force it unilaterally. */
+    /** Same self-or-admin posture as [updateColor]. */
     fun updateReviewsPublic(clubId: Uuid, actingMemberId: Uuid, targetMemberId: Uuid, reviewsPublic: Boolean): ClubMemberDetail {
         val actingMembership = requireMembership(clubId, actingMemberId)
         if (actingMemberId != targetMemberId && actingMembership.role != ADMIN)
@@ -278,11 +274,9 @@ class ClubService(
         return ratingScaleRepository.createOption(scaleId, label, position, color, emoji)
     }
 
-    /** Deleting an option would otherwise leave any review that already used it pointing at a dangling id, so a
-     * replacement is mandatory, not optional -- every review using [optionId] (across Movie/Series/Season/Episode,
-     * whichever apply) is repointed to [reassignToOptionId] first. Repositories don't depend on each other (see
-     * CLAUDE.md), so this cross-entity fan-out is composed here instead, the same way [SeriesService] composes
-     * multiple repositories for its own cross-entity work. */
+    /** A replacement option is mandatory, not optional -- deleting [optionId] would otherwise leave any review
+     * using it pointing at a dangling id, so every review across Movie/Series/Season/Episode is repointed to
+     * [reassignToOptionId] first. Repositories don't depend on each other, so this fan-out lives here. */
     fun deleteRatingOption(clubId: Uuid, actingMemberId: Uuid, optionId: Uuid, reassignToOptionId: Uuid) {
         requireAdmin(clubId, actingMemberId)
         val option = requireClubOption(clubId, optionId)
@@ -300,16 +294,13 @@ class ClubService(
         episodeRepository.reassignRatingOption(optionId, reassignToOptionId)
         ratingScaleRepository.deleteOption(optionId)
 
-        // Every other consumer of `position` (rank display, createOption's next-position calculation) assumes
-        // it's contiguous 0..N-1 -- deleting one option leaves a gap that must be closed immediately, not left for
-        // the next reorder to happen to fix.
+        // `position` is assumed contiguous 0..N-1 everywhere it's read, so the gap left by deleting must close now.
         val remainingIds = ratingScaleRepository.findOptions(option.scaleId).sortedBy { it.position }.map { it.id }
         assignContiguousPositions(remainingIds)
     }
 
-    /** Shared by [updateRatingOptionOrder] (caller-supplied order) and [deleteRatingOption]'s post-delete
-     * reindex (current DB order, survivors only) -- both are "these ids, in this order, become positions
-     * 0..N-1" the same way, just sourced differently. */
+    /** Shared by [updateRatingOptionOrder] and [deleteRatingOption]'s reindex -- "these ids, in this order,
+     * become positions 0..N-1". */
     private fun assignContiguousPositions(orderedOptionIds: List<Uuid>) {
         orderedOptionIds.forEachIndexed { index, optionId -> ratingScaleRepository.updateOptionPosition(optionId, index) }
     }

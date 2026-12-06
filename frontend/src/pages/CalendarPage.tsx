@@ -25,15 +25,8 @@ import { cachedTranslations, fetchTranslations } from '../utils/translationsCach
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' })
 
-// Gap grows on phones (centered rows read cramped with the desktop spacing) -- kept as the two MUI spacing units
-// actually applied below (gap: 3/2 => 24px/16px) rather than a separate pixel constant, so this can't drift from
-// what's on screen.
 const POSTER_GRID_GAP = 24
 
-/** Which pick types the poster grid shows -- same independent show/hide toggle as the Meetings table (each can be
- * on/off on its own), not an either/or picker. A personal display preference, `localStorage`-persisted like the
- * Meetings table's own filters; defaults to movies only, unlike Meetings' movies-and-episodes-both default, since a
- * poster grid mixing two unrelated things at once by default is less useful than the table's row-based view. */
 const CALENDAR_MEDIA_FILTERS_KEY = 'movieclub.calendarMediaFilters'
 
 function loadCalendarMediaFilters(): MediaTypeFilters {
@@ -52,15 +45,13 @@ interface PosterCardInfo {
   title: string
   posterUrl: string | null
   isEpisode: boolean
-  /** The viewer's own quality/sentiment emoji for this pick (whichever of the two have an emoji configured on the
-   * rated option), in that order -- empty when unrated or when the rated option(s) have no emoji set. Only ever
-   * drawn into the exported share image (see `monthShareImage.ts`), not shown on the on-screen `PosterCard`. */
+  /** The viewer's own quality/sentiment emoji for this pick -- only drawn into the exported share image, not
+   * shown on the on-screen `PosterCard`. */
   emojis: string[]
 }
 
-/** A visual, poster-first alternative to the Meetings table -- same underlying meeting data, grouped by calendar
- * month within the selected year instead of one row per pick. Episode cards fall back to their parent series'
- * poster (an episode has no poster of its own, see CLAUDE.md's MediaItem section) rather than going without art. */
+/** A visual, poster-first alternative to the Meetings table, grouped by calendar month. Episode cards fall back
+ * to their parent series' poster, since an episode has none of its own. */
 export function CalendarPage() {
   const { club } = useOutletContext<ClubOutletContext>()
   const { member } = useAuth()
@@ -106,10 +97,8 @@ export function CalendarPage() {
     }
   }, [meetings, club])
 
-  /** Generates that month's poster grid as a 1080x1920 PNG (Instagram Stories' own aspect ratio) and either hands
-   * it to the OS share sheet (phones -- lets the member pick Instagram, Messages, etc. directly) or falls back to
-   * a plain download (desktop, or any browser without file-sharing support). There's no server involvement at all
-   * -- the image is drawn entirely client-side from the same poster URLs already on screen. */
+  /** Renders that month's poster grid as a 1080x1920 PNG client-side, then hands it to the OS share sheet (phones)
+   * or falls back to a plain download. */
   const handleShare = async (month: string, cards: PosterCardInfo[]) => {
     setShareError(null)
     setSharingMonth(month)
@@ -128,8 +117,7 @@ export function CalendarPage() {
           return
         } catch (err) {
           if (err instanceof Error && err.name === 'AbortError') return
-          // Sharing failed for some other reason (e.g. no share target picked up the file type) -- fall through
-          // to a plain download instead of leaving the member with nothing.
+          // Fall through to a plain download instead of leaving the member with nothing.
         }
       }
 
@@ -187,11 +175,8 @@ export function CalendarPage() {
                 )
                 if (cards.length === 0) return null
                 const columns = balancedColumns(cards.length, gridWidth, gridGap)
-                // Rendered as one flex row per chunk (not one shared CSS grid) specifically so a short trailing
-                // row -- the month's card count doesn't divide evenly by `columns` -- centers on its own instead
-                // of sitting left-stuck in the same column tracks as the full rows above it. A full row's own
-                // slack is tiny (it's sized to almost fill the container), so centering it too on desktop makes
-                // no visible difference; only the short trailing row's centering actually matters there.
+                // One flex row per chunk, not a shared CSS grid, so a short trailing row centers on its own
+                // instead of sitting left-stuck in the full rows' column tracks.
                 const rows = columns ? chunkRows(cards, columns) : [cards]
                 return (
                   <Box key={month} sx={{ mb: 4 }}>
@@ -231,9 +216,8 @@ export function CalendarPage() {
   )
 }
 
-/** The viewer's own quality/sentiment emojis for one pick's reviews -- quality first, then sentiment, skipping
- * whichever of the two is unrated or whose rated option has no emoji configured. No fallback when both are
- * missing (same "never guess" posture as `resolveTitle`) -- an empty result means no badge gets drawn at all. */
+/** The viewer's own quality/sentiment emojis for one pick's reviews, quality first -- empty if unrated or the
+ * rated option has no emoji configured. */
 function emojisFor(
   reviews: { memberId: string; qualityOptionId: string | null; sentimentOptionId: string | null }[],
   scales: RatingScale[],

@@ -291,10 +291,9 @@ export interface WatchlistEntry {
   year: number | null
   posterUrl: string | null
   imdbRating: string | null
-  /** Sourced from the entry's underlying Movie/Series catalog row, not the `WatchlistEntries`/MediaItem join
-   * itself -- null/empty when that catalog row can't be found (see CLAUDE.md's MediaItem section). There's no
-   * `customTitle`/`displayTitlePreference`/`displayLanguageCode` here (unlike `Movie`/`Series`): an entry has no
-   * per-pick storage for those, so its title always resolves as if `ORIGINAL`. */
+  /** Sourced from the catalog row, not the WatchlistEntries/MediaItem join -- null when that row doesn't exist.
+   * No `customTitle`/`displayTitlePreference`/`displayLanguageCode` (unlike `Movie`/`Series`), so title always
+   * resolves as `ORIGINAL`. */
   originalLanguage: string | null
   translations: Translation[]
   position: number
@@ -322,11 +321,9 @@ export interface ImportMemberMapping {
   memberId: string
 }
 
-/** Carries the same raw title fields every other movie reference does (minus `translations`, backfilled lazily
- * via `useTranslations`/`moviesApi.getTranslations(movieId)` only when actually rendered -- see
- * `DashboardService.toHighlight`'s own comment on the backend), so a dashboard highlight's title resolves
- * through `resolveTitle` the same way every other movie title in the app does, instead of showing the raw
- * original/custom title regardless of the club's language preferences. */
+/** Same raw title fields as other movie references, minus `translations` (backfilled lazily via
+ * `useTranslations` only when rendered), so a highlight's title resolves through `resolveTitle` like every
+ * other movie title instead of ignoring the club's language preferences. */
 export interface MovieHighlight {
   movieId: string
   originalTitle: string

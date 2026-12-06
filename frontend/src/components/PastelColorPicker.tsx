@@ -5,14 +5,12 @@ import { hueToPastelHex, pastelHexToHue } from '../utils/pastelColor'
 const HUE_STOPS = Array.from({ length: 13 }, (_, i) => hueToPastelHex(i * 30))
 
 /**
- * Replaces a native `<input type="color">` with a hue-only slider at a fixed pastel saturation/lightness -- every
- * color it can produce is pastel by construction, rather than relying on the picker's user to stay within a band.
- * `value` is still a plain hex string in/out (unchanged storage format); a pre-existing color that isn't itself on
- * the pastel band just positions the thumb at its closest hue until the user actually drags it.
+ * A hue-only slider at a fixed pastel saturation/lightness, replacing a native `<input type="color">` -- every
+ * color it can produce is pastel by construction. `value` stays a plain hex string; a pre-existing non-pastel
+ * color just positions the thumb at its closest hue until dragged.
  *
- * `onChange` fires continuously while dragging (matching a native color input's own `input` event); `onCommit`,
- * if given, fires once on release -- for callers that only want to persist on a deliberate stop, not every pixel
- * of drag (mirrors the `onChange`+`onBlur` split the native input previously used).
+ * `onChange` fires continuously while dragging; `onCommit`, if given, fires once on release, for callers that
+ * only want to persist on a deliberate stop rather than every pixel of drag.
  */
 export function PastelColorPicker({
   value,

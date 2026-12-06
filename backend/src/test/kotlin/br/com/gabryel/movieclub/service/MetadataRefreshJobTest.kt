@@ -24,9 +24,7 @@ class MetadataRefreshJobTest {
     private val seriesService = mockk<SeriesService>()
     private val episodeService = mockk<EpisodeService>()
 
-    /** callDelay=ZERO -- the real 3-second default would make every test in this class take several seconds for
-     * no reason; pacing itself is a fixed, trivial `delay()` call, not something worth slowing tests down to
-     * verify. */
+    /** callDelay=ZERO -- the real 3s default would make every test here needlessly slow. */
     private fun job(budgetFraction: Double = 0.2) = MetadataRefreshJob(
         movieRepository,
         seriesRepository,

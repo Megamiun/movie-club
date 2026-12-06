@@ -4,12 +4,8 @@ import { meetingsApi } from '../api/meetings'
 import { pickDefaultYear } from '../utils/meetings'
 import { useAsync } from './useAsync'
 
-/** Backs the Meetings/Calendar year-tab picker now that `GET .../meetings` is itself scoped to one year at a time
- * (see `MeetingRoutes`) -- a year-scoped listing can no longer tell the picker which *other* years exist, so this
- * fetches that list separately via `GET .../meetings/years` instead of deriving it from the (now single-year)
- * meetings response the way `useYearTabs` used to. Same `?year=` URL param / `replace: true` convention as
- * `useYearTabs`, just carrying a number instead of a string since there's no longer a date list to slice a year
- * out of. */
+/** Fetches available years via `GET .../meetings/years`, since the meetings response is now scoped to one year
+ * and can't derive the list itself (see `MeetingRoutes`). Same `?year=` URL convention as `useYearTabs`. */
 export function useMeetingYears(clubId: string) {
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: years, loading, error, reload, silentReload } = useAsync(() => meetingsApi.listYears(clubId), [clubId])
@@ -32,9 +28,8 @@ export function useMeetingYears(clubId: string) {
     )
   }
 
-  // Once the real year list has loaded, write the inferred default onto the URL if nothing was there already --
-  // without this, a fresh/bookmarked `/meetings` (no `?year=`) silently fetched `effectiveYear` correctly but
-  // never reflected which year that was in the URL itself, until the reader happened to click a tab.
+  // Write the inferred default year onto the URL once loaded, so a bookmarked `/meetings` with no `?year=`
+  // reflects the year it's actually showing.
   useEffect(() => {
     if (years != null && selectedYear == null) setSelectedYear(defaultYear)
     // eslint-disable-next-line react-hooks/exhaustive-deps

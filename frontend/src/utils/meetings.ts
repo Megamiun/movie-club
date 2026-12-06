@@ -1,7 +1,5 @@
-/** Picks the year a year-tab picker should default to when nothing on the URL names one yet: the current
- * calendar year if it has any data, else the *nearest* future year with data (closest to "coming up next"),
- * else the most recent year with data overall (everything on record is in the past). [availableYears] need not
- * be sorted, and an empty list falls back to [currentYear] itself (there's nothing else to pick). */
+/** Default year for a year-tab picker: the current calendar year if it has data, else the nearest future year
+ * with data, else the most recent past year. Falls back to [currentYear] if [availableYears] is empty. */
 export function pickDefaultYear(availableYears: number[], currentYear: number): number {
   if (availableYears.length === 0) return currentYear
   if (availableYears.includes(currentYear)) return currentYear
@@ -9,10 +7,9 @@ export function pickDefaultYear(availableYears: number[], currentYear: number): 
   return future.length > 0 ? future[0] : Math.max(...availableYears)
 }
 
-/** Orders a list of meetings for a picker so the most likely target is easy to find rather than scrolling a long
- * chronological list: the 4 closest to [referenceDate] (either direction) first, then everyone else chronologically.
- * Shared by the meeting detail page's swap/merge picker (referenceDate = that meeting's own date, excluding itself)
- * and the Watchlist's move-to-meeting picker (referenceDate = today, nothing to exclude). */
+/** Orders meetings for a picker: the 4 closest to [referenceDate] (either direction) first, then the rest
+ * chronologically. Shared by the meeting detail page's swap/merge picker and the Watchlist's move-to-meeting
+ * picker. */
 export function orderMeetingsByProximity<T extends { id: string; date: string }>(
   meetings: T[],
   referenceDate: string,
@@ -29,9 +26,8 @@ export function orderMeetingsByProximity<T extends { id: string; date: string }>
   return [...closest, ...rest]
 }
 
-/** Groups meetings into calendar months (`YYYY-MM`, derived from each meeting's own date), preserving the input's
- * order within each month -- shared by `CalendarPage` and `PublicCalendarPage`, which otherwise had byte-identical
- * copies of this differing only in which meeting type they were generic over. */
+/** Groups meetings into calendar months (`YYYY-MM`), preserving input order within each month. Shared by
+ * `CalendarPage` and `PublicCalendarPage`. */
 export function groupMeetingsByMonth<T extends { date: string }>(meetings: T[]): { month: string; meetings: T[] }[] {
   const order: string[] = []
   const byMonth = new Map<string, T[]>()

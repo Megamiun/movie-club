@@ -136,8 +136,7 @@ class ExposedSeriesRepository : SeriesRepository {
         findById(seriesId)!!
     }
 
-    /** Refreshes the shared global catalog row -- since multiple picks (even across clubs) can point at the same
-     * `imdb_id`, this updates metadata for all of them at once, not just the given pick. */
+    /** Refreshes the shared global catalog row -- updates metadata for every club's pick of this `imdb_id` at once. */
     override fun updateTmdbMetadata(seriesId: Uuid, metadata: TmdbSeriesMetadata, mediaItemId: Uuid?): SeriesRow = transaction {
         val globalSeriesId = ClubSeries
             .selectAll()
@@ -287,9 +286,8 @@ class ExposedSeriesRepository : SeriesRepository {
         }
     }
 
-    /** Finds the global catalog row for [imdbId], creating it from [metadata] if this is the first time any club
-     * has picked it; otherwise overwrites its TMDB data with [metadata] (harmless -- same `imdbId`, same canonical
-     * TMDB response either way) so a refresh started from any one pick keeps the shared row current. */
+    /** Creates the global catalog row for [imdbId] if no club has picked it yet, else overwrites it with
+     * [metadata] -- harmless, since every pick's refresh fetches the same canonical TMDB response. */
     private fun findOrCreateSeries(imdbId: String, metadata: TmdbSeriesMetadata, mediaItemId: Uuid?): Uuid {
         val existing = Series.selectAll().where { Series.imdbId eq imdbId }.map { it[Series.id].value }.singleOrNull()
         if (existing != null) {
@@ -341,9 +339,8 @@ class ExposedSeriesRepository : SeriesRepository {
     )
 }
 
-/** Shared by [ExposedSeriesRepository.findOrCreateSeries] and [ExposedSeriesRepository.updateTmdbMetadata] -- both
- * set the same TMDB-sourced fields on the global [Series] row; `InsertStatement`/`UpdateStatement` both extend
- * `UpdateBuilder`, so one function works for either. */
+/** Shared by [ExposedSeriesRepository.findOrCreateSeries] and [ExposedSeriesRepository.updateTmdbMetadata] --
+ * `InsertStatement`/`UpdateStatement` both extend `UpdateBuilder`, so one function covers either. */
 private fun UpdateBuilder<*>.applyTmdbMetadata(metadata: TmdbSeriesMetadata, mediaItemId: Uuid?) {
     this[Series.tmdbId] = metadata.tmdbId
     this[Series.originalTitle] = metadata.originalTitle

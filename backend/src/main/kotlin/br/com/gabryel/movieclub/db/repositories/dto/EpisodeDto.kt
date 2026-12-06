@@ -24,12 +24,9 @@ data class EpisodeRow(
     val mediaItemId: Uuid? = null,
 )
 
-/** Just the fields a client needs to resolve the *display* title of [EpisodeSearchRow]'s series (mirrors the
- * frontend's `resolveTitle`/`TitledMedia`) -- deliberately not the full [SeriesRow], since this DTO only ever
- * needs to label a search result/suggestion, not carry the series' whole catalog data. Resolution stays
- * client-side for the same reason [SeriesRow]'s own title fields do (see [SeriesRow] doc) -- this used to be
- * pre-resolved server-side as `customTitle ?: originalTitle`, which silently skipped the club's
- * language-preference/ignored-language resolution that every other title display already goes through. */
+/** Just enough of the series to resolve [EpisodeSearchRow]'s display title client-side (mirrors frontend's
+ * `resolveTitle`), not the full [SeriesRow]. Resolution must stay client-side to honor the club's language
+ * preferences -- a prior server-side shortcut (`customTitle ?: originalTitle`) silently skipped that. */
 data class EpisodeSearchSeriesTitle(
     val originalTitle: String,
     val originalLanguage: String? = null,
@@ -39,8 +36,7 @@ data class EpisodeSearchSeriesTitle(
     val displayLanguageCode: String? = null,
 )
 
-/** One [EpisodeRow] plus the series/season context needed to label it in a search result -- the season's number
- * and enough of the series to resolve its display title client-side. */
+/** [EpisodeRow] plus the season number and series title info needed to label it in a search result. */
 data class EpisodeSearchRow(
     val episode: EpisodeRow,
     val seasonNumber: Int,
@@ -55,10 +51,9 @@ data class EpisodeReviewRow(
     val comment: String? = null,
 )
 
-/** Every non-user-entered field the `episodes` table stores -- same rationale as `TmdbMovieMetadata`, but purely
- * additive: unlike Movie/Series, an episode has no separate original/english/custom title split, so `title` stays
- * whatever the user/CSV entered and TMDB only fills in the fields it uniquely knows about. See
- * [br.com.gabryel.movieclub.service.tmdb.TmdbEpisodeDetails.toMetadata] for how TMDB's response becomes one. */
+/** Non-user-entered fields TMDB fills on an episode -- unlike Movie/Series, an episode has no title split, so
+ * `title` stays whatever the user/CSV entered. See
+ * [br.com.gabryel.movieclub.service.tmdb.TmdbEpisodeDetails.toMetadata]. */
 data class TmdbEpisodeMetadata(
     val airDate: LocalDate? = null,
     val overview: String? = null,

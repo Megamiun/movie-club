@@ -11,9 +11,8 @@ import { resolveTitle, type LanguagePreferences } from '../utils/title'
 
 const CARD_WIDTH = 150
 
-/** Read-only counterpart to `WatchlistPage` -- one section per member the backend already decided to surface
- * (`PublicClubService.listPublicWatchlist` only includes members with `watchlistPublic = true`, so there's
- * nothing left to filter here), no add/delete/drag. */
+/** Read-only counterpart to `WatchlistPage` -- the backend already filters to `watchlistPublic` members, no
+ * add/delete/drag here. */
 export function PublicWatchlistPage() {
   const { club } = useOutletContext<PublicClubOutletContext>()
   const { data: bundle, loading, error, silentReload } = useAsync(() => publicApi.getWatchlist(club.id), [club.id])

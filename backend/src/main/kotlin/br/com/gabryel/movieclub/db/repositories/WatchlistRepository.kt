@@ -4,9 +4,8 @@ import br.com.gabryel.movieclub.db.repositories.dto.WatchlistEntryRow
 import kotlin.uuid.Uuid
 
 interface WatchlistRepository {
-    /** [WatchlistEntryRow.position] is assigned automatically -- one past the highest existing position for
-     * ([clubId], [memberId]), so a new entry always lands at the end of that member's list, movies and series
-     * mixed together in one ordering rather than each type having its own. */
+    /** [WatchlistEntryRow.position] is one past the highest existing position for ([clubId], [memberId]) --
+     * movies and series share one ordering, not separate ones per type. */
     fun create(clubId: Uuid, memberId: Uuid, mediaItemId: Uuid): WatchlistEntryRow
 
     fun findById(id: Uuid): WatchlistEntryRow?
@@ -19,8 +18,7 @@ interface WatchlistRepository {
 
     fun delete(id: Uuid)
 
-    /** Whether any member of [clubId] is watchlisting the MediaItem with this [imdbId] -- keyed by `imdb_id`
-     * rather than a `mediaItemId` so callers like `SeriesRow` (which has no `mediaItemId` field of its own) don't
-     * need one just for this check. */
+    /** Keyed by `imdb_id` rather than `mediaItemId` so callers like `SeriesRow` (no `mediaItemId` of its own)
+     * don't need one just for this check. */
     fun existsByClubAndMediaItemImdbId(clubId: Uuid, imdbId: String): Boolean
 }

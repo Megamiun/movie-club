@@ -11,10 +11,8 @@ import software.amazon.awssdk.services.s3.model.S3Exception
 import java.net.URI
 import kotlin.uuid.Uuid
 
-/** Thin wrapper around the AWS S3 SDK -- the first real use of the `poster_s3_key`-style storage this app has long
- * had columns for but never actually wired up (posters are served straight from TMDB's own CDN instead, see
- * CLAUDE.md's MediaItem section). [endpointUrl] is set only for local dev against MinIO (see docker-compose.yml);
- * left unset, this talks to real AWS S3 with its default endpoint. */
+/** Thin wrapper around the AWS S3 SDK. [endpointUrl] is set only for local dev against MinIO (see
+ * docker-compose.yml); left unset, this talks to real AWS S3 with its default endpoint. */
 class S3StorageClient(
     accessKeyId: String? = null,
     secretAccessKey: String? = null,
@@ -26,13 +24,9 @@ class S3StorageClient(
     private val client: S3Client = S3Client.builder()
         .region(Region.of(region))
         .also { builder ->
-            // Explicit keys are only ever set for local dev against MinIO (see docker-compose.yml/.env.example --
-            // MinIO has no IAM/instance-metadata concept of its own to fall back to). Left unset, this defaults to
-            // the SDK's own DefaultCredentialsProvider chain, which resolves a real deployment's EC2 instance role
-            // automatically (env vars, instance metadata, etc.) -- passing blank strings to StaticCredentialsProvider
-            // instead threw at construction time, during application boot, which took the entire app down in
-            // production (not just photo uploads) the moment this class was first wired into Application.kt, since
-            // no AWS keys are configured there at all.
+            // Explicit keys are only set for local dev against MinIO, which has no IAM/instance-metadata concept
+            // of its own. Left unset, this defaults to the SDK's DefaultCredentialsProvider chain -- passing blank
+            // strings to StaticCredentialsProvider instead threw at construction time, taking down app boot.
             builder.credentialsProvider(
                 if (!accessKeyId.isNullOrBlank() && !secretAccessKey.isNullOrBlank()) {
                     StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKeyId, secretAccessKey))
@@ -44,17 +38,15 @@ class S3StorageClient(
         .also { builder ->
             if (!endpointUrl.isNullOrBlank()) {
                 builder.endpointOverride(URI.create(endpointUrl))
-                // MinIO (and most non-AWS S3-compatible stores) don't support AWS's own virtual-hosted-style
-                // bucket addressing (`bucket.host/key`) -- path-style (`host/bucket/key`) is what actually works.
+                // MinIO doesn't support AWS's virtual-hosted-style bucket addressing -- path-style is what works.
                 builder.forcePathStyle(true)
             }
         }
         .build()
 
     /** Uploads [bytes] under a fresh, unguessable key inside [keyPrefix] and returns that key (not a URL -- see
-     * [publicUrlFor], kept separate since the bucket/CDN domain can change independently of stored data).
-     * Lazily creates the bucket first so local dev against a fresh MinIO container (no pre-provisioned bucket)
-     * works without a separate setup step; a real deployment's bucket already exists, so that check is a no-op. */
+     * [publicUrlFor]). Lazily creates the bucket first so a fresh MinIO container works without a separate setup
+     * step; a real deployment's bucket already exists, so that check is a no-op. */
     fun upload(keyPrefix: String, bytes: ByteArray, contentType: String): String {
         ensureBucketExists()
         val key = "$keyPrefix/${Uuid.random()}"
@@ -65,18 +57,16 @@ class S3StorageClient(
         return key
     }
 
-    /** [publicBaseUrl] set (local MinIO) means path-style (`base/bucket/key` -- MinIO has no per-bucket subdomain
-     * of its own); unset (real AWS) means the standard virtual-hosted form (`bucket.s3.region.amazonaws.com/key`,
-     * bucket already in the host). */
+    /** [publicBaseUrl] set (local MinIO) means path-style (`base/bucket/key`); unset (real AWS) means the
+     * standard virtual-hosted form (`bucket.s3.region.amazonaws.com/key`). */
     fun publicUrlFor(key: String): String {
         val base = publicBaseUrl?.trimEnd('/')
         return if (base != null) "$base/$bucketName/$key" else "https://$bucketName.s3.$region.amazonaws.com/$key"
     }
 
-    /** Also applies a public-read bucket policy -- a photo needs to load directly in an `<img src>` from the
-     * browser, and a freshly-created bucket (MinIO or real S3) defaults to private. Real S3 accounts with "Block
-     * Public Access" enabled (the modern default) will reject this; that's a deliberate account-level guard this
-     * app doesn't try to work around; it only actually matters once real AWS credentials are configured. */
+    /** Also applies a public-read bucket policy -- a photo needs to load directly in an `<img src>`, and a
+     * freshly-created bucket defaults to private. A real S3 account with "Block Public Access" enabled (the
+     * modern default) will reject this; that's a deliberate account-level guard this app doesn't work around. */
     private fun ensureBucketExists() {
         try {
             client.headBucket { it.bucket(bucketName) }

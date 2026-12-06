@@ -18,8 +18,7 @@ class SeasonService(
     private val clubService: ClubService,
     private val auditLogService: AuditLogService,
 ) {
-    /** [seriesId] here is the club-scoped pick id (same one [SeriesService] uses), since adding/listing seasons
-     * is an operation on "my club's series" -- it's resolved to the underlying global series id before touching
+    /** [seriesId] is the club-scoped pick id, resolved to the underlying global series id before touching
      * [seasonRepository], since Season is shared across every club following the series. */
     fun addSeason(seriesId: Uuid, actingMemberId: Uuid, number: Int, title: String? = null): SeasonRow {
         val series = requireClubSeriesAccess(seriesId, actingMemberId)
@@ -31,8 +30,8 @@ class SeasonService(
         return seasonRepository.listBySeries(series.globalSeriesId)
     }
 
-    /** [seasonId] here is the *global* season id, same as [rate] -- access is derived the same way, by finding the
-     * acting member's own club's pick of the season's parent series. */
+    /** [seasonId] is the *global* season id, same as [rate] -- access is derived from the acting member's own
+     * club pick of the season's parent series. */
     fun getById(seasonId: Uuid, actingMemberId: Uuid): SeasonRow {
         val season = seasonRepository.findById(seasonId) ?: throw NotFoundException("Season not found")
         requireClubSeriesForMember(season.seriesId, actingMemberId)
@@ -40,16 +39,15 @@ class SeasonService(
     }
 
     /** Every season sharing [seasonId]'s parent series, [seasonId] included -- used to zero-pad an "S#E#" code to
-     * the width of the series' own largest season number, without the caller needing to know the club-scoped pick
-     * id (unlike [listSeasons], access here is derived the same way as [getById], straight from the season). */
+     * the width of the series' largest season number, without the caller needing the club-scoped pick id. */
     fun listSiblingSeasons(seasonId: Uuid, actingMemberId: Uuid): List<SeasonRow> {
         val season = seasonRepository.findById(seasonId) ?: throw NotFoundException("Season not found")
         requireClubSeriesForMember(season.seriesId, actingMemberId)
         return seasonRepository.listBySeries(season.seriesId)
     }
 
-    /** [seasonId] here is the *global* season id (Season has no per-club fields, so routes address it directly) --
-     * access is derived by finding the acting member's own club's pick of the season's parent series. */
+    /** [seasonId] is the *global* season id -- access is derived from the acting member's own club pick of the
+     * season's parent series. */
     fun rate(
         seasonId: Uuid,
         actingMemberId: Uuid,
@@ -73,10 +71,8 @@ class SeasonService(
     }
 
     /** Sets only the quality rating, leaving sentiment/comment untouched -- same atomic-upsert reasoning as
-     * [br.com.gabryel.movieclub.service.MovieService.rateQuality]. [targetMemberId] (defaults to
-     * [actingMemberId]) is deliberately not restricted to the acting member -- any club member may correct any
-     * other member's quality/sentiment pick, same posture as Movie/Episode. [rate] (comment-inclusive) is *not*
-     * given the same parameter -- that's what keeps comments self-only. */
+     * [MovieService.rateQuality]. [targetMemberId] isn't restricted to the acting member, same posture as
+     * Movie/Episode; [rate] has no such parameter, keeping comments self-only. */
     fun rateQuality(seasonId: Uuid, actingMemberId: Uuid, qualityOptionId: Uuid?, targetMemberId: Uuid = actingMemberId): SeasonReviewRow {
         val season = seasonRepository.findById(seasonId) ?: throw NotFoundException("Season not found")
         val series = requireClubSeriesForMember(season.seriesId, actingMemberId)
@@ -105,8 +101,7 @@ class SeasonService(
         return updated
     }
 
-    /** Logs one history row per review field that actually changed -- see
-     * [br.com.gabryel.movieclub.service.MovieService.logReviewChanges]'s doc for the full rationale. */
+    /** Logs one history row per review field that actually changed -- see [MovieService.logReviewChanges]. */
     private fun logReviewChanges(
         clubId: Uuid,
         seasonId: Uuid,
@@ -153,18 +148,15 @@ class SeasonService(
         }
     }
 
-    /** The acting member's own review -- an all-null placeholder (never a 404/absent response) when they haven't
-     * rated yet, so the frontend can always render a review-shaped object and pre-fill its rating form. */
+    /** The acting member's own review -- an all-null placeholder, never a 404, when they haven't rated yet. */
     fun findReview(seasonId: Uuid, actingMemberId: Uuid): SeasonReviewRow {
         val season = seasonRepository.findById(seasonId) ?: throw NotFoundException("Season not found")
         requireClubSeriesForMember(season.seriesId, actingMemberId)
         return seasonRepository.findReview(seasonId, actingMemberId) ?: SeasonReviewRow(seasonId, actingMemberId)
     }
 
-    /** Every club member's review of this season -- reviews are already club-visible elsewhere (same posture as
-     * [br.com.gabryel.movieclub.service.MovieService.listReviews]), so there's no access-control reason to filter
-     * this down to just the acting member. Mirrors [SeriesService.listReviews], which already existed; this one
-     * is new, needed for the Series/Season "everyone's reviews" list added alongside the anyone-can-edit change. */
+    /** Every club member's review of this season -- reviews are already club-visible elsewhere, same posture as
+     * [MovieService.listReviews]. */
     fun listReviews(seasonId: Uuid, actingMemberId: Uuid): List<SeasonReviewRow> {
         val season = seasonRepository.findById(seasonId) ?: throw NotFoundException("Season not found")
         requireClubSeriesForMember(season.seriesId, actingMemberId)

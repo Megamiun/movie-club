@@ -8,8 +8,8 @@ import { BucketBarChart } from './BucketBarChart'
 import { EmptyState } from './EmptyState'
 
 interface Props {
-  /** One bucket per release year (label = year as a string), sorted ascending -- the backend never pre-aggregates
-   * decades itself, since this is the only consumer that needs that grouping. */
+  /** One bucket per release year, sorted ascending -- decade grouping happens here, not on the backend, since
+   * this is the only consumer that needs it. */
   buckets: Bucket[]
   emptyMessage: string
   club: LanguagePreferences

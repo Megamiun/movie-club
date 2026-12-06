@@ -26,11 +26,8 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
-/**
- * Verifies the global-catalog-vs-per-meeting-pick split that mocks can't: whether two picks of the same `imdb_id`
- * actually share one row in Postgres, whether a unique constraint/join produces the right data, etc. Talks to a
- * real (fresh, throwaway) Postgres, like [ClubRepositoryIntegrationTest].
- */
+/** Verifies the global-catalog-vs-per-meeting-pick split (shared rows, unique constraints, joins) that mocks
+ * can't -- needs a real Postgres, like [ClubRepositoryIntegrationTest]. */
 class MovieRepositoryIntegrationTest {
     companion object {
         init {
@@ -112,9 +109,8 @@ class MovieRepositoryIntegrationTest {
 
     @Test
     fun `deleting a pick leaves its reviews intact, and a later pick of the same movie sees them`() {
-        // The actual fix this change exists for: moving a movie to the watchlist and back used to lose every
-        // rating/comment, because deleting a pick cascade-deleted its reviews. Reviews now key off the global
-        // movie (see MovieRow.globalMovieId), so deleting the pick that created them must not touch them at all.
+        // Regression guard: reviews used to cascade-delete with their pick. They now key off the global movie
+        // (MovieRow.globalMovieId), so deleting the pick that created them must leave them intact.
         val member = newMember()
         val meetingA = newMeeting()
         val meetingB = newMeeting()

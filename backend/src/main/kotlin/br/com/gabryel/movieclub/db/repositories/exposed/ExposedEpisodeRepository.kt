@@ -76,11 +76,9 @@ class ExposedEpisodeRepository : EpisodeRepository {
             .map(::toRow)
     }
 
-    // Ordered by release (air) date, not season/episode number -- a meeting mixing episodes from different
-    // seasons/series should read in the order they actually aired, matching Movie's own release-date order
-    // (see ExposedMovieRepository.listByMeeting). Postgres' own default null ordering for ASC is NULLS LAST, so
-    // a never-refreshed episode (airDate still null) falls through to the season/episode-number tiebreak below
-    // rather than needing an explicit NULLS LAST clause.
+    // Ordered by air date (not season/episode number) so a meeting mixing episodes from different series reads
+    // in actual air order, same as ExposedMovieRepository.listByMeeting. A never-refreshed episode (airDate
+    // null) falls through to the season/episode-number tiebreak via Postgres' default ASC NULLS LAST.
     override fun listByMeeting(meetingId: Uuid): List<EpisodeRow> = transaction {
         (MeetingEpisodes innerJoin Episodes)
             .leftJoin(Seasons)
@@ -93,8 +91,8 @@ class ExposedEpisodeRepository : EpisodeRepository {
             .map(::toRow)
     }
 
-    /** Batched form of [listByMeeting] -- see its doc for the release-date ordering. Ordering before the
-     * per-meeting `groupBy` (not after) is enough, same reasoning as [ExposedMovieRepository.listByMeetings]. */
+    /** Batched [listByMeeting]; ordering before the per-meeting `groupBy` is enough, same as
+     * [ExposedMovieRepository.listByMeetings]. */
     override fun listByMeetings(meetingIds: List<Uuid>): Map<Uuid, List<EpisodeRow>> {
         if (meetingIds.isEmpty()) return emptyMap()
         return transaction {
@@ -141,10 +139,8 @@ class ExposedEpisodeRepository : EpisodeRepository {
             }
     }
 
-    /** The earliest (season, then episode number) episode of [globalSeriesId] that [clubId] hasn't scheduled to any
-     * of its own meetings yet -- powers the "suggest next episode" prompt. Scans every known episode of the series
-     * rather than the last-scheduled-plus-one, since gaps (an episode skipped, or added out of order) shouldn't
-     * make the suggestion skip ahead past something still unwatched. */
+    /** Earliest (season, episode number) episode of [globalSeriesId] not yet scheduled by [clubId] -- scans every
+     * known episode rather than last-scheduled-plus-one, so a gap (skipped or out-of-order episode) isn't missed. */
     override fun findNextUnscheduled(clubId: Uuid, globalSeriesId: Uuid): EpisodeRow? = transaction {
         val scheduledEpisodeIds = (MeetingEpisodes innerJoin Meetings)
             .selectAll()
@@ -220,8 +216,7 @@ class ExposedEpisodeRepository : EpisodeRepository {
             .singleOrNull()
     }
 
-    /** See `ExposedMovieRepository.findRefreshCandidates`'s doc -- identical prioritization logic, Episode catalog
-     * (`airDate` standing in for `releaseDate`, which Episode already had -- see `Episodes.airDate`'s own comment). */
+    /** Same prioritization as `ExposedMovieRepository.findRefreshCandidates`, `airDate` standing in for `releaseDate`. */
     override fun findRefreshCandidates(
         limit: Int,
         today: LocalDate,
@@ -243,10 +238,8 @@ class ExposedEpisodeRepository : EpisodeRepository {
             .map {
                 RefreshCandidateRow(
                     id = it[Episodes.id].value,
-                    // An episode with no imdb_id yet is still a valid refresh candidate (it just needs a first
-                    // fetch to resolve one) -- imdbId is non-nullable on RefreshCandidateRow, so this falls back
-                    // to an empty string rather than making every other type's imdbId nullable just for this case.
-                    // MetadataRefreshJob dispatches Episode candidates by [id] alone, never by this field.
+                    // A null imdb_id (not yet resolved) falls back to "" rather than making RefreshCandidateRow's
+                    // imdbId nullable for every other type -- MetadataRefreshJob dispatches Episode by id, not this.
                     imdbId = it[Episodes.imdbId].orEmpty(),
                     imdbRating = it[Episodes.imdbRating],
                     metadataFetchedAt = it[Episodes.metadataFetchedAt],
@@ -285,12 +278,8 @@ class ExposedEpisodeRepository : EpisodeRepository {
         findReview(episodeId, memberId)!!
     }
 
-    /** Uses an atomic `INSERT ... ON CONFLICT` (Exposed's [upsert]) rather than a check-then-act `findReview` +
-     * `insert`/`update` -- see [br.com.gabryel.movieclub.db.repositories.exposed.ExposedMovieRepository.updateReviewQuality]
-     * for why: the frontend fires this and [updateReviewSentiment] as two independent, unsequenced requests, so a
-     * first-time rating of both fields in quick succession could otherwise race two concurrent inserts against the
-     * composite `(episodeId, memberId)` primary key. `onUpdate` only assigns [qualityOptionId], leaving an
-     * existing row's `sentimentOptionId`/`comment` untouched by the conflict path. */
+    /** Atomic upsert, not check-then-act -- see [ExposedMovieRepository.updateReviewQuality] for why: this and
+     * [updateReviewSentiment] fire as two independent, unsequenced requests that could otherwise race on insert. */
     override fun updateReviewQuality(episodeId: Uuid, memberId: Uuid, qualityOptionId: Uuid?): EpisodeReviewRow = transaction {
         MemberEpisodeReviews.upsert(
             MemberEpisodeReviews.episodeId,

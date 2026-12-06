@@ -74,10 +74,8 @@ export function MeetingDetailPage() {
 
   const otherMeetings = meeting && clubMeetings ? orderMeetingsByProximity(clubMeetings, meeting.date, meeting.id) : []
 
-  // Chronological, not `clubMeetings`' own fetch order -- lets a member step through the club's history one
-  // meeting at a time regardless of which year tab they arrived from (`clubMeetings` is always the club's full,
-  // unscoped history, see its own `meetingsApi.list` call above). Tied dates (a swap/merge sharing the same day)
-  // break on id for a stable, repeatable order.
+  // Sorted chronologically (ties broken on id for stability) so prev/next nav steps through the club's full
+  // history regardless of which year tab the member arrived from.
   const sortedClubMeetings = [...(clubMeetings ?? [])].sort(
     (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
   )

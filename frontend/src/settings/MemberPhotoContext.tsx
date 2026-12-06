@@ -17,11 +17,8 @@ interface MemberPhotoContextValue {
 
 const MemberPhotoContext = createContext<MemberPhotoContextValue | null>(null)
 
-/** Whether `MemberBadge` shows a member's uploaded photo in place of their colored initials -- a personal display
- * preference like `RatingDisplayContext`, not club data, so it's `localStorage`-persisted rather than server-side.
- * Defaults to off: initials are the same fixed size/shape everywhere already, while a member's photo may or may
- * not even be set, so defaulting to "on" would make the meetings table/watchlist look inconsistent (some cells
- * photos, some initials) for any club that hasn't had every member upload one yet. */
+/** Personal preference like `RatingDisplayContext`, `localStorage`-persisted. Defaults to off -- initials render
+ * consistently everywhere already, while defaulting "on" would look inconsistent until every member has a photo. */
 export function MemberPhotoProvider({ children }: { children: ReactNode }) {
   const [showPhotos, setShowPhotosState] = useState(loadShowPhotos)
 

@@ -73,34 +73,26 @@ import { memberName } from '../utils/members'
 import { ratingLabel } from '../utils/rating'
 import { needsTranslations, resolveTitle } from '../utils/title'
 
-/** Data every draggable pick row carries -- [label] is precomputed at render time (the row already resolves its
- * own display title/code) so `DragOverlay` doesn't need a second lookup by id at the page level. */
+/** [label] is precomputed at render time so `DragOverlay` doesn't need a second lookup by id. */
 interface PickDragData {
   kind: 'movie' | 'episode'
   fromMeetingId: string
   label: string
 }
 
-/** Every row within a meeting's block (the header row and each of its picks) registers as its own droppable, all
- * sharing the same [meetingId] -- reproduces the old native-DnD behavior of "drop anywhere within this meeting's
- * rows", not just its header. */
+/** Every row in a meeting's block shares the same [meetingId] as its own droppable, reproducing "drop anywhere
+ * within this meeting's rows" rather than just its header. */
 interface MeetingDropData {
   meetingId: string
 }
 
-/** Which pick types show in the meetings table (the club's default landing tab) -- a personal display preference
- * like `RatingDisplayContext` (persisted to `localStorage`, not club data), but plain component state rather than
- * a shared context since nothing outside this page's own component tree needs it. Movies default to shown,
- * episodes default to hidden -- movies are what most members land on this page to check first; anyone who also
- * follows series can turn episodes back on and the choice persists. */
+// Personal display preference (localStorage, not club data). Movies default shown, episodes hidden -- most
+// members check movies first and can turn episodes back on.
 const MEETING_TYPE_FILTERS_KEY = 'movieclub.meetingTypeFilters'
 
-/** Renders a meeting's date in a monospace font with tabular digits, so the day/month/year segments of every row
- * line up vertically like separate columns (combined with `formatMeetingDate`'s zero-padded day) even though each
- * is really just one text string per cell, not an actual multi-column layout. Uses each OS's own UI monospace font
- * (`ui-monospace` -- SF Mono/Cascadia Mono/etc.) rather than the bare `monospace` keyword, which browsers map to an
- * old-style typewriter face (Courier New) that reads as visually jarring next to the rest of the app's sans-serif
- * UI text -- no new font asset to load, every platform already ships its own UI monospace face. */
+/** Tabular-digit monospace so day/month/year line up vertically across rows. Uses each OS's UI monospace font
+ * (`ui-monospace`) rather than the bare `monospace` keyword, which browsers map to an old typewriter face
+ * (Courier New) that clashes with the rest of the app's sans-serif UI. */
 const DATE_TEXT_SX = {
   fontFamily: 'ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Consolas, "Liberation Mono", monospace',
   fontVariantNumeric: 'tabular-nums',
@@ -148,19 +140,10 @@ export function MeetingsPage() {
     localStorage.setItem(MEETING_TYPE_FILTERS_KEY, JSON.stringify(typeFilters))
   }, [typeFilters])
 
-  // Optimistic rating saves -- patches the one review that changed directly in local state instead of waiting on
-  // a save-then-refetch round trip (which used to refetch the club's *entire* meeting history just to show one
-  // cell's new value). `handleSaveRating` in `MovieRow`/`EpisodeRow` calls these before awaiting the actual PUT,
-  // then calls them again to roll back on failure -- passing [onlyIfCurrent] on that rollback call so it's a
-  // no-op if a second, already-succeeded concurrent save (e.g. sentiment saved while quality's request was still
-  // in flight) has since moved the review away from what this call itself wrote; unconditionally restoring a
-  // captured "previous" snapshot would otherwise clobber that second save's result.
-  // Both patch functions locate their target meeting/pick with `findIndex` and replace just that one slot in a
-  // copy of the two arrays involved, instead of `.map()`ing (and allocating a callback result for) every meeting
-  // and every pick in the club on every single rating click -- the club's full history is otherwise untouched.
-  // Wrapped in `useCallback` (stable as long as `updateMeetings` is, which `useAsync.setData` already guarantees)
-  // so `MovieRow`/`EpisodeRow` below can be `memo`d without a fresh `onRate` reference defeating it on every
-  // `MeetingsPage` render.
+  // Optimistic: patches the one changed review in local state instead of a save-then-refetch round trip.
+  // `MovieRow`/`EpisodeRow` call these before the PUT and again to roll back on failure, passing [onlyIfCurrent]
+  // so a rollback no-ops if a second concurrent save already moved the review past what this call wrote.
+  // `useCallback`-wrapped so `MovieRow`/`EpisodeRow` can stay `memo`d.
   const patchMovieReview = useCallback((
     meetingId: string, movieId: string, memberId: string, quality: string | null | undefined, sentiment: string | null | undefined,
     onlyIfCurrent?: { quality?: string | null; sentiment?: string | null },
@@ -189,10 +172,9 @@ export function MeetingsPage() {
     }))
   }, [updateMeetings])
 
-  // PointerSensor (mouse/trackpad) needs some movement before a drag starts, so a plain click on a rating cell,
-  // link, or button inside the row still passes through untouched. TouchSensor uses a short press-and-hold delay
-  // instead of a distance threshold -- on touch, distance alone can't tell a drag apart from a scroll gesture in
-  // time, but a delay can (a real drag holds still first; a scroll swipes immediately).
+  // PointerSensor needs movement before a drag starts, so a plain click on a cell/link/button still passes
+  // through. TouchSensor uses a press-and-hold delay instead, since distance alone can't tell a drag from a
+  // scroll on touch.
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -251,9 +233,7 @@ export function MeetingsPage() {
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>())
   const focusedYearRef = useRef<number | null>(null)
 
-  // Stable across renders (unlike an inline closure recreated per meeting on every `MeetingsPage` render) so
-  // `MeetingRows` can be `memo`d -- a fresh `registerRow` reference every render would otherwise defeat that
-  // memoization for every single row regardless of whether anything it actually depends on changed.
+  // Stable reference so `MeetingRows` can stay `memo`d.
   const registerRow = useCallback((meetingId: string, el: HTMLTableRowElement | null) => {
     if (el) rowRefs.current.set(meetingId, el)
     else rowRefs.current.delete(meetingId)
@@ -457,19 +437,16 @@ function RatingDisplaySettingsButton() {
 }
 
 
-/** Row background for a meeting that falls in the current calendar week (see `isCurrentWeek`) -- a whole-row
- * tint rather than a separate icon badge, so it reads as "this one" at a glance without adding a new element.
- * `action.focus` is MUI's own token for exactly this kind of subtle, non-interactive emphasis, distinct from
- * `action.selected`/`action.hover` (which still win when both apply, since an active hover is more pressing than
- * a static "this week" marker). There's no server-side "current meeting" concept, so this is purely a
- * client-side date comparison recomputed on every render. */
+/** Whole-row tint for the current calendar week, rather than a separate icon badge. `action.focus` is MUI's
+ * token for this kind of subtle emphasis, distinct from `action.selected`/`action.hover` (which still win when
+ * both apply). Purely a client-side date comparison -- there's no server-side "current meeting" concept. */
 function currentWeekBg(isThisWeek: boolean, isHovered: boolean) {
   if (isHovered) return 'action.selected'
   return isThisWeek ? 'action.focus' : undefined
 }
 
-/** A meeting's header row is always a drop target (even for an empty meeting with no pick rows of its own to
- * double as one) -- registers its own [useDroppable] rather than relying on a pick row being present. */
+/** A meeting's header row is always its own drop target, rather than relying on a pick row being present --
+ * needed for an empty meeting with no pick rows of its own. */
 function MeetingDropRow({
   meeting,
   columnCount,
@@ -512,14 +489,13 @@ function MeetingDropRow({
   )
 }
 
-// `memo`d -- effective as long as its callers (`onMovieRate`/`onEpisodeRate`/`registerRow`) hand it stable
-// references, which `MeetingsPage` now does via `useCallback`, so a rating change in one meeting no longer forces
-// every other meeting's rows to re-render too.
 function SeriesTitle({ series, club }: { series: Series; club: ClubOutletContext['club'] }) {
   const translations = useTranslations('series', series.id, series.translations, needsTranslations(series, club))
   return <>{resolveTitle({ ...series, translations }, club)}</>
 }
 
+// `memo`d so a rating change in one meeting doesn't re-render every other meeting's rows -- relies on
+// `MeetingsPage` handing stable callback references via `useCallback`.
 const MeetingRows = memo(function MeetingRows({
   meeting,
   club,
@@ -550,11 +526,9 @@ const MeetingRows = memo(function MeetingRows({
   const visibleEpisodeGroups = typeFilters.showEpisodes ? groupEpisodesBySeries(meeting.episodes) : []
   const hasVisiblePicks = visibleMovies.length > 0 || visibleEpisodeGroups.length > 0
 
-  // No separate header row once a meeting has anything visible to show -- the date rides along on the block's own
-  // first line instead (the first movie row, or the first episode group's series-label row, or -- the rare case of
-  // an episode with no resolved series to hang a label row off of -- the first episode row itself). A meeting with
-  // nothing visible (no picks at all, or everything filtered out) still needs `MeetingDropRow`: it's the only row
-  // that exists to say so, and the only drop target left once there's no pick row to double as one.
+  // The date rides on the block's first visible line (first movie, first episode group's series label, or a
+  // bare episode row) instead of a separate header row. An empty/fully-filtered meeting still needs
+  // `MeetingDropRow`, since there's no pick row left to carry the date or act as a drop target.
   const firstGroupHasLabelRow = visibleMovies.length === 0 && Boolean(visibleEpisodeGroups[0]?.series)
   const { dateStyle } = useDateDisplay()
   const formattedDate = formatMeetingDate(meeting.date, dateStyle)
@@ -636,12 +610,9 @@ const MeetingRows = memo(function MeetingRows({
   )
 })
 
-/** True when [onlyIfCurrent] is absent (no guard requested), or when [memberId]'s review in [reviews] still has
- * exactly the quality/sentiment values named in it -- the guard a rollback uses to check "did a second save
- * change this since I wrote it?" before restoring a stale snapshot over top of it. Only the field(s) actually
- * present as a key in [onlyIfCurrent] are checked -- `rateQuality`/`rateSentiment` each touch exactly one field,
- * so a quality-only rollback must not also demand sentiment still match, or it would spuriously refuse to roll
- * back after an unrelated, already-succeeded sentiment save. */
+/** The rollback guard: true when [onlyIfCurrent] is absent, or [memberId]'s review in [reviews] still matches
+ * exactly the field(s) named in it. Only checks fields actually present as a key, so a quality-only rollback
+ * doesn't spuriously refuse after an unrelated sentiment save. */
 function matchesCurrent<R extends { memberId: string; qualityOptionId: string | null; sentimentOptionId: string | null }>(
   reviews: R[],
   memberId: string,
@@ -654,12 +625,8 @@ function matchesCurrent<R extends { memberId: string; qualityOptionId: string | 
   return true
 }
 
-/** Replaces [memberId]'s review in [reviews] (preserving its other fields, e.g. `comment`) if one already exists,
- * otherwise appends a new one built from [createIfMissing] -- shared by `patchMovieReview`/`patchEpisodeReview`,
- * generic over `MovieReview`/`EpisodeReview` since they're identical shapes apart from the foreign-key field name.
- * `quality`/`sentiment` are `undefined` when that field wasn't touched by this call (left as-is on an existing
- * review) versus `null` when it was explicitly cleared -- `rateQuality`/`rateSentiment` each only ever pass one
- * of the two. */
+/** Replaces [memberId]'s review in [reviews] (preserving other fields) or appends one via [createIfMissing].
+ * `quality`/`sentiment` are `undefined` when untouched by this call vs. `null` when explicitly cleared. */
 function upsertReview<R extends { memberId: string; qualityOptionId: string | null; sentimentOptionId: string | null }>(
   reviews: R[],
   memberId: string,
@@ -729,10 +696,8 @@ function groupEpisodesBySeries(episodes: MeetingEpisodePick[]) {
   return order.map((key) => bySeriesId.get(key)!)
 }
 
-// `memo`d together with `patchMovieReview`/`patchEpisodeReview` being wrapped in `useCallback` above -- a rating
-// click now only replaces the one changed pick's object reference (see the `findIndex`-based patch functions), so
-// every other row's props stay referentially stable and `memo` actually skips re-rendering them, instead of just
-// preserving references that nothing then checks.
+// `memo`d together with `patchMovieReview`/`patchEpisodeReview`'s `useCallback` wrap above -- a rating click
+// only replaces the one changed pick's reference, so other rows' props stay stable and `memo` skips them.
 const MovieRow = memo(function MovieRow({
   pick,
   club,
@@ -760,17 +725,11 @@ const MovieRow = memo(function MovieRow({
   const { attributes, listeners, setNodeRef: setDraggableRef, isDragging } = useDraggable({ id: movie.id, data: dragData })
   const { setNodeRef: setDroppableRef } = useDroppable({ id: `drop-${meetingId}-movie-${movie.id}`, data: { meetingId } satisfies MeetingDropData })
   const rowRef = useForkRef(setDraggableRef, setDroppableRef, registerRow)
-  // Computed once and shared by both handlers below, rather than each re-scanning `pick.reviews` for the same
-  // member's own review -- the row already renders every member's review via its own per-cell `find()` further
-  // down, but that one can't be reused here since it runs per member in a loop, not once for `myMemberId` alone.
+  // Computed once and shared by both handlers below instead of each re-scanning `pick.reviews`.
   const myReview = pick.reviews.find((r) => r.memberId === myMemberId)
 
-  // Optimistic: patches the review locally before the request even fires, so the box updates instantly instead of
-  // waiting on a save-then-refetch round trip. [targetMemberId] is whichever column was clicked -- any club
-  // member may now correct any other member's quality/sentiment pick (see InlineRatingEditor's own doc comment),
-  // so this is no longer always `myMemberId`. Quality and sentiment save independently via their own PATCH
-  // endpoint -- unlike the old combined PUT, neither call touches the other field or `comment`, so there's
-  // nothing to echo back to avoid clobbering them.
+  // Optimistic. [targetMemberId] is whichever column was clicked -- any club member may correct any other
+  // member's pick (see InlineRatingEditor's doc comment), so this isn't always `myMemberId`.
   const handleSaveQuality = async (targetMemberId: string, optionId: string | null) => {
     const previous = pick.reviews.find((r) => r.memberId === targetMemberId)?.qualityOptionId ?? null
     setError(null)
@@ -795,10 +754,9 @@ const MovieRow = memo(function MovieRow({
     }
   }
 
-  // Not optimistic (unlike quality/sentiment above) -- comment isn't rendered anywhere in this compact box, so
-  // there's no local slot to patch; the next 5s poll picks up the saved value like any other background refresh.
-  // Comment has no dedicated endpoint (same gap as MovieSection.tsx), so this goes through the combined PUT,
-  // passing the viewer's *current* quality/sentiment back through unchanged to avoid clobbering them.
+  // Not optimistic -- comment isn't rendered in this compact box, so the next poll picks it up instead. No
+  // dedicated endpoint (same gap as MovieSection.tsx), so this goes through the combined PUT, passing quality/
+  // sentiment back unchanged to avoid clobbering them.
   const handleSaveComment = async (comment: string | null) => {
     if (!myMemberId) return
     await moviesApi.rate(movie.id, myReview?.qualityOptionId ?? undefined, myReview?.sentimentOptionId ?? undefined, comment ?? undefined)
@@ -1070,9 +1028,7 @@ const EpisodeRow = memo(function EpisodeRow({
   )
 })
 
-/** A plain icon-only link to a movie pick's optional "where to watch" URL (HBO/Netflix/magnet link/etc., see
- * `MovieSection`) -- episodes have no equivalent field, so `EpisodeRow` always renders the blank "—" fallback
- * directly rather than calling this. */
+/** Movie picks' optional "where to watch" link -- episodes have no equivalent field. */
 function WatchLinkCell({ href }: { href: string | null }) {
   if (!href) return <>—</>
   return (

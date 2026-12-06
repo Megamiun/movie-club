@@ -100,9 +100,8 @@ export function SeriesDetailPage() {
     reloadReviews()
   }
 
-  // Comment stays self-only (no targetMemberId) -- the combined PUT is still the only endpoint that can touch a
-  // comment at all, so this passes the viewer's *current* quality/sentiment through unchanged to avoid
-  // clobbering them.
+  // Comment stays self-only -- the combined PUT is the only endpoint that touches it, so this passes quality/
+  // sentiment through unchanged to avoid clobbering them.
   const handleSaveComment = async (comment: string | null) => {
     await seriesApi.rate(seriesId!, myReview?.qualityOptionId ?? undefined, myReview?.sentimentOptionId ?? undefined, comment ?? undefined)
     reloadReviews()

@@ -12,9 +12,8 @@ interface Props {
   availableYears: number[]
 }
 
-/** #4's "compare two periods" AC, built on top of the one dashboard endpoint instead of a bespoke comparison
- * route -- fetches a second whole year's stats and renders its genre breakdown beside the current period's own,
- * reusing `CategoryDistributionCard` for both sides rather than a dedicated comparison chart. */
+/** Compares two periods' genre breakdowns by fetching a second whole year through the same dashboard endpoint,
+ * rather than a bespoke comparison route, and rendering both sides with `CategoryDistributionCard`. */
 export function GenreComparisonView({ clubId, currentLabel, currentBuckets, availableYears }: Props) {
   const [enabled, setEnabled] = useState(false)
   const [compareYear, setCompareYear] = useState(availableYears[0] ?? new Date().getFullYear())

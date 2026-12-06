@@ -18,10 +18,8 @@ interface DateDisplayContextValue {
 
 const DateDisplayContext = createContext<DateDisplayContextValue | null>(null)
 
-/** How a meeting's date renders across the app (Meetings table, Watchlist's meeting picker, meeting detail,
- * Calendar) -- 'compact' ("13 Sep 2026", the new default) or 'iso' (the raw "2026-09-13" wire format, the old
- * default). A personal display preference like `RatingDisplayContext`/`MemberPhotoContext`, so `localStorage`-
- * persisted rather than club data -- there's no per-club "house style" for this. */
+/** 'compact' ("13 Sep 2026", default) or 'iso' ("2026-09-13"). Personal preference, `localStorage`-persisted
+ * like `RatingDisplayContext`/`MemberPhotoContext` rather than club data. */
 export function DateDisplayProvider({ children }: { children: ReactNode }) {
   const [dateStyle, setDateStyleState] = useState(loadDateDisplayStyle)
 

@@ -148,9 +148,8 @@ class MeetingServiceTest {
 
     @Test
     fun `listMeetings attributes each movie to its own meeting, not every meeting`() {
-        // The real regression this batching change could introduce: listByMeetings now returns every movie across
-        // every meeting in one flat list, so grouping it back by meetingId has to be exact -- a movie belonging to
-        // meetingA must never show up under meetingB just because they were fetched in the same call.
+        // listByMeetings returns every movie across every meeting in one flat list -- grouping back by meetingId
+        // must be exact, never leaking meetingA's movie under meetingB.
         val meetingA = meeting()
         val meetingB = meeting()
         val movieA = movie(meetingId = meetingA.id)

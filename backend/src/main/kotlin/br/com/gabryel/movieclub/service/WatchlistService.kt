@@ -31,13 +31,9 @@ class WatchlistService(
     private val auditLogService: AuditLogService,
 ) {
     /** Adding is always by [tmdbId] -- there's no freeform title entry, since a MediaItem only ever exists from a
-     * successful TMDB lookup (see [br.com.gabryel.movieclub.db.tables.MediaItems]).
-     *
-     * [targetMemberId] (defaults to [actingMemberId], i.e. "add to my own list") is deliberately not restricted to
-     * the acting member -- any club member may add to any other member's watchlist, the same "not owner-restricted"
-     * posture [moveEntry]/[moveEntryToMeeting] already document for a shared, collaboratively curated list; only
-     * [deleteEntry] stays owner-only. Still requires [targetMemberId] to actually belong to [clubId], same as
-     * [actingMemberId]. */
+     * successful TMDB lookup. [targetMemberId] defaults to [actingMemberId] but isn't restricted to it -- any club
+     * member may add to any other member's watchlist, a shared/collaboratively curated list; only [deleteEntry]
+     * stays owner-only. */
     suspend fun addEntry(
         clubId: Uuid,
         actingMemberId: Uuid,
@@ -71,10 +67,8 @@ class WatchlistService(
         return enrichCatalogTitle(entry)
     }
 
-    /** Best-effort variant for CSV import, which only ever has a bare title (the Reserve CSV has no id column at
-     * all -- see `ReserveCsvParser`), never a `tmdbId` to look up directly. Takes the *top* TMDB search result as
-     * a best guess; returns null (caller should skip-with-warning, same convention as the CSV importers'
-     * best-effort TMDB refreshes elsewhere) when TMDB has no match whatsoever for the title. */
+    /** Best-effort variant for CSV import, which only has a bare title (no `tmdbId`) -- takes the top TMDB search
+     * result as a best guess, or null (caller skips-with-warning) if TMDB has no match. */
     suspend fun addEntryByTitleSearch(
         clubId: Uuid,
         actingMemberId: Uuid,
@@ -92,12 +86,10 @@ class WatchlistService(
         return enrichCatalogTitle(watchlistRepository.create(clubId, actingMemberId, mediaItem.id))
     }
 
-    /** Delegates to [MovieService]/[SeriesService] instead of a bare `mediaItemRepository.findOrCreate` (the
-     * latter is all this used to do) so a Watchlist-only add also gets a real Movie/Series *catalog* row, not just
-     * a MediaItem -- without one, the entry had no `originalLanguage`/`translations` for [enrichCatalogTitles] to
-     * find, so `resolveTitle` (frontend `utils/title.ts`) always fell back to the raw original title, silently
-     * ignoring the club's language preferences entirely for anything added straight to the Watchlist rather than
-     * picked to a meeting/added to the club's series list first. */
+    /** Delegates to [MovieService]/[SeriesService] rather than a bare `mediaItemRepository.findOrCreate`, so a
+     * Watchlist-only add also gets a real catalog row -- without one, the entry had no
+     * `originalLanguage`/`translations` for [enrichCatalogTitles], so the club's language preferences were
+     * silently never applied to it. */
     private suspend fun fetchMovieMediaItem(tmdbId: Int): MediaItemRow = movieService.findOrCreateCatalogMediaItem(tmdbId)
 
     private suspend fun fetchSeriesMediaItem(tmdbId: Int): MediaItemRow = seriesService.findOrCreateCatalogMediaItem(tmdbId)

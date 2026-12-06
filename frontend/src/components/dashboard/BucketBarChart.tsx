@@ -12,8 +12,8 @@ interface Props {
 }
 
 /** The one chart primitive every distribution-shaped dashboard card renders through (genres, countries, release
- * years, quality/sentiment options, IMDb bands) -- a single horizontal bar chart, reused rather than building
- * separate bar/donut/treemap components, since the issues' own ACs accept any of those shapes. */
+ * years, rating options, IMDb bands) -- a single horizontal bar chart shared instead of separate bar/donut/treemap
+ * components per card. */
 export function BucketBarChart({ buckets, colorOf, height = 280, totalForPercent }: Props) {
   const total = totalForPercent ?? buckets.reduce((sum, bucket) => sum + bucket.count, 0)
 

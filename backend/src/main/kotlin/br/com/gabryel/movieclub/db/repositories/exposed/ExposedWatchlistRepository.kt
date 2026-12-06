@@ -17,9 +17,8 @@ import kotlin.uuid.Uuid
 
 class ExposedWatchlistRepository : WatchlistRepository {
     override fun create(clubId: Uuid, memberId: Uuid, mediaItemId: Uuid): WatchlistEntryRow = transaction {
-        // Scoped to this member's own entries, not every member's -- the UI shows one list per member (see
-        // WatchlistPage), each independently ordered. Movies and series share that same list/ordering (not
-        // separate ones by type), so a new entry of either type just appends to the end of it.
+        // Scoped to this member's own entries -- each member has an independently ordered list, movies and
+        // series sharing one ordering rather than separate ones per type.
         val nextPosition = (
             WatchlistEntries.selectAll().where {
                 (WatchlistEntries.clubId eq clubId) and (WatchlistEntries.memberId eq memberId)

@@ -25,11 +25,9 @@ class JwtService(secret: String, private val issuer: String, private val audienc
             .sign(algorithm)
     }
 
-    // Sliding session: any token older than a week gets silently replaced with a fresh one on its
-    // next use, so an actively-used session never hits the redirect-to-login path — keyed off the
-    // token's own age rather than its nearness to the fixed expiry, so it doesn't matter whether
-    // that next use happens to land in some narrow trailing window before the old expiry or not.
-    // Throttled so a token isn't re-signed on every single request.
+    // Sliding session: a token older than RENEWAL_THROTTLE_MS is silently replaced on next use, keyed
+    // off its own age rather than nearness to expiry, so an actively-used session never hits the
+    // redirect-to-login path.
     fun renewIfStale(memberId: Uuid, issuedAt: Date?): String? {
         if (issuedAt == null || System.currentTimeMillis() - issuedAt.time < RENEWAL_THROTTLE_MS) {
             return null

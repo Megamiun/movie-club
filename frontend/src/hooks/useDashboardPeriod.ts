@@ -12,11 +12,9 @@ const monthEnd = (year: number, month: number) => `${year}-${pad(month)}-${pad(d
 const monthLabel = (year: number, month: number) =>
   new Date(year, month - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
 
-/** Generalizes `useYearTabs`'s URL-param-backed, default-to-current approach to the dashboard's richer period shape
- * (a bare month/year, or a grouped range of either) -- unlike that hook, this one resolves all the way down to a
- * plain `{from, to}` inclusive date range, since that's all `GET /clubs/{clubId}/dashboard` needs; every filter-
- * shape decision (specific month vs. grouped years, etc.) collapses before it ever reaches the API call. `replace:
- * true` on every change, same as `useYearTabs`, so filtering never pollutes browser history. */
+/** Same URL-param-backed, default-to-current approach as `useYearTabs`, generalized to the dashboard's richer
+ * period shapes and resolved down to a plain `{from, to}` range, since that's all the dashboard API needs. Uses
+ * `replace: true` on every change so filtering never pollutes browser history. */
 export function useDashboardPeriod() {
   const [searchParams, setSearchParams] = useSearchParams()
   const now = new Date()

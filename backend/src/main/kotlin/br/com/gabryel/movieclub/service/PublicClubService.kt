@@ -18,19 +18,13 @@ data class PublicMeetingsBundle(val members: List<PublicMember>, val meetings: L
 data class PublicWatchlistBundle(val members: List<PublicMember>, val entries: List<WatchlistEntryRow>)
 
 /** Owns every public/unauthenticated-view filtering rule, kept out of [ClubService]/[MeetingService]/
- * [WatchlistService] so none of those three grow public-only branches -- this is the one place that composes
- * them for an anonymous viewer, the same "cross-entity orchestration lives in a service, not a repository"
- * posture this codebase already uses elsewhere (see CLAUDE.md's Movie/Series sections).
+ * [WatchlistService] so none of those three grow public-only branches.
  *
- * Visibility rules (confirmed with the product owner, not guessed): every pick (movie/episode) a club watched is
- * always shown -- what the club watched is itself not private, only the per-member opinions about it are. A
- * member's own [ClubMembershipRow.reviewsPublic] = false hides that member's own rating/comment wherever it
- * appears, and -- when they're a pick's chooser -- their attribution to it (name/color badge on that pick), but
- * never the pick itself. [ClubMembershipRow.watchlistPublic] = false hides that member's whole watchlist section,
- * nothing partial (a watchlist entry has no equivalent "the item itself is public data" argument a meeting pick
- * does). A meeting's own `assignedMemberId` is dropped from the public response outright, never gated -- there's
- * no public member roster to justify surfacing it independent of any specific pick's own chooser/reviewer flags.
- * An episode pick with no linked series (so no chooser to check at all) keeps its reviews filtered the same way. */
+ * Visibility rules: every pick (movie/episode) a club watched is always shown -- only the per-member opinions
+ * about it are private. [ClubMembershipRow.reviewsPublic] = false hides that member's rating/comment, and their
+ * chooser attribution, but never the pick itself. [ClubMembershipRow.watchlistPublic] = false hides that member's
+ * whole watchlist section, nothing partial. A meeting's `assignedMemberId` is always dropped from the public
+ * response -- there's no public member roster to justify surfacing it. */
 class PublicClubService(
     private val clubService: ClubService,
     private val clubRepository: ClubRepository,
@@ -78,11 +72,9 @@ class PublicClubService(
     private fun filterEpisodePick(pick: MeetingEpisodePick, reviewsPublicByMember: Map<Uuid, Boolean>): MeetingEpisodePick =
         pick.copy(reviews = pick.reviews.filter { reviewsPublicByMember[it.memberId] == true })
 
-    /** Only adds a pick's chooser when they've opted their reviews public -- the pick (added via [filterMoviePick]/
-     * [filterEpisodePick] above) stays in the response either way, but an opted-out chooser must never resolve to
-     * a name/color via [resolveMembers], or their attribution would leak back in through the member lookup even
-     * though the pick itself no longer hides to enforce it. Reviewers are always safe to add as-is here -- their
-     * review rows were already filtered down to opted-in members before this runs. */
+    /** Only adds a pick's chooser when they've opted reviews public -- an opted-out chooser must never resolve to
+     * a name/color via [resolveMembers], or their attribution leaks back in despite the pick itself staying hidden.
+     * Reviewers are always safe to add as-is: their rows were already filtered to opted-in members. */
     private fun collectSurfacedMemberIds(
         meetings: List<MeetingWithPicks>,
         reviewsPublicByMember: Map<Uuid, Boolean>,

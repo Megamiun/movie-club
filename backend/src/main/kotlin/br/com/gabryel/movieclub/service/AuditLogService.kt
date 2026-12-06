@@ -4,19 +4,14 @@ import br.com.gabryel.movieclub.db.EntityType
 import br.com.gabryel.movieclub.db.repositories.EntityHistoryRepository
 import kotlin.uuid.Uuid
 
-/** Records who changed what, for four areas only -- reviews (Movie/Episode/Season/Series), meeting creation,
- * watchlist edits, and adding/removing media to a meeting. Deliberately not "any mutable entity": this is the
- * narrowed scope settled on after considering (and rejecting) both a broader instrumentation sweep and DB
- * triggers -- triggers would need `SET LOCAL`-style session-variable plumbing just to know who's acting, context
- * every service method here already has for free as `actingMemberId`, and would add a PL/pgSQL toolchain with no
- * other precedent in this codebase. [record] is fire-and-forget: a logging failure must never block the actual
- * operation it's describing, so every call is wrapped in [runCatching] here rather than left to each of the six
- * calling services to remember individually.
+/** Records who changed what, scoped to reviews, meeting creation, watchlist edits, and meeting media changes --
+ * not DB triggers, which would need session-variable plumbing to know who's acting when `actingMemberId` is
+ * already in scope here. [record] is fire-and-forget ([runCatching]): a logging failure must never block the
+ * operation it's describing.
  *
- * [oldValue]/[newValue] are small, flexible key-value snapshots (e.g. `{"optionId": "<uuid-or-null>"}`) rather
- * than a label pre-resolved at write time -- cheaper to write, and the map shape can grow a new key for a given
- * [EntityType]/`field` pair later without a schema migration. A create is `oldValue = null`; a delete is
- * `newValue = null`; an update sets both. */
+ * [oldValue]/[newValue] are small key-value snapshots (e.g. `{"optionId": "<uuid-or-null>"}`) rather than a
+ * pre-resolved label, so the shape can grow a new key later without a migration. A create has `oldValue = null`;
+ * a delete has `newValue = null`. */
 class AuditLogService(private val entityHistoryRepository: EntityHistoryRepository) {
     fun record(
         clubId: Uuid,

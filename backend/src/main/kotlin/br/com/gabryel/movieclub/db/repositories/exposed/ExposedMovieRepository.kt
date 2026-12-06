@@ -82,13 +82,9 @@ class ExposedMovieRepository : MovieRepository {
             .singleOrNull()
     }
 
-    /** Ordered by release date (TMDB's `release_date`, day-level precision -- `year` alone would tie on every
-     * same-year double feature), then original title, then [MeetingMovies.createdAt] as a last-resort tiebreak
-     * for full determinism -- without *some* explicit order, Postgres doesn't guarantee row order is stable
-     * across repeated queries, so the meetings table's movie order could silently shuffle between polls with
-     * nothing in the app itself having changed. Postgres' own default null ordering for `ASC` is NULLS LAST, so a
-     * movie with no `release_date` yet (never refreshed) sorts after every dated one rather than needing an
-     * explicit NULLS LAST clause. [EpisodeRepository]'s equivalent methods order by `airDate` the same way. */
+    /** Ordered by release date, then original title, then [MeetingMovies.createdAt] as a tiebreak -- without an
+     * explicit order Postgres doesn't guarantee stable row order across polls. An unreleased/unrefreshed movie
+     * (null `releaseDate`) sorts last via Postgres' default `ASC` NULLS LAST. */
     override fun listByMeeting(meetingId: Uuid): List<MovieRow> = transaction {
         joined()
             .selectAll()
@@ -99,10 +95,8 @@ class ExposedMovieRepository : MovieRepository {
             .map(::toRow)
     }
 
-    /** Batched form of [listByMeeting] -- see its doc for the release-date ordering. Ordering the flat result set
-     * (not also grouping by `meetingId` first) is enough: the caller (`MeetingService.loadPicks`) regroups this
-     * flat list with `groupBy { it.meetingId }`, which preserves encounter order within each group regardless of
-     * how meetings interleave in the flat list. */
+    /** Batched [listByMeeting] -- ordering the flat result is enough, since the caller's `groupBy { meetingId }`
+     * preserves encounter order within each group regardless of how meetings interleave in the flat list. */
     override fun listByMeetings(meetingIds: List<Uuid>): List<MovieRow> {
         if (meetingIds.isEmpty()) return emptyList()
         return transaction {
@@ -169,13 +163,10 @@ class ExposedMovieRepository : MovieRepository {
         }
     }
 
-    /** Not-yet-released rows (`releaseDate` after [today]) sort last regardless of everything else -- nothing to
-     * meaningfully refresh yet, so budget goes to an already-released row first. Among the rest, no-rating-first,
-     * then oldest-fetched-first: a never-fetched row (`metadataFetchedAt` null) sorts before everything else on
-     * either key (Postgres treats `NULL` as greater than any value in `ORDER BY ... ASC` by default, so
-     * `metadataFetchedAt` is sorted with nulls explicitly first here). [recentReleaseSince] bypasses the
-     * [staleBefore] cutoff entirely rather than tightening it -- a title released last week needs checking every
-     * night regardless of when it was last fetched, since its rating is still actively moving. */
+    /** Not-yet-released rows sort last; among the rest, no-rating-first then oldest-fetched-first (explicit
+     * NULLS FIRST, since Postgres' default `ASC` would push a never-fetched row last instead). [recentReleaseSince]
+     * bypasses the [staleBefore] cutoff entirely -- a recently-released title's rating is still actively moving,
+     * so it's checked every night regardless of when it was last fetched. */
     override fun findRefreshCandidates(
         limit: Int,
         today: LocalDate,
@@ -223,10 +214,8 @@ class ExposedMovieRepository : MovieRepository {
             }
     }
 
-    /** Deletes only this pick -- the shared global catalog row (and any reviews against it, now keyed by
-     * [br.com.gabryel.movieclub.db.repositories.dto.MovieRow.globalMovieId] rather than the pick, see
-     * [MemberMovieReviews]) is left alone, since other meetings/clubs may still reference it and reviews are no
-     * longer tied to this specific pick at all. */
+    /** Deletes only this pick -- the shared global catalog row (and its reviews, keyed by
+     * [MovieRow.globalMovieId] rather than the pick) is left alone for other meetings/clubs still referencing it. */
     override fun delete(movieId: Uuid) {
         transaction {
             MeetingMovies.deleteWhere { MeetingMovies.id eq movieId }
@@ -261,13 +250,9 @@ class ExposedMovieRepository : MovieRepository {
         findReview(movieId, memberId)!!
     }
 
-    /** Uses an atomic `INSERT ... ON CONFLICT` (Exposed's [upsert]) rather than a check-then-act `findReview` +
-     * `insert`/`update`, since the frontend now fires this and [updateReviewSentiment] as two independent,
-     * unsequenced requests (one per dropdown) -- a first-time rating of both fields in quick succession could
-     * otherwise have both transactions see "no review yet" and both attempt an `insert`, one losing to the
-     * composite `(movieId, memberId)` primary key. `onUpdate` only assigns [qualityOptionId], so an
-     * existing row's `sentimentOptionId`/`comment` are left untouched by the conflict path, same as the
-     * non-atomic version's targeted `update` was doing. */
+    /** Atomic `INSERT ... ON CONFLICT`, not check-then-act -- this and [updateReviewSentiment] fire as two
+     * independent, unsequenced requests, so a first-time rating of both fields could otherwise have both
+     * transactions see "no review yet" and race on the insert. `onUpdate` only touches [qualityOptionId]. */
     override fun updateReviewQuality(movieId: Uuid, memberId: Uuid, qualityOptionId: Uuid?): MovieReviewRow = transaction {
         MemberMovieReviews.upsert(
             MemberMovieReviews.movieId,
@@ -329,9 +314,8 @@ class ExposedMovieRepository : MovieRepository {
         }
     }
 
-    /** Finds the global catalog row for [imdbId], creating it from [metadata] if this is the first time any club
-     * has picked it; otherwise overwrites its TMDB data with [metadata] (harmless -- same `imdbId`, same canonical
-     * TMDB response either way) so a refresh started from any one pick keeps the shared row current. */
+    /** Creates the global catalog row for [imdbId] if no club has picked it yet, else overwrites it with
+     * [metadata] -- harmless, since every pick's refresh fetches the same canonical TMDB response. */
     private fun findOrCreateMovie(imdbId: String, metadata: TmdbMovieMetadata, mediaItemId: Uuid?): Uuid {
         val existing = Movies
             .selectAll()
@@ -391,9 +375,8 @@ class ExposedMovieRepository : MovieRepository {
     )
 }
 
-/** Shared by [ExposedMovieRepository.findOrCreateMovie] and [ExposedMovieRepository.updateTmdbMetadata] -- both set
- * the same TMDB-sourced fields on the global [Movies] row; `InsertStatement`/`UpdateStatement` both extend
- * `UpdateBuilder`, so one function works for either. */
+/** Shared by [ExposedMovieRepository.findOrCreateMovie] and [ExposedMovieRepository.updateTmdbMetadata] --
+ * `InsertStatement`/`UpdateStatement` both extend `UpdateBuilder`, so one function covers either. */
 private fun UpdateBuilder<*>.applyTmdbMetadata(metadata: TmdbMovieMetadata, mediaItemId: Uuid?) {
     this[Movies.tmdbId] = metadata.tmdbId
     this[Movies.originalTitle] = metadata.originalTitle

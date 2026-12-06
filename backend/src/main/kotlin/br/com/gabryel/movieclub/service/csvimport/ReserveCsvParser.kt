@@ -14,17 +14,11 @@ data class ReserveCsvRow(
     val title: String,
 )
 
-/**
- * Parses `Movie Club - Reserve.csv`. Unlike the other two files, ownership here is by fixed COLUMN POSITION, not
- * a `Choice` cell: a 2-row merged header (`Movies,,Series,` then `Person A,Person B,Person A,Person B`) defines 4 ragged
- * columns, each just a bare title per line -- no IMDB id, no notes, no date. Blank cells are simply "no entry" for
- * that member at that row, not an error.
- */
+/** Parses `Movie Club - Reserve.csv`. Unlike the other two files, ownership here is by fixed COLUMN POSITION, not
+ * a `Choice` cell: a 2-row merged header (`Movies,,Series,` then `Person A,Person B,Person A,Person B`) defines 4
+ * ragged columns, each just a bare title per line. Blank cells are simply "no entry" for that member, not an error. */
 object ReserveCsvParser {
     fun parse(input: InputStream): List<ReserveCsvRow> {
-        // No header configuration here on purpose: the file's first two rows are a 2-row MERGED header
-        // ("Movies,,Series," then "Person A,Person B,Person A,Person B"), not the single-header-row shape
-        // CSVFormat's header support expects. Every row, including those two, is read purely by position.
         val records = CSVFormat.DEFAULT.parse(InputStreamReader(input, Charsets.UTF_8)).records
         require(records.size >= 2) { "Reserve CSV must have a 2-row merged header" }
 

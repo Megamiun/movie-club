@@ -17,19 +17,16 @@ import br.com.gabryel.movieclub.exception.NotFoundException
 import kotlinx.datetime.LocalDate
 import kotlin.uuid.Uuid
 
-/** Pairs a pick with every member's review of it (like the spreadsheet's one column per person) -- reviews are
- * already club-visible elsewhere (e.g. [br.com.gabryel.movieclub.service.MovieService.listReviews]), so there's no
- * access-control reason to filter this down to just the acting member. */
+/** Pairs a pick with every member's review of it -- reviews are already club-visible elsewhere, so no need to
+ * filter this down to just the acting member. */
 data class MeetingMoviePick(val movie: MovieRow, val reviews: List<MovieReviewRow>)
 
-/** [series] is the acting club's own pick of the episode's parent series (full row, same shape a Series page would
- * show -- title, year, genre, country, rating, etc.), not just a title, so the meetings list can show as much about
- * the series as it does about a movie pick. Null if the club doesn't actually follow that series. */
+/** [series] is the acting club's own pick of the episode's parent series (full row, not just a title), so the
+ * meetings list can show as much about it as a movie pick. Null if the club doesn't follow that series. */
 data class MeetingEpisodePick(val episode: EpisodeRow, val reviews: List<EpisodeReviewRow>, val series: SeriesRow?)
 
-/** [listMeetings]/[getMeeting] compose the bare [MeetingRow] with its picks so the meetings list can show what was
- * watched without a separate round trip per meeting -- the other mutation endpoints (postpone/swap/merge/delete)
- * don't need this and keep returning a bare [MeetingRow]. */
+/** [listMeetings]/[getMeeting] compose the bare [MeetingRow] with its picks; the mutation endpoints
+ * (postpone/swap/merge/delete) don't need this and keep returning a bare [MeetingRow]. */
 data class MeetingWithPicks(
     val id: Uuid,
     val clubId: Uuid,
@@ -126,21 +123,17 @@ class MeetingService(
         return meeting
     }
 
-    /** Batch-loads every pick (+ reviews, + each episode's parent series) for [meetings] in a small fixed number
-     * of queries, instead of the previous one-query-per-meeting-then-one-per-pick walk (an N+1 that used to turn
-     * a single `GET /clubs/{clubId}/meetings` -- polled every 10s by the Meetings page -- into roughly
-     * `O(meetings + movies + episodes×3)` round-trips). Used by both [listMeetings] (a club's whole history) and
-     * [getMeeting] (a list of one), so there's one code path either way. `internal`, not `private`, so
-     * [PublicClubService] can reuse the same batching for the public meetings view instead of duplicating it. */
+    /** Batch-loads every pick (+ reviews, + each episode's parent series) for [meetings] in a fixed number of
+     * queries instead of one-per-meeting-then-one-per-pick. Shared by [listMeetings] and [getMeeting]. `internal`,
+     * not `private`, so [PublicClubService] can reuse the same batching. */
     internal fun loadPicks(meetings: List<MeetingRow>): List<MeetingWithPicks> {
         if (meetings.isEmpty()) return emptyList()
         val meetingIds = meetings.map { it.id }
 
         val moviesByMeeting = movieRepository.listByMeetings(meetingIds).groupBy { it.meetingId }
         val allMovies = moviesByMeeting.values.flatten()
-        // .distinct() matters here: two picks in this batch (a rewatch across meetings, or the same member's pick
-        // in a different club) can share a globalMovieId -- both correctly resolve to the same review rows below,
-        // reviews being keyed per member per global movie now, not per pick (see MovieRow.globalMovieId's doc).
+        // .distinct() matters: two picks in this batch (a rewatch, or the same movie in another club) can share a
+        // globalMovieId -- reviews are keyed per member per global movie, not per pick.
         val globalMovieIds = allMovies.map { it.globalMovieId }.distinct()
         val movieReviewsByMovie = movieRepository.listReviewsByMovies(globalMovieIds).groupBy { it.movieId }
 
@@ -148,8 +141,7 @@ class MeetingService(
         val allEpisodes = episodesByMeeting.values.flatten()
         val episodeReviewsByEpisode = episodeRepository.listReviewsByEpisodes(allEpisodes.map { it.id }).groupBy { it.episodeId }
         val seriesImdbIdByEpisode = episodeRepository.findSeriesImdbIds(allEpisodes.map { it.id })
-        // Every meeting here belongs to the same club (listByClub's own scoping, or getMeeting's single-meeting
-        // list) -- safe to read it off the first one now that the empty-list guard above has already returned.
+        // Every meeting here belongs to the same club -- safe to read off the first one.
         val clubId = meetings.first().clubId
         val seriesByImdbId = seriesRepository
             .findByClubAndImdbIds(clubId, seriesImdbIdByEpisode.values.distinct())
@@ -161,8 +153,7 @@ class MeetingService(
                 clubId = meeting.clubId,
                 date = meeting.date,
                 assignedMemberId = meeting.assignedMemberId,
-                // Already release-date ordered by the repository (ExposedMovieRepository.listByMeetings) --
-                // moviesByMeeting's groupBy preserves that order within each meeting, no re-sort needed here.
+                // Already release-date ordered by the repository; groupBy preserves that order, no re-sort needed.
                 movies = moviesByMeeting[meeting.id].orEmpty().map {
                     MeetingMoviePick(it, movieReviewsByMovie[it.globalMovieId].orEmpty())
                 },

@@ -1,5 +1,5 @@
-/** Rating option colors range from pale pastels to solid/dark hues (see samples/img_1.png, img_2.png) -- a single
- * hardcoded text color would be unreadable on one end or the other, so pick white/dark text by relative luminance. */
+/** Rating option colors range from pale pastels to solid/dark hues, so pick white/dark text by relative luminance
+ * rather than a single hardcoded choice. */
 export function contrastTextColor(hex: string): string {
   const r = parseInt(hex.slice(1, 3), 16)
   const g = parseInt(hex.slice(3, 5), 16)

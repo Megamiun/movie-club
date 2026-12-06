@@ -19,10 +19,8 @@ data class OmdbResponse(
 )
 
 /** One episode entry from OMDb's `Season` listing (`?i={seriesImdbId}&Season={n}`) -- OMDb's own `Episode` number
- * reflects IMDB's canonical numbering, which some shows' TMDB entries number differently (e.g. by original
- * broadcast order instead of the internationally-known release/session order -- see [SeriesService][
- * br.com.gabryel.movieclub.service.SeriesService.importSeasonsAndEpisodes] for how this is used to correct TMDB's
- * own episode numbers). */
+ * reflects IMDB's canonical numbering, which some shows' TMDB entries number differently. See
+ * [br.com.gabryel.movieclub.service.SeriesService.importSeasonsAndEpisodes] for how this corrects TMDB's numbers. */
 @Serializable
 data class OmdbSeasonEpisode(
     @SerialName("Title") val title: String,
@@ -41,14 +39,11 @@ private data class OmdbSeasonResponse(
 
 private const val BASE_URL = "https://www.omdbapi.com/"
 
-/** Best-effort lookup of IMDB's own rating/episode data by imdb id -- OMDb is the only free source for that
- * number, since TMDB's API only ever exposes its own `vote_average`. No-ops (returns null) when [apiKey] is blank
- * rather than throwing, since -- unlike TMDB -- OMDb access always requires a registered key, and a missing one
- * shouldn't block every movie/series add or refresh. A network failure, timeout, or non-2xx OMDb response is caught
- * here too, for the same reason -- callers never wrap this call themselves (see Movie/Series/Watchlist/
- * EpisodeService), so the "never blocks" guarantee has to live in the client itself rather than being every
- * caller's responsibility. [engine] defaults to a real CIO engine but is overridable so tests can substitute a
- * `MockEngine`, same reason as [br.com.gabryel.movieclub.service.tmdb.TmdbClient]'s own [engine] parameter. */
+/** Best-effort lookup of IMDB's rating/episode data by imdb id -- OMDb is the only free source for it, since
+ * TMDB's API only exposes its own `vote_average`. No-ops (returns null) on a blank [apiKey], network failure,
+ * timeout, or non-2xx response, since a missing key or hiccup must never block a movie/series add or refresh --
+ * callers never wrap this call themselves, so the "never blocks" guarantee lives in the client itself. [engine]
+ * defaults to a real CIO engine but is overridable so tests can substitute a `MockEngine`. */
 class OmdbClient(private val apiKey: String, engine: HttpClientEngine = CIO.create()) {
     private val http = HttpClient(engine) {
         install(ContentNegotiation) {
@@ -68,9 +63,8 @@ class OmdbClient(private val apiKey: String, engine: HttpClientEngine = CIO.crea
         }.getOrNull()
     }
 
-    /** OMDb's own episode list for one season of [imdbId] (a series), or null if it has nothing usable (blank
-     * [apiKey], network failure, or a season/series OMDb doesn't know about) -- callers fall back to their own
-     * default numbering in that case, same "never blocks" contract as [getImdbRating]. */
+    /** OMDb's episode list for one season of [imdbId], or null if it has nothing usable -- callers fall back to
+     * their own default numbering, same "never blocks" contract as [getImdbRating]. */
     suspend fun getSeasonEpisodes(imdbId: String, seasonNumber: Int): List<OmdbSeasonEpisode>? {
         if (apiKey.isBlank()) return null
 

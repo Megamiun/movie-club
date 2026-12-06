@@ -6,12 +6,10 @@ import java.math.BigDecimal
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
-/** The externally-visible "movie" -- a flattened join of the global `Movies` catalog row (TMDB data, shared by
- * every club that's picked this `imdbId`) and the per-meeting `MeetingMovies` pick row (`chosenById`/`customTitle`/
- * `displayTitlePreference`/`watchLink`). [id] is the pick's id, not the catalog row's -- that's what routes key
- * off, so the same movie picked at two different meetings gets two different [MovieRow]s. [globalMovieId] is the
- * catalog row's own id (mirrors [SeriesRow.globalSeriesId]) -- reviews key off *this*, not [id], since a rating
- * is per member per global movie, shared across every pick of it (any meeting, any club), not per pick. */
+/** Flattened join of the global `Movies` catalog row and the per-meeting `MeetingMovies` pick row. [id] is the
+ * pick's id (what routes key off), not the catalog row's -- the same movie picked at two meetings yields two
+ * [MovieRow]s. [globalMovieId] is the catalog row's id (mirrors [SeriesRow.globalSeriesId]); reviews key off
+ * *this*, since a rating is per member per global movie, not per pick. */
 data class MovieRow(
     val id: Uuid,
     val globalMovieId: Uuid,
@@ -42,8 +40,8 @@ data class MovieRow(
 )
 
 /** [movieId] is the *global* catalog row's id ([MovieRow.globalMovieId]), not a pick's id -- one review per
- * member per global movie, shared across every pick of it (any meeting, any club), the same "per global entity,
- * not per club-pick" posture [SeriesReviewRow]/[SeasonReviewRow]/[EpisodeReviewRow] already have. */
+ * member per global movie, shared across every pick, same posture as [SeriesReviewRow]/[SeasonReviewRow]/
+ * [EpisodeReviewRow]. */
 data class MovieReviewRow(
     val movieId: Uuid,
     val memberId: Uuid,
@@ -52,13 +50,10 @@ data class MovieReviewRow(
     val comment: String? = null,
 )
 
-/** Every non-user-entered field the global `movies` catalog row stores -- always constructed as a whole (even when
- * some fields are null, e.g. a CSV-imported row before its TMDB refresh succeeds), never assembled field by field
- * at the call site. See [br.com.gabryel.movieclub.service.tmdb.TmdbMovieDetails.toMetadata] for how TMDB's
- * response becomes one. [imdbRating] is the one field here NOT sourced from TMDB -- TMDB's API has no IMDB rating,
- * so it's fetched separately from OMDb (see [br.com.gabryel.movieclub.service.omdb.OmdbClient]) and merged in
- * alongside the rest before this reaches the repository.
- */
+/** Non-user-entered fields the global `movies` catalog row stores. See
+ * [br.com.gabryel.movieclub.service.tmdb.TmdbMovieDetails.toMetadata]. [imdbRating] is the one field NOT sourced
+ * from TMDB -- TMDB has no IMDB rating, so it's fetched from OMDb and merged in before this reaches the
+ * repository. */
 data class TmdbMovieMetadata(
     val tmdbId: String? = null,
     val originalTitle: String,

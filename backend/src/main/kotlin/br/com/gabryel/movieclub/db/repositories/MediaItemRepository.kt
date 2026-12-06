@@ -6,10 +6,9 @@ import java.math.BigDecimal
 import kotlin.uuid.Uuid
 
 interface MediaItemRepository {
-    /** Finds the [MediaItemRow] for [imdbId] if one already exists (from any type, any caller), refreshing it with
-     * the given fields; otherwise creates it. Mirrors the Movie/Series catalog's own find-or-create-by-`imdbId`
-     * pattern -- same `imdbId`, same canonical TMDB response either way, so overwriting on a repeat call is
-     * harmless. */
+    /** Finds the [MediaItemRow] for [imdbId] if one already exists (from any type, any caller), refreshing it
+     * with the given fields; otherwise creates it. Overwriting on a repeat call is harmless since the same
+     * `imdbId` always yields the same canonical TMDB response. */
     fun findOrCreate(
         type: MediaItemType,
         imdbId: String,
@@ -22,8 +21,7 @@ interface MediaItemRepository {
 
     fun findById(id: Uuid): MediaItemRow?
 
-    /** Every MediaItem site-wide, regardless of which club(s) reference it -- used by the site-admin panel to show
-     * every movie/series ever imported via TMDB in one list, since MediaItem is already the one place both types
-     * are deduplicated to a single row (see [br.com.gabryel.movieclub.db.tables.MediaItems]). */
+    /** Every MediaItem site-wide -- used by the site-admin panel, since MediaItem is already the one place both
+     * Movie and Series are deduplicated to a single row. */
     fun listAll(): List<MediaItemRow>
 }

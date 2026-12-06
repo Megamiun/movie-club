@@ -40,11 +40,9 @@ class EpisodeService(
     private val mediaItemRepository: MediaItemRepository,
     private val auditLogService: AuditLogService,
 ) {
-    /** Unlike [br.com.gabryel.movieclub.service.MovieService.addMovie]/`SeriesService.addSeries`, TMDB enrichment
-     * here is always best-effort: an episode has no id of its own to look up by, only the parent series' `tmdbId`
-     * (which may not exist yet if the series hasn't been matched), so a lookup failure never blocks creation.
-     * [meetingId], if given, is assigned via [EpisodeRepository.assignToMeeting] right away -- a convenience for
-     * the common "add and schedule in one step" case (e.g. CSV import). */
+    /** Unlike [MovieService.addMovie]/`SeriesService.addSeries`, TMDB enrichment here is always best-effort: an
+     * episode has no id of its own to look up by, only the parent series' `tmdbId`, so a lookup failure never
+     * blocks creation. [meetingId], if given, is assigned right away -- "add and schedule in one step" (CSV import). */
     suspend fun addEpisode(
         seasonId: Uuid,
         actingMemberId: Uuid,
@@ -58,10 +56,8 @@ class EpisodeService(
         return runCatching { refreshMetadata(episode.id, actingMemberId) }.getOrDefault(episode)
     }
 
-    /** Manual/explicit refresh -- unlike [addEpisode]'s best-effort enrichment, this throws when the series has no
-     * `tmdbId` yet or TMDB has no matching episode, so callers who explicitly ask for a refresh learn why it failed.
-     * Just the club-membership access check; the actual fetch-and-persist logic lives in [refreshCatalogMetadata],
-     * shared with callers that have no club member to check against. */
+    /** Manual/explicit refresh -- unlike [addEpisode]'s best-effort enrichment, this throws on a TMDB miss so the
+     * caller learns why it failed. Just the access check; the fetch-and-persist logic lives in [refreshCatalogMetadata]. */
     suspend fun refreshMetadata(episodeId: Uuid, actingMemberId: Uuid): EpisodeRow {
         val episode = episodeRepository.findById(episodeId) ?: throw NotFoundException("Episode not found")
         requireClubSeriesForMember(season(episode.seasonId).seriesId, actingMemberId)
@@ -69,13 +65,9 @@ class EpisodeService(
     }
 
     /** Same fetch as [refreshMetadata], minus the club-membership check -- used by `MediaItemService`'s
-     * consolidated refresh endpoint and the nightly metadata-refresh job (`MetadataRefreshJob`), neither of which
-     * has an acting club member to check against (see [br.com.gabryel.movieclub.db.repositories.dto.MediaItemRow]/
-     * a stale-catalog scan, neither scoped to one club). Resolves the parent series by its *global* id
-     * ([SeriesRepository.findGlobalCatalogById]) instead of through a club pick, for the same reason. Also links
-     * the episode's own MediaItem (Movie/Series always have, Episode never did until now -- see CLAUDE.md's
-     * MediaItem section) once TMDB resolves an `imdb_id` for it; before that, there's nothing to key a MediaItem
-     * on, so linking stays skipped exactly like [addEpisode]'s existing best-effort enrichment already tolerates. */
+     * consolidated refresh endpoint and `MetadataRefreshJob`, neither of which has a club member to check against.
+     * Resolves the parent series by its *global* id for the same reason. Also links the episode's own MediaItem
+     * once TMDB resolves an `imdb_id`; before that there's nothing to key one on, so linking stays skipped. */
     suspend fun refreshCatalogMetadata(episodeId: Uuid): EpisodeRow {
         val episode = episodeRepository.findById(episodeId) ?: throw NotFoundException("Episode not found")
         val season = season(episode.seasonId)
@@ -84,12 +76,9 @@ class EpisodeService(
         val tmdbId = series.tmdbId?.toIntOrNull()
             ?: throw BadRequestException("Series has not been matched to TMDB yet")
 
-        // episode.number can be OMDb's corrected number rather than TMDB's own (see
-        // SeriesService.importSeasonsAndEpisodes) -- once the episode's own imdb_id is known, resolve TMDB's own
-        // (season, episode) location for it directly instead of trusting the stored number as a TMDB path segment,
-        // since the two numbering schemes can disagree for the same episode. Before the imdb_id is known yet (a
-        // fresh episode OMDb had no data for), season.number/episode.number is still the only thing to go on --
-        // same as before this existed, and correct for the common case where TMDB's own numbering was used as-is.
+        // episode.number can be OMDb's corrected number rather than TMDB's own (see importSeasonsAndEpisodes) --
+        // once imdb_id is known, resolve TMDB's own (season, episode) location directly instead of trusting the
+        // stored number as a TMDB path segment. Falls back to season.number/episode.number when imdb_id isn't known yet.
         val (tmdbSeasonNumber, tmdbEpisodeNumber) = episode.imdbId?.let { imdbId ->
             val found = tmdbClient.findEpisodeByImdbId(imdbId)
                 ?: throw BadRequestException("Could not find TMDB metadata for $imdbId")
@@ -106,8 +95,7 @@ class EpisodeService(
         return episodeRepository.updateTmdbMetadata(episodeId, metadata, mediaItem?.id)
     }
 
-    /** Same best-effort IMDB-id-via-TMDB-person-lookup pattern as
-     * [br.com.gabryel.movieclub.service.MovieService.resolveDirectorPersonId]. */
+    /** Same best-effort IMDB-id-via-TMDB-person-lookup pattern as [MovieService.resolveDirectorPersonId]. */
     private suspend fun resolveDirectorPersonId(directorName: String?, directorTmdbId: Int?): Uuid? {
         if (directorName == null) return null
         val directorImdbId = directorTmdbId?.let { runCatching { tmdbClient.getPersonExternalIds(it).imdbId }.getOrNull() }
@@ -166,16 +154,10 @@ class EpisodeService(
         return episodeRepository.searchByClub(clubId, query.trim())
     }
 
-    /** One suggestion per series the club follows -- the earliest episode of that series it hasn't scheduled to
-     * any meeting yet (see [EpisodeRepository.findNextUnscheduled]). Series with nothing left to suggest (every
-     * known episode already scheduled, or none imported yet) are silently skipped rather than erroring, since this
-     * is a convenience prompt, not something the caller picks a series for up front.
-     *
-     * Also skips a series that's no longer running (TMDB `status` "Ended"/"Canceled") unless the club is actively
-     * watchlisting it -- an ended show with nothing new coming isn't worth nudging towards continuing, but a club
-     * that's deliberately queued it up to catch up on clearly still wants the suggestion. A series with no `status`
-     * yet (not refreshed since this field was added) is treated as still running rather than filtered out, since
-     * "unknown" shouldn't silently hide an otherwise-valid suggestion. */
+    /** One suggestion per series the club follows -- its earliest unscheduled episode ([EpisodeRepository.findNextUnscheduled]).
+     * A series with nothing left to suggest is silently skipped, not an error. Also skips a no-longer-running
+     * series (TMDB `status` "Ended"/"Canceled") unless the club is actively watchlisting it; an unrefreshed series
+     * with no `status` yet is treated as still running. */
     fun listNextSuggestions(clubId: Uuid, actingMemberId: Uuid): List<EpisodeSearchRow> {
         clubService.requireMembership(clubId, actingMemberId)
         return seriesRepository.listByClub(clubId).mapNotNull { series ->
@@ -215,12 +197,9 @@ class EpisodeService(
         return updated
     }
 
-    /** Sets only the quality rating, leaving sentiment/comment untouched -- see
-     * [EpisodeRepository.updateReviewQuality] for why this is safe against a concurrent [rateSentiment] call on
-     * the same review, unlike [rate], which always overwrites all three fields together. [targetMemberId]
-     * (defaults to [actingMemberId]) is deliberately not restricted to the acting member -- same "any club member
-     * may correct any other member's quality/sentiment pick" posture as [MovieService.rateQuality]. [rate]
-     * (comment-inclusive) is *not* given the same parameter -- that's what keeps comments self-only. */
+    /** Sets only the quality rating, leaving sentiment/comment untouched -- see [EpisodeRepository.updateReviewQuality]
+     * for why this is safe against a concurrent [rateSentiment] call. [targetMemberId] isn't restricted to the
+     * acting member, same posture as [MovieService.rateQuality]; [rate] has no such parameter, keeping comments self-only. */
     fun rateQuality(
         episodeId: Uuid,
         actingMemberId: Uuid,
@@ -252,9 +231,7 @@ class EpisodeService(
         return updated
     }
 
-    /** Logs one history row per review field that actually changed -- see
-     * [br.com.gabryel.movieclub.service.MovieService.logReviewChanges]'s doc for the full rationale (best-effort
-     * read-before-write purely for history, atomicity of the actual write is untouched). */
+    /** Logs one history row per review field that actually changed -- see [MovieService.logReviewChanges]. */
     private fun logReviewChanges(
         clubId: Uuid,
         episodeId: Uuid,
@@ -301,8 +278,7 @@ class EpisodeService(
         }
     }
 
-    /** The acting member's own review -- an all-null placeholder (never a 404/absent response) when they haven't
-     * rated yet, so the frontend can always render a review-shaped object and pre-fill its rating form. */
+    /** The acting member's own review -- an all-null placeholder, never a 404, when they haven't rated yet. */
     fun findReview(episodeId: Uuid, actingMemberId: Uuid): EpisodeReviewRow {
         requireEpisodeClub(episodeId, actingMemberId)
         return episodeRepository.findReview(episodeId, actingMemberId) ?: EpisodeReviewRow(episodeId, actingMemberId)
@@ -319,8 +295,7 @@ class EpisodeService(
     private fun requireMeeting(meetingId: Uuid) =
         meetingRepository.findById(meetingId) ?: throw NotFoundException("Meeting not found")
 
-    /** Season has no club of its own -- it's shared across every club following the series -- so access is derived
-     * by finding the acting member's own club's pick of the parent series. */
+    /** Season has no club of its own -- access is derived from the acting member's own club pick of the series. */
     private fun requireClubSeriesForSeason(seasonId: Uuid, actingMemberId: Uuid): SeriesRow =
         requireClubSeriesForMember(season(seasonId).seriesId, actingMemberId)
 

@@ -55,9 +55,8 @@ class MemberService(
         return member
     }
 
-    /** Self-service only, unlike a club's per-membership `color` (which any club admin can also edit) -- a photo
-     * is a global Member fact, not scoped to any one club, so there's no natural "which club's admin" to extend
-     * edit rights to the way there is for color. */
+    /** Self-service only, unlike a club's per-membership `color` -- a photo is a global Member fact, not scoped
+     * to any one club, so there's no "which club's admin" to extend edit rights to. */
     fun uploadPhoto(memberId: Uuid, actingMemberId: Uuid, bytes: ByteArray, contentType: String): RegisteredMember {
         if (memberId != actingMemberId) throw ForbiddenException("Only the member themselves can change their own photo")
         if (contentType !in ALLOWED_PHOTO_CONTENT_TYPES) throw BadRequestException("Unsupported image type: $contentType")

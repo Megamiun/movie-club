@@ -282,10 +282,8 @@ class ImportServiceTest {
     @Test
     fun `importSeries finds a legacy mis-numbered episode by title instead of warning it's not found`(): Unit =
         runBlocking {
-            // The CSV's own canonical number for "Gateway Shuffle" is 4, but this series was bulk-imported before
-            // OMDb-sourced numbering existed (SeriesService.importSeasonsAndEpisodes never renumbers an existing
-            // row), so it's still sitting in the DB under TMDB's old number (14). A number-only lookup would
-            // report this row as missing even though the episode is right there under a different number.
+            // "Gateway Shuffle" is number 4 in the CSV, but was bulk-imported before OMDb numbering existed, so
+            // it still sits in the DB under TMDB's old number (14). A number-only lookup would miss it.
             val csv = "Choice,Movie,When?,Person A's Rating,Person A - Liked?,Person B's Rating,Person B - Liked?,IMDB Id\n" +
                 "A,Cowboy Bebop,,,,,,tt0213338\n" +
                 ",Season 1,,,,,,\n" +

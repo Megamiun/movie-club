@@ -21,19 +21,17 @@ import { episodeCode } from '../utils/episode'
 import { ratingLabel } from '../utils/rating'
 import { resolveTitle } from '../utils/title'
 
-/** Read-only counterpart to `MeetingsPage` -- same year-tab grouping, but no per-member rating grid (the member
- * set a given pick shows can vary pick-to-pick here, since each is independently filtered by that member's own
- * `reviewsPublic` flag, unlike the authenticated table's fixed one-column-per-club-member layout), no drag-and-
- * drop, no editing. Deliberately a fresh, simpler component rather than a stripped-down `MeetingsPage` -- that
- * page's internals (optimistic rating saves, dnd-kit) have no public-view use and dragging them along would only
- * add risk to an unauthenticated surface. */
+/** Read-only counterpart to `MeetingsPage` -- same year-tab grouping, but no per-member rating grid (each pick's
+ * visible members varies by their own `reviewsPublic` flag, unlike the authenticated table's fixed columns), no
+ * drag-and-drop, no editing. A fresh component rather than a stripped-down `MeetingsPage`, since that page's
+ * internals (optimistic saves, dnd-kit) have no public-view use. */
 export function PublicMeetingsPage() {
   const { club } = useOutletContext<PublicClubOutletContext>()
   const { data: bundle, loading, error, silentReload } = useAsync(() => publicApi.getMeetings(club.id), [club.id])
   useSmartPolling(silentReload, 5_000)
   const { dateStyle } = useDateDisplay()
-  // Plain component state, not localStorage-persisted like the authenticated pages' equivalent toggle -- this is
-  // an anonymous, possibly-shared browser, so there's no single viewer's preference to remember across visits.
+  // Not localStorage-persisted like the authenticated pages' equivalent -- an anonymous, possibly-shared
+  // browser has no single viewer's preference to remember.
   const [typeFilters, setTypeFilters] = useState({ showMovies: true, showEpisodes: false })
 
   const meetings = bundle?.meetings ?? []
@@ -124,12 +122,9 @@ function ReviewChips({ reviews, members, scales }: { reviews: { memberId: string
   )
 }
 
-/** Year/director/runtime/genre/country/rating line shared by [PublicMoviePickRow]/[PublicEpisodePickRow] -- same
- * fields as the private Meetings table's own columns, built from the exact same shared utilities/components
- * (`formatDuration`, `CountryFlags`, `TruncatedList`, `ratingLabel`) so formatting can never drift between the
- * two surfaces, just arranged as one flowing line instead of fixed table columns. A field is omitted entirely
- * (not shown as "—") when absent -- unlike the table, this isn't a fixed grid where every cell needs *something*
- * to keep columns aligned. */
+/** Shared by [PublicMoviePickRow]/[PublicEpisodePickRow] -- same fields and formatting utilities as the private
+ * Meetings table's columns, just flowing as one line instead of a fixed grid, so an absent field is omitted
+ * entirely rather than shown as "—". */
 function PickMetaLine({
   year,
   director,

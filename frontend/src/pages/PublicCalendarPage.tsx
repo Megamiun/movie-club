@@ -47,11 +47,8 @@ function cardsFor(meeting: PublicMeeting, club: PublicClubOutletContext['club'],
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' })
 
-/** Read-only counterpart to `CalendarPage` -- same poster-grid math (`balancedColumns`/`chunkRows`, extracted to
- * `utils/posterGrid.ts` for exactly this reuse) and the same movies/episodes toggle (`MediaTypeFilterButtons`,
- * movies-only by default), not persisted to `localStorage` the way the authenticated page's is -- there's no
- * single viewer to remember a preference for on a shared/anonymous public link. No share-image export here,
- * out of scope for the public view. */
+/** Read-only counterpart to `CalendarPage` -- same poster-grid math and movies/episodes toggle, but not
+ * localStorage-persisted (anonymous public link, no single viewer) and no share-image export. */
 export function PublicCalendarPage() {
   const { club } = useOutletContext<PublicClubOutletContext>()
   const { data: bundle, loading, error, silentReload } = useAsync(() => publicApi.getMeetings(club.id), [club.id])

@@ -33,12 +33,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
-/**
- * Verifies the nested-transaction assumption ClubService.createClub relies on: the service opens one
- * outer `transaction {}` and repository calls join it, so a failure partway through must leave nothing
- * committed. Every other test in this codebase mocks its repositories; this one deliberately talks to a
- * real (fresh, throwaway) Postgres because that assumption can't be verified with mocks.
- */
+/** Verifies the nested-transaction assumption ClubService.createClub relies on -- the outer `transaction {}`
+ * must roll back nothing committed on a partial failure. Needs a real Postgres; mocks can't verify this. */
 class ClubRepositoryIntegrationTest {
     private val clubRepository = ExposedClubRepository()
     private val insertedMemberIds = mutableListOf<Uuid>()

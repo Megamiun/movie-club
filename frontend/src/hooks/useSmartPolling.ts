@@ -1,10 +1,7 @@
 import { useEffect, useRef } from 'react'
 
-/**
- * Periodically invokes [onPoll] every [intervalMs] (defaulting to 7.5 seconds), but automatically pauses
- * polling when the browser tab is hidden or inactive (`document.hidden`), and immediately triggers a fresh
- * poll as soon as the user returns to the tab.
- */
+/** Invokes [onPoll] every [intervalMs] (default 7.5s), pausing while the tab is hidden and firing immediately
+ * on return. */
 export function useSmartPolling(onPoll: () => void, intervalMs: number = 7500) {
   const savedOnPoll = useRef(onPoll)
 

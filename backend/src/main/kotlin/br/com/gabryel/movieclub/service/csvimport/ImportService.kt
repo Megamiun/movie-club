@@ -90,8 +90,7 @@ class ImportService(
             )
 
             group.forEach { row ->
-                // no IMDB id: either a bare skeleton row (nothing chosen yet) or a pick not yet identified --
-                // either way movies.imdb_id is required, so there's nothing to create
+                // No IMDB id means nothing chosen/identified yet -- movies.imdb_id is required, so skip.
                 val imdbId = row.imdbId ?: return@forEach
                 val chosenById = initialToMember[row.choiceInitial]
                 if (chosenById == null) {
@@ -105,8 +104,7 @@ class ImportService(
                     existing
                 } else {
                     created++
-                    // originalTitle is NOT NULL, but nothing here can supply it -- the best-effort refresh below
-                    // fetches everything (title included) from TMDB, so this is only a placeholder until then
+                    // originalTitle is NOT NULL but unknown yet -- just a placeholder until the TMDB refresh below fills it in.
                     val placeholderMetadata = TmdbMovieMetadata(
                         originalTitle = imdbId,
                         translations = emptyList(),
@@ -127,7 +125,7 @@ class ImportService(
                     warnings,
                     row.rowNumber,
                 ) { memberId, quality, sentiment ->
-                    // Reviews are keyed by the *global* movie, not the pick -- see MovieRow.globalMovieId's doc.
+                    // Keyed by the global movie, not the pick -- see MovieRow.globalMovieId.
                     movieRepository.upsertReview(movie.globalMovieId, memberId, quality, sentiment)
                 }
             }
@@ -162,8 +160,7 @@ class ImportService(
             val header = block.header
             val imdbId = header.imdbId
             if (imdbId == null) {
-                // Series.csv has no IMDB Id column yet; series.imdb_id is NOT NULL (same rule as movies), so this
-                // whole series is skipped until the user adds the column and re-runs the import.
+                // series.imdb_id is NOT NULL -- skip until the CSV has an IMDB Id column to read.
                 skipped.add(
                     ImportRowIssue(
                         header.rowNumber,
@@ -208,10 +205,9 @@ class ImportService(
                 seriesRepository.upsertReview(series.globalSeriesId, memberId, quality, sentiment)
             }
 
-            // Best effort: pulls the entire season/episode catalog for this series from TMDB up front, so CSV rows
-            // below are matched against real (season, episode) numbers instead of defining the catalog themselves.
-            // If TMDB matching fails (series not found, etc.), fall back to creating seasons/episodes from the CSV
-            // alone, exactly as before this existed.
+            // Best effort: pulls the full season/episode catalog from TMDB first, so CSV rows below match real
+            // (season, episode) numbers instead of defining the catalog themselves. Falls back to creating
+            // seasons/episodes straight from the CSV if TMDB matching fails.
             val bulkImported = runCatching { seriesService.importSeasonsAndEpisodes(series.id, actingMemberId) }
                 .onSuccess { created += it }
                 .onFailure {
@@ -249,11 +245,9 @@ class ImportService(
 
                 seasonBlock.episodes.forEach episodeRow@{ episodeRow ->
                     val episodesInSeason = episodeRepository.listBySeason(season.id)
-                    // Falls back to a title match when the number lookup misses -- covers a series bulk-imported
-                    // before OMDb-sourced numbering existed (SeriesService.importSeasonsAndEpisodes), where the
-                    // episode this CSV row describes may still be sitting under a stale, different number (that
-                    // bulk import never renumbers an existing row). Only attempted when the CSV row has a title to
-                    // compare against; a title-less row falls through to the "not found" warning below as before.
+                    // Falls back to a title match when the number lookup misses -- covers an episode bulk-imported
+                    // under a stale number before OMDb-sourced numbering existed, since that import never renumbers
+                    // an existing row.
                     val existingEpisode = episodesInSeason.find { it.number == episodeRow.number }
                         ?: episodeRow.title?.let { csvTitle ->
                             episodesInSeason.find { existing ->
@@ -285,9 +279,8 @@ class ImportService(
                         }
                     }
 
-                    // Runs unconditionally (not just on first creation) -- under bulk import, an episode is
-                    // typically already "found" (pre-created by importSeasonsAndEpisodes), so this is the only
-                    // place a CSV row's meeting assignment actually gets applied. assignToMeeting is idempotent.
+                    // Runs unconditionally, not just on first creation -- under bulk import the episode is usually
+                    // already pre-created, so this is the only place the CSV row's meeting assignment gets applied.
                     if (meetingId != null) episodeRepository.assignToMeeting(episode.id, meetingId)
 
                     applyRatings(
@@ -348,20 +341,13 @@ class ImportService(
         return ImportResult(created, 0, skipped, warnings)
     }
 
-    /** Matches each CSV row's free-text "Movie" title against the club's own already-imported movie picks by
-     * fuzzy title similarity ([episodeTitleSimilarity]/[TITLE_MATCH_THRESHOLD], the same pairing this codebase
-     * already uses to match an informal CSV title against a TMDB-sourced one) -- unlike the main Movies CSV, this
-     * file has no IMDB id at all to match by exactly. Tries both the pick's own `originalTitle` and its
-     * `customTitle` (if set), since a comment written well after the fact is as likely to reference whichever
-     * title the club actually settled on displaying as the original one. A row whose best match still falls below
-     * the threshold is skipped with a warning rather than guessed at.
+    /** Matches each CSV row's free-text "Movie" title against the club's already-imported picks by fuzzy title
+     * similarity ([episodeTitleSimilarity]/[TITLE_MATCH_THRESHOLD]) -- this file has no IMDB id to match by
+     * exactly. Tries both `originalTitle` and `customTitle`. A below-threshold match is skipped with a warning.
      *
-     * Setting just the comment always has to go through the same full-overwrite [MovieRepository.upsertReview]
-     * [MovieService.rate] itself is built on -- so this reads each member's *current* review first and passes its
-     * quality/sentiment back through unchanged, the same care `MovieSection.tsx`'s own `handleSaveComment` takes,
-     * so a comments-only re-run of this importer can't silently clear a rating a previous Movies CSV import (or a
-     * live rating) already set.
-     */
+     * [MovieRepository.upsertReview] always overwrites quality/sentiment/comment together, so this reads each
+     * member's current review first and passes quality/sentiment back unchanged -- a comments-only re-run can't
+     * silently clear an existing rating. */
     suspend fun importComments(
         clubId: Uuid,
         actingMemberId: Uuid,
@@ -401,7 +387,7 @@ class ImportService(
                     return@forEach
                 }
 
-                // Reviews are keyed by the *global* movie, not the pick -- see MovieRow.globalMovieId's doc.
+                // Keyed by the global movie, not the pick -- see MovieRow.globalMovieId.
                 val existingReview = movieRepository.findReview(movie.globalMovieId, memberId)
                 movieRepository.upsertReview(
                     movie.globalMovieId,

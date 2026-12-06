@@ -29,11 +29,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-/**
- * Verifies Season/Episode's global dedup ((seriesId, number) / (seasonId, number)) and the [MeetingEpisodes] join
- * that lets multiple clubs independently schedule the same global episode to their own meetings -- none of which
- * mocks can verify. Talks to a real (fresh, throwaway) Postgres, like [ClubRepositoryIntegrationTest].
- */
+/** Verifies Season/Episode's global dedup and the [MeetingEpisodes] join letting multiple clubs independently
+ * schedule the same global episode -- needs a real Postgres, like [ClubRepositoryIntegrationTest]. */
 class SeasonAndEpisodeRepositoryIntegrationTest {
     companion object {
         init {
@@ -193,8 +190,7 @@ class SeasonAndEpisodeRepositoryIntegrationTest {
         val episode1 = episodeRepository.create(season.id, 1, "First")
         val episode2 = episodeRepository.create(season.id, 2, "Second")
         val episode3 = episodeRepository.create(season.id, 3, "Third")
-        // Air dates deliberately out of episode-number order, so an ordering bug that fell back to
-        // Episodes.number would produce a different (wrong) result than the assertion below.
+        // Air dates deliberately out of episode-number order to catch a fallback-to-number ordering bug.
         episodeRepository.updateTmdbMetadata(episode1.id, TmdbEpisodeMetadata(airDate = LocalDate(2020, 3, 1)))
         episodeRepository.updateTmdbMetadata(episode2.id, TmdbEpisodeMetadata(airDate = LocalDate(2020, 1, 1)))
         episodeRepository.updateTmdbMetadata(episode3.id, TmdbEpisodeMetadata(airDate = LocalDate(2020, 2, 1)))
