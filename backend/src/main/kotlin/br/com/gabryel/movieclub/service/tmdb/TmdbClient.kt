@@ -283,9 +283,9 @@ class TmdbClient(private val accessToken: String, engine: HttpClientEngine = CIO
         }
     }
 
-    /** Fetches a TMDB CDN poster image's raw bytes, to proxy it back through our own origin (see
-     * `routing.mediaitem.mediaItemRoutes`) -- TMDB's CDN sends no CORS headers, which taints a `<canvas>` that
-     * loads it directly and blocks `toBlob`/`toDataURL`. [url] is expected to already be a full TMDB image URL. */
+    /** Fetches a TMDB CDN poster image's raw bytes, to proxy it back through our own origin -- TMDB's CDN sends
+     * no CORS headers, which taints a `<canvas>` that loads it directly and blocks `toBlob`/`toDataURL`. [url]
+     * is expected to already be a full TMDB image URL. */
     suspend fun fetchImageBytes(url: String): ByteArray = http.get(url).body()
 
     suspend fun findByImdbId(imdbId: String): TmdbMovieSummary? = find(imdbId).movieResults.firstOrNull()

@@ -2,8 +2,8 @@ import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { pickDefaultYear } from '../utils/meetings'
 
-/** Groups any date-bearing list into year tabs -- shared by `MeetingsPage` and `CalendarPage`. Defaults to the
- * current calendar year, or the most recent year with data if not. Backed by a `?year=` URL search param rather
+/** Groups any date-bearing list into year tabs. Defaults to the current calendar year, or the most recent year
+ * with data if not. Backed by a `?year=` URL search param rather
  * than local state, so a year is bookmarkable/shareable and survives a refresh; `replace: true` keeps year
  * switches (a filter, not a navigation) out of browser history. */
 export function useYearTabs<T extends { date: string }>(items: T[]) {

@@ -50,19 +50,18 @@ interface EpisodeRepository {
 
     fun updateTmdbMetadata(episodeId: Uuid, metadata: TmdbEpisodeMetadata, mediaItemId: Uuid? = null): EpisodeRow
 
-    /** The episode whose [EpisodeRow.mediaItemId] is [mediaItemId] -- lets `MediaItemService`'s consolidated
-     * refresh endpoint resolve a MediaItem back to the episode it links to. Movie/Series don't need this since
-     * their `imdbId`/`tmdbId` are already cached on the MediaItem itself. */
+    /** The episode whose [EpisodeRow.mediaItemId] is [mediaItemId] -- resolves a MediaItem back to the episode
+     * it links to. Movie/Series don't need this since their `imdbId`/`tmdbId` are already cached on the MediaItem
+     * itself. */
     fun findIdByMediaItemId(mediaItemId: Uuid): Uuid?
 
-    /** Candidates for `MetadataRefreshJob`, ordered: not-yet-released rows ([today] before their release date)
-     * sort *last* regardless of everything else, then no-rating-first, then oldest-fetched-first. Eligible rows
-     * are never-fetched, released on/after [recentReleaseSince] (still-moving ratings, always eligible), or
+    /** Refresh candidates, ordered: not-yet-released rows ([today] before their release date) sort *last*
+     * regardless of everything else, then no-rating-first, then oldest-fetched-first. Eligible rows are
+     * never-fetched, released on/after [recentReleaseSince] (still-moving ratings, always eligible), or
      * fetched before [staleBefore]. */
     fun findRefreshCandidates(limit: Int, today: LocalDate, staleBefore: Instant, recentReleaseSince: LocalDate): List<RefreshCandidateRow>
 
-    /** Total episode count, refreshable or not -- `MetadataRefreshJob` computes its nightly budget as a percentage
-     * of the combined Movie/Series/Episode total. */
+    /** Total episode count, refreshable or not. */
     fun count(): Long
 
     fun upsertReview(

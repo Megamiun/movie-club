@@ -11,8 +11,7 @@ function cacheKey(kind: TranslatableKind, id: string): string {
   return `${kind}:${id}`
 }
 
-/** Synchronous read for call sites that can't use `useTranslations` (e.g. CalendarPage's `cardsFor`, which builds
- * data outside a component render). */
+/** Synchronous read for call sites that build data outside a component render, where `useTranslations` can't be used. */
 export function cachedTranslations(kind: TranslatableKind, id: string): Translation[] | undefined {
   return cache.get(cacheKey(kind, id))
 }

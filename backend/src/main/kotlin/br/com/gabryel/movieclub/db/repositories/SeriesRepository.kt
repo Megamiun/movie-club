@@ -29,8 +29,8 @@ interface SeriesRepository {
      * Season/Episode, which have no club of their own since they're shared across every club following the series. */
     fun findClubSeriesForMember(seriesId: Uuid, memberId: Uuid): SeriesRow?
 
-    /** The catalog row's own `imdbId`/`tmdbId` by *global* id, with no member/pick context needed -- used by
-     * `EpisodeService.refreshCatalogMetadata` from system-triggered refresh paths that have no acting member. */
+    /** The catalog row's own `imdbId`/`tmdbId` by *global* id, with no member/pick context needed -- for callers
+     * that have no acting member to authorize against (e.g. a system-triggered refresh). */
     fun findGlobalCatalogById(globalSeriesId: Uuid): RefreshCandidateRow?
 
     fun updateDisplayTitle(

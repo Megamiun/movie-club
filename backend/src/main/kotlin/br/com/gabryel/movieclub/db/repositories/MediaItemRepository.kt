@@ -21,7 +21,6 @@ interface MediaItemRepository {
 
     fun findById(id: Uuid): MediaItemRow?
 
-    /** Every MediaItem site-wide -- used by the site-admin panel, since MediaItem is already the one place both
-     * Movie and Series are deduplicated to a single row. */
+    /** Every MediaItem site-wide -- the one place Movie and Series are already deduplicated to a single row. */
     fun listAll(): List<MediaItemRow>
 }

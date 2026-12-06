@@ -7,7 +7,6 @@ export interface MediaTypeFilters {
   showEpisodes: boolean
 }
 
-/** Shared by `MeetingsPage` and `CalendarPage`. */
 export function MediaTypeFilterButtons({
   filters,
   onChange,

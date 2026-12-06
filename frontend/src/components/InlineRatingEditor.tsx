@@ -27,8 +27,8 @@ import { strongPastelHex } from '../utils/pastelColor'
  * readers still want that trade-off deliberately rather than having it decided for them by screen width. Clicking
  * (when [editable]) opens quality/sentiment [Select]s that save immediately, plus a comment [TextField] (only when
  * [onSaveComment] is given *and* [commentEditable]) that saves on its own explicit button instead of per keystroke.
- * [editable] now lets any club member correct any member's quality/sentiment (see `MeetingsPage`/`ReviewsList`);
- * [commentEditable] keeps a comment self-only regardless. An unrated half renders no fill/text at all. Once both
+ * [editable] now lets any club member correct any member's quality/sentiment; [commentEditable] keeps a comment
+ * self-only regardless. An unrated half renders no fill/text at all. Once both
  * halves are set the fill alone defines the box and the border is dropped; otherwise a dashed outline in the
  * member's color marks it as still clickable.
  *

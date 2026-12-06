@@ -8,8 +8,7 @@ export function pickDefaultYear(availableYears: number[], currentYear: number): 
 }
 
 /** Orders meetings for a picker: the 4 closest to [referenceDate] (either direction) first, then the rest
- * chronologically. Shared by the meeting detail page's swap/merge picker and the Watchlist's move-to-meeting
- * picker. */
+ * chronologically. */
 export function orderMeetingsByProximity<T extends { id: string; date: string }>(
   meetings: T[],
   referenceDate: string,
@@ -26,8 +25,7 @@ export function orderMeetingsByProximity<T extends { id: string; date: string }>
   return [...closest, ...rest]
 }
 
-/** Groups meetings into calendar months (`YYYY-MM`), preserving input order within each month. Shared by
- * `CalendarPage` and `PublicCalendarPage`. */
+/** Groups meetings into calendar months (`YYYY-MM`), preserving input order within each month. */
 export function groupMeetingsByMonth<T extends { date: string }>(meetings: T[]): { month: string; meetings: T[] }[] {
   const order: string[] = []
   const byMonth = new Map<string, T[]>()

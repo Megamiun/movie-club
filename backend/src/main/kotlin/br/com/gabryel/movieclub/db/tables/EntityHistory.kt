@@ -6,8 +6,8 @@ import org.jetbrains.exposed.v1.core.dao.id.UuidTable
 import org.jetbrains.exposed.v1.datetime.timestamp
 import org.jetbrains.exposed.v1.json.jsonb
 
-/** Append-only audit trail -- see `AuditLogService` for the write path. [entityId] is a plain `uuid` column, not
- * a `reference()`, since which table it points into varies by [entityType] (a polymorphic reference). */
+/** Append-only audit trail. [entityId] is a plain `uuid` column, not a `reference()`, since which table it
+ * points into varies by [entityType] (a polymorphic reference). */
 object EntityHistory : UuidTable("entity_history") {
     val clubId = reference("club_id", Clubs)
     val entityType = enumerationByName<EntityType>("entity_type", 32)

@@ -11,7 +11,7 @@ import kotlin.uuid.Uuid
 
 /** Consolidates "refresh this thing's TMDB/OMDb metadata" onto one shared entry point instead of a near-identical
  * route per type. Deliberately not club-access-checked, unlike the routes it replaces -- a MediaItem is global, so
- * "which club's membership" isn't well-defined; `MediaItemRoutes` gates this behind plain authentication only.
+ * "which club's membership" isn't well-defined; gated behind plain authentication only.
  *
  * Episode's own `POST /episodes/{episodeId}/refresh-metadata` route still exists alongside this one -- an
  * episode's `media_item_id` is only populated as the *result* of a successful refresh, so a never-yet-refreshed

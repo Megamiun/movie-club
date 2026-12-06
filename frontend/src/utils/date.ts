@@ -9,8 +9,7 @@ export function formatMeetingDate(isoDate: string, style: DateDisplayStyle): str
   if (style === 'iso') return isoDate
   const [year, month, day] = isoDate.split('-')
   const monthName = MONTHS[Number(month) - 1] ?? month
-  // Zero-padded so the day is always 2 characters -- with monospace rendering (see MeetingsPage's `DATE_TEXT_SX`),
-  // this keeps every row's date column lined up like a table.
+  // Zero-padded so the day is always 2 characters -- keeps a monospace-rendered date column lined up like a table.
   return `${day.padStart(2, '0')} ${monthName} ${year}`
 }
 

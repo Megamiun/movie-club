@@ -24,9 +24,9 @@ data class EpisodeRow(
     val mediaItemId: Uuid? = null,
 )
 
-/** Just enough of the series to resolve [EpisodeSearchRow]'s display title client-side (mirrors frontend's
- * `resolveTitle`), not the full [SeriesRow]. Resolution must stay client-side to honor the club's language
- * preferences -- a prior server-side shortcut (`customTitle ?: originalTitle`) silently skipped that. */
+/** Just enough of the series to resolve [EpisodeSearchRow]'s display title client-side, not the full
+ * [SeriesRow]. Resolution must stay client-side to honor the club's language preferences -- a prior
+ * server-side shortcut (`customTitle ?: originalTitle`) silently skipped that. */
 data class EpisodeSearchSeriesTitle(
     val originalTitle: String,
     val originalLanguage: String? = null,

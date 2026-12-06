@@ -10,8 +10,7 @@ export interface SeasonCodeInfo {
   episodeDigits: number
 }
 
-/** Digit width needed to display up to [max] (e.g. `digitsOf(130)` is 3). Also used directly by
- * `SeasonDetailPage`, which already has its episode list in-page. */
+/** Digit width needed to display up to [max] (e.g. `digitsOf(130)` is 3). */
 export const digitsOf = (max: number) => Math.max(max, 1).toString().length
 
 const seasonCache = new Map<string, SeasonCodeInfo>()

@@ -110,7 +110,7 @@ class WatchlistService(
 
     /** Moves [entryId] directly to [targetPosition] (a 0-based index into its own owner's list, clamped to that
      * list's bounds) in one call -- among entries of the same [WatchlistEntryRow.memberId] only (movies and series
-     * share one mixed, ordered list per member, not separate ones by type -- see `WatchlistPage`). Every sibling
+     * share one mixed, ordered list per member, not separate ones by type). Every sibling
      * between the entry's old and new position shifts by one slot to make room, the same "these ids, in this
      * order, become positions 0..N-1" idiom `ClubService.assignContiguousPositions` already uses for rating-option
      * reorder -- replaced an earlier adjacent-only swap (`MoveDirection` UP/DOWN) that made the frontend replay one

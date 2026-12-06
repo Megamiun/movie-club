@@ -3,7 +3,7 @@ const POSTER_CARD_WIDTH = 120
 /** How many fixed-width poster cards fit per row, then spreads the count evenly across however many rows that
  * takes -- e.g. 7 cards at a 5-per-row width becomes 4+3, not a lopsided 5+2. Returns `null` while the container
  * hasn't been measured yet, so the caller can fall back to plain CSS wrapping for that first paint. `gap` must
- * match what the caller actually renders. Shared by `CalendarPage` and `PublicCalendarPage`. */
+ * match what the caller actually renders. */
 export function balancedColumns(count: number, containerWidth: number, gap: number): number | null {
   if (count === 0 || containerWidth <= 0) return null
   const maxPerRow = Math.max(1, Math.floor((containerWidth + gap) / (POSTER_CARD_WIDTH + gap)))

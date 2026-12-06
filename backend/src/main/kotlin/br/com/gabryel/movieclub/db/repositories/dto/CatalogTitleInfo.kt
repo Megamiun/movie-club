@@ -1,7 +1,7 @@
 package br.com.gabryel.movieclub.db.repositories.dto
 
-/** Subset of a Movie/Series catalog row needed for `resolveTitle` (frontend/src/utils/title.ts) -- lets a
- * [WatchlistEntryRow], which has no per-pick override fields of its own, resolve a display title the same way. */
+/** The title-resolution subset of a Movie/Series catalog row -- lets a [WatchlistEntryRow], which has no
+ * per-pick override fields of its own, carry the same title info. */
 data class CatalogTitleInfo(
     val originalLanguage: String? = null,
     val translations: List<Translation> = emptyList(),
