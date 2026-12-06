@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-/** Invokes [onPoll] every [intervalMs] (default 7.5s), pausing while the tab is hidden and firing immediately
- * on return. */
+/** Invokes [onPoll] every [intervalMs], pausing while the tab is hidden and firing immediately on return. */
 export function useSmartPolling(onPoll: () => void, intervalMs: number = 7500) {
   const savedOnPoll = useRef(onPoll)
 

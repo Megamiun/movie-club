@@ -7,8 +7,7 @@ export interface MediaTypeFilters {
   showEpisodes: boolean
 }
 
-/** Independent movies/series show-hide toggle -- each can be on or off on its own, so both, either, or neither can
- * be shown. Shared by `MeetingsPage` and `CalendarPage`. */
+/** Shared by `MeetingsPage` and `CalendarPage`. */
 export function MediaTypeFilterButtons({
   filters,
   onChange,

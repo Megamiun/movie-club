@@ -4,8 +4,8 @@ import org.jetbrains.exposed.v1.core.dao.id.UuidTable
 import org.jetbrains.exposed.v1.datetime.timestamp
 
 /** A director/creator credited on a Movie/Episode/Series, deduplicated by [tmdbId] or, failing that, [imdbId]
- * (see [br.com.gabryel.movieclub.db.repositories.PersonRepository.findOrCreate]). Both nullable and unique --
- * Postgres treats multiple `NULL`s as distinct, so rows with neither id yet resolved don't collide. */
+ * (see [br.com.gabryel.movieclub.db.repositories.PersonRepository.findOrCreate]). Postgres treats multiple
+ * `NULL`s as distinct, so rows with neither id resolved yet don't collide on the unique index. */
 object People : UuidTable("people") {
     val name = varchar("name", 512)
     val imdbId = varchar("imdb_id", 16).uniqueIndex().nullable()

@@ -29,7 +29,7 @@ fun naToNull(value: String): String? = value.trim().takeUnless { it.isEmpty() ||
 fun parseImdbIdOrNull(value: String): String? = IMDB_ID_REGEX.find(value)?.value
 
 /**
- * Finds "<Name>'s Rating" / "<Name> - Liked?" column pairs by common display-name prefix, in header order.
+ * Finds "<Name>'s Rating" / "<Name> - Liked?" column pairs by common display-name prefix.
  * Not hardcoded to "Person A"/"Person B" so the importer keeps working if the club's members change.
  */
 fun detectRatingColumnPairs(header: List<String>): List<RatingColumnPair> {

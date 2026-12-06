@@ -62,7 +62,6 @@ export function WatchlistPage() {
   const sortedMeetings = [...(meetings ?? [])].sort((a, b) => a.date.localeCompare(b.date))
   const languagePrefs: LanguagePreferences = { preferredLanguages: club.preferredLanguages, ignoredLanguages: club.ignoredLanguages }
 
-  // Viewer's own section always first, everyone else afterwards in the club's usual rotation order.
   const orderedMembers = [...club.members].sort((a, b) => {
     if (a.memberId === member?.id) return -1
     if (b.memberId === member?.id) return 1
