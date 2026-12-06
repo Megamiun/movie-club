@@ -1,4 +1,4 @@
-/** Bare ISO 639-1 codes. A region-qualified code (e.g. "pt-BR") is still accepted via free text, see `parseLanguageCode`. */
+/** A region-qualified code (e.g. "pt-BR") is still accepted via free text, see `parseLanguageCode`. */
 export const ISO_639_1_CODES = [
   'aa', 'ab', 'ae', 'af', 'ak', 'am', 'an', 'ar', 'as', 'av', 'ay', 'az',
   'ba', 'be', 'bg', 'bh', 'bi', 'bm', 'bn', 'bo', 'br', 'bs',

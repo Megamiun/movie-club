@@ -48,7 +48,6 @@ interface SeriesRepository {
     /** Same ordering as [MovieRepository.findRefreshCandidates], for the Series catalog. */
     fun findRefreshCandidates(limit: Int, today: LocalDate, staleBefore: Instant, recentReleaseSince: LocalDate): List<RefreshCandidateRow>
 
-    /** See [MovieRepository.count]. */
     fun count(): Long
 
     /** Same as [MovieRepository.findWatchlistOnlyCandidates], for the Series catalog instead. */
