@@ -12,7 +12,6 @@ import br.com.gabryel.movieclub.db.repositories.dto.SeasonRow
 import br.com.gabryel.movieclub.db.repositories.dto.SeriesRow
 import br.com.gabryel.movieclub.db.repositories.dto.Translation
 import br.com.gabryel.movieclub.exception.ForbiddenException
-import br.com.gabryel.movieclub.exception.NotFoundException
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -28,6 +27,7 @@ class SeasonServiceTest {
     private val clubService = mockk<ClubService>()
     private val auditLogService = mockk<AuditLogService>(relaxed = true)
     private val seasonService = SeasonService(seasonRepository, seriesRepository, clubService, auditLogService)
+
     init {
         every { clubService.readScope(any(), any()) } returns ReadScope(null, lazyOf(emptyList()))
     }

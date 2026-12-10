@@ -252,7 +252,12 @@ class SeriesService(
      * [MovieService.rateQuality]. [targetMemberId] isn't restricted to the acting member: any club member may
      * correct another's quality/sentiment pick. [rate] (comment-inclusive) has no such parameter, keeping comments
      * self-only. */
-    fun rateQuality(globalSeriesId: Uuid, actingMemberId: Uuid, qualityOptionId: Uuid?, targetMemberId: Uuid = actingMemberId): SeriesReviewRow {
+    fun rateQuality(
+        globalSeriesId: Uuid,
+        actingMemberId: Uuid,
+        qualityOptionId: Uuid?,
+        targetMemberId: Uuid = actingMemberId,
+    ): SeriesReviewRow {
         val series = requireFollowingClub(globalSeriesId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(series.clubId, targetMemberId)
         if (qualityOptionId != null) clubService.validateRatingOption(series.clubId, qualityOptionId, QUALITY)

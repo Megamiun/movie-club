@@ -230,7 +230,8 @@ class SeriesServiceTest {
         val seriesId = Uuid.random()
         val globalSeriesId = Uuid.random()
         val optionId = Uuid.random()
-        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns
+            series(id = seriesId, globalSeriesId = globalSeriesId)
         every { seriesRepository.findById(seriesId) } returns series(id = seriesId)
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         every { clubService.validateRatingOption(clubId, optionId, QUALITY) } throws
@@ -243,7 +244,8 @@ class SeriesServiceTest {
     fun `rate accepts independently optional quality and sentiment`() {
         val seriesId = Uuid.random()
         val globalSeriesId = Uuid.random()
-        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns
+            series(id = seriesId, globalSeriesId = globalSeriesId)
         every { seriesRepository.findById(seriesId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         val review = SeriesReviewRow(globalSeriesId, memberId, comment = "great")
@@ -259,7 +261,8 @@ class SeriesServiceTest {
         val globalSeriesId = Uuid.random()
         val optionId = Uuid.random()
         val targetMemberId = Uuid.random()
-        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns
+            series(id = seriesId, globalSeriesId = globalSeriesId)
         every { seriesRepository.findById(seriesId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         every { clubService.requireMembership(clubId, targetMemberId) } returns membership(memberId = targetMemberId)
@@ -276,7 +279,8 @@ class SeriesServiceTest {
         val seriesId = Uuid.random()
         val globalSeriesId = Uuid.random()
         val optionId = Uuid.random()
-        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns
+            series(id = seriesId, globalSeriesId = globalSeriesId)
         every { seriesRepository.findById(seriesId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
@@ -306,7 +310,8 @@ class SeriesServiceTest {
         val globalSeriesId = Uuid.random()
         val optionId = Uuid.random()
         val targetMemberId = Uuid.random()
-        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns
+            series(id = seriesId, globalSeriesId = globalSeriesId)
         every { seriesRepository.findById(seriesId) } returns series(id = seriesId)
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         every { clubService.requireMembership(clubId, targetMemberId) } throws ForbiddenException("Not a member of this club")

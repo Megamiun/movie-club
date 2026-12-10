@@ -128,7 +128,6 @@ fun Route.movieRoutes(movieService: MovieService, watchlistService: WatchlistSer
             )
             call.respond(review.toResponse())
         }
-
     }
 }
 
