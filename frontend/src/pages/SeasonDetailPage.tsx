@@ -29,6 +29,7 @@ import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import { digitsOf } from '../hooks/useSeasonNumbers'
 import { episodeCode } from '../utils/episode'
+import { visibleRatingMembers } from '../utils/members'
 import { resolveTitle } from '../utils/title'
 
 export function SeasonDetailPage() {
@@ -129,7 +130,7 @@ export function SeasonDetailPage() {
             <ReviewsList
               reviews={reviews ?? []}
               scales={scales ?? []}
-              members={club?.members ?? []}
+              members={visibleRatingMembers(club?.members ?? [], viewer !== null)}
               viewerMemberId={viewer?.id}
               onSaveQuality={handleSaveSeasonQuality}
               onSaveSentiment={handleSaveSeasonSentiment}

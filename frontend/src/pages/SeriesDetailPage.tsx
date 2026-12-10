@@ -14,6 +14,7 @@ import { ReviewsList } from '../components/ReviewsList'
 import { useAuth } from '../auth/AuthContext'
 import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
+import { visibleRatingMembers } from '../utils/members'
 import { ratingLabel } from '../utils/rating'
 import { resolveTitle } from '../utils/title'
 
@@ -225,7 +226,7 @@ export function SeriesDetailPage() {
                 <ReviewsList
                   reviews={reviews ?? []}
                   scales={scales ?? []}
-                  members={club?.members ?? []}
+                  members={visibleRatingMembers(club?.members ?? [], viewer !== null)}
                   viewerMemberId={viewer?.id}
                   onSaveQuality={handleSaveQuality}
                   onSaveSentiment={handleSaveSentiment}

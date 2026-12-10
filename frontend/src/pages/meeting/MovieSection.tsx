@@ -43,6 +43,7 @@ import { useContainerWidth } from '../../hooks/useContainerWidth'
 import { useSmartPolling } from '../../hooks/useSmartPolling'
 import { useTranslations } from '../../hooks/useTranslations'
 import { formatDuration } from '../../utils/duration'
+import { visibleRatingMembers } from '../../utils/members'
 import { ratingLabel } from '../../utils/rating'
 import { needsTranslations, resolveTitle, type LanguagePreferences } from '../../utils/title'
 
@@ -441,7 +442,7 @@ function MovieItem({
                   <ReviewsList
                     reviews={reviews ?? []}
                     scales={scales}
-                    members={members}
+                    members={visibleRatingMembers(members, viewer !== null)}
                     viewerMemberId={viewer?.id}
                     onSaveQuality={handleSaveQuality}
                     onSaveSentiment={handleSaveSentiment}
