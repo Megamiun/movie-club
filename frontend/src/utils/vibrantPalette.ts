@@ -2,13 +2,13 @@
  * the app's desaturated `pastelColor.ts` convention. Values and ordering come from the `dataviz` skill's validated
  * reference palette (CVD/contrast-checked); swap every value together, never just one. */
 
-export interface ColorStep {
+interface ColorStep {
   light: string
   dark: string
 }
 
 /** Fixed order, never cycled -- a 9th category folds into "Other" ([OTHER_COLOR]) rather than reusing a hue. */
-export const CATEGORICAL_PALETTE: ColorStep[] = [
+const CATEGORICAL_PALETTE: ColorStep[] = [
   { light: '#2a78d6', dark: '#3987e5' }, // blue
   { light: '#eb6834', dark: '#d95926' }, // orange
   { light: '#1baf7a', dark: '#199e70' }, // aqua
@@ -25,7 +25,7 @@ export const OTHER_COLOR: ColorStep = { light: '#898781', dark: '#898781' }
 export const MAX_CATEGORICAL_SERIES = CATEGORICAL_PALETTE.length
 
 /** Sequential single-hue ramp for magnitude encodings, e.g. the world map choropleth's heat scale. */
-export const SEQUENTIAL_BLUE_STEPS = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184f95', '#0d366b']
+const SEQUENTIAL_BLUE_STEPS = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184f95', '#0d366b']
 
 export function categoricalColor(index: number, mode: 'light' | 'dark'): string {
   return (CATEGORICAL_PALETTE[index] ?? OTHER_COLOR)[mode]

@@ -1,6 +1,6 @@
 import type { DisplayTitlePreference, Translation } from '../api/types'
 
-export interface TitledMedia {
+interface TitledMedia {
   originalTitle: string
   originalLanguage: string | null
   translations: Translation[]

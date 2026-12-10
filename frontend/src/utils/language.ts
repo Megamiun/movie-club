@@ -32,7 +32,7 @@ const languageNames = typeof Intl !== 'undefined' && 'DisplayNames' in Intl ? ne
 const regionNames = typeof Intl !== 'undefined' && 'DisplayNames' in Intl ? new Intl.DisplayNames(['en'], { type: 'region' }) : null
 
 /** Splits a bare ("pt") or language-region ("pt-BR") code into its parts. Returns null if not shaped like one. */
-export function parseLanguageCode(code: string): { language: string; region: string | null } | null {
+function parseLanguageCode(code: string): { language: string; region: string | null } | null {
   const match = /^([a-z]{2,3})(?:-([a-z]{2}))?$/i.exec(code.trim())
   if (!match) return null
   return { language: match[1].toLowerCase(), region: match[2] ? match[2].toUpperCase() : null }

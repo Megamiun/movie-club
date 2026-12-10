@@ -62,7 +62,7 @@ export interface TmdbSearchResult {
   posterUrl: string | null
 }
 
-export interface EpisodeSearchSeriesTitle {
+interface EpisodeSearchSeriesTitle {
   originalTitle: string
   originalLanguage: string | null
   translations: Translation[]
@@ -124,59 +124,6 @@ export interface MeetingEpisodePick {
 export interface MeetingWithPicks extends Meeting {
   movies: MeetingMoviePick[]
   episodes: MeetingEpisodePick[]
-}
-
-export interface PublicMember {
-  id: string
-  name: string
-  color: string | null
-}
-
-export interface PublicClub {
-  id: string
-  name: string
-  preferredLanguages: string[]
-  ignoredLanguages: string[]
-  ratingScales: RatingScale[]
-}
-
-export interface PublicMeeting {
-  id: string
-  date: string
-  movies: MeetingMoviePick[]
-  episodes: MeetingEpisodePick[]
-}
-
-export interface PublicMeetingsBundle {
-  members: PublicMember[]
-  meetings: PublicMeeting[]
-}
-
-export interface PublicWatchlistBundle {
-  members: PublicMember[]
-  entries: WatchlistEntry[]
-}
-
-export type PublicSeries = Omit<Series, 'clubId' | 'posterS3Key'>
-
-export interface PublicSeriesBundle {
-  members: PublicMember[]
-  series: PublicSeries[]
-}
-
-export interface PublicSeriesDetail {
-  members: PublicMember[]
-  series: PublicSeries
-  seasons: Season[]
-  reviews: SeriesReview[]
-}
-
-export interface PublicSeasonDetail {
-  members: PublicMember[]
-  season: Season
-  siblings: Season[]
-  episodes: MeetingEpisodePick[]
-  reviews: SeasonReview[]
 }
 
 export interface Translation {
@@ -340,7 +287,7 @@ export interface WatchlistEntry {
   position: number
 }
 
-export interface ImportRowIssue {
+interface ImportRowIssue {
   row: number
   reason: string
 }

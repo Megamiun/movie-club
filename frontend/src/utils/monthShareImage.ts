@@ -14,7 +14,7 @@ const TOP_MARGIN = 160
 const EMOJI_BADGE_RADIUS_RATIO = 0.14
 const EMOJI_BADGE_SPACING_RATIO = EMOJI_BADGE_RADIUS_RATIO * 1.9
 
-export interface MonthSharePoster {
+interface MonthSharePoster {
   url: string
   /** Viewer's own rating emoji(s), quality then sentiment; empty when unrated or the option has no emoji set. */
   emojis: string[]
