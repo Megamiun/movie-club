@@ -21,6 +21,7 @@ import br.com.gabryel.movieclub.db.repositories.dto.PersonRow
 import br.com.gabryel.movieclub.db.repositories.dto.Translation
 import br.com.gabryel.movieclub.exception.BadRequestException
 import br.com.gabryel.movieclub.exception.ForbiddenException
+import br.com.gabryel.movieclub.exception.NotFoundException
 import br.com.gabryel.movieclub.service.omdb.OmdbClient
 import br.com.gabryel.movieclub.service.tmdb.TmdbClient
 import br.com.gabryel.movieclub.service.tmdb.TmdbCredits
@@ -473,7 +474,7 @@ class MovieServiceTest {
         val globalMovieId = Uuid.random()
         every { movieRepository.findById(movieId) } returns movie(id = movieId, globalMovieId = globalMovieId)
         every { meetingRepository.findById(meetingId) } returns meeting()
-        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.readScope(clubId, memberId) } returns ReadScope(memberId, lazyOf(listOf(membership())))
         val reviews = listOf(MovieReviewRow(globalMovieId, memberId, comment = "great"))
         every { movieRepository.listReviews(globalMovieId) } returns reviews
 
@@ -505,13 +506,54 @@ class MovieServiceTest {
     }
 
     @Test
-    fun `requireMovieAccess denies non-members`() {
+    fun `listReviews denies a non-member of a private club`() {
         val movieId = Uuid.random()
         every { movieRepository.findById(movieId) } returns movie(id = movieId)
         every { meetingRepository.findById(meetingId) } returns meeting()
-        every { clubService.requireMembership(clubId, memberId) } throws ForbiddenException("Not a member of this club")
+        every { clubService.readScope(clubId, memberId) } throws ForbiddenException("Not a member of this club")
 
         assertFailsWith<ForbiddenException> { movieService.listReviews(movieId, memberId) }
+    }
+
+    @Test
+    fun `listReviews hides reviews of members who opted out from an anonymous viewer`() {
+        val movieId = Uuid.random()
+        val globalMovieId = Uuid.random()
+        val otherMemberId = Uuid.random()
+        every { movieRepository.findById(movieId) } returns movie(id = movieId, globalMovieId = globalMovieId)
+        every { meetingRepository.findById(meetingId) } returns meeting()
+        val memberships = listOf(
+            membership().copy(reviewsPublic = true),
+            membership(memberId = otherMemberId).copy(reviewsPublic = false),
+        )
+        every { clubService.readScope(clubId, null) } returns ReadScope(null, lazyOf(memberships))
+        every { movieRepository.listReviews(globalMovieId) } returns listOf(
+            MovieReviewRow(globalMovieId, memberId, comment = "shown"),
+            MovieReviewRow(globalMovieId, otherMemberId, comment = "hidden"),
+        )
+
+        assertEquals(listOf(MovieReviewRow(globalMovieId, memberId, comment = "shown")), movieService.listReviews(movieId, null))
+    }
+
+    @Test
+    fun `getMovieForViewer lets an anonymous viewer read a publicly viewable club's movie`() {
+        val movieId = Uuid.random()
+        val movie = movie(id = movieId)
+        every { movieRepository.findById(movieId) } returns movie
+        every { meetingRepository.findById(meetingId) } returns meeting()
+        every { clubService.readScope(clubId, null) } returns ReadScope(null, lazyOf(emptyList()))
+
+        assertEquals(movie, movieService.getMovieForViewer(movieId, null))
+    }
+
+    @Test
+    fun `getMovieForViewer rejects an anonymous viewer of a private club`() {
+        val movieId = Uuid.random()
+        every { movieRepository.findById(movieId) } returns movie(id = movieId)
+        every { meetingRepository.findById(meetingId) } returns meeting()
+        every { clubService.readScope(clubId, null) } throws NotFoundException("Club not found")
+
+        assertFailsWith<NotFoundException> { movieService.getMovieForViewer(movieId, null) }
     }
 
     private fun meeting(id: Uuid = meetingId, clubId: Uuid = this.clubId) = MeetingRow(id, clubId, LocalDate(2026, 1, 5))

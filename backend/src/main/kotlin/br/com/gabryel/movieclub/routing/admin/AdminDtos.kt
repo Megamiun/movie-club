@@ -3,7 +3,7 @@ package br.com.gabryel.movieclub.routing.admin
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class AdminUserResponse(
+data class AdminUserResponse(
     val id: String,
     val name: String,
     val username: String,
@@ -12,7 +12,7 @@ internal data class AdminUserResponse(
 )
 
 @Serializable
-internal data class AdminMediaItemResponse(
+data class AdminMediaItemResponse(
     val id: String,
     val type: String,
     val imdbId: String,
@@ -24,7 +24,7 @@ internal data class AdminMediaItemResponse(
 )
 
 @Serializable
-internal data class MetadataRefreshResultResponse(
+data class MetadataRefreshResultResponse(
     val totalCatalogSize: Long,
     val budget: Int,
     val candidatesConsidered: Int,

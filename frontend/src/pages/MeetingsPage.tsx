@@ -69,7 +69,7 @@ import { useRatingDisplay, type RatingFillWith } from '../settings/RatingDisplay
 import { formatMeetingDate, isCurrentWeek } from '../utils/date'
 import { formatDuration } from '../utils/duration'
 import { episodeCode } from '../utils/episode'
-import { memberName } from '../utils/members'
+import { memberName, visibleRatingMembers } from '../utils/members'
 import { ratingLabel } from '../utils/rating'
 import { needsTranslations, resolveTitle } from '../utils/title'
 
@@ -190,6 +190,7 @@ export function MeetingsPage() {
 
   const handleDragEnd = async (event: DragEndEvent) => {
     setActiveDrag(null)
+    if (!member) return
     setHoveredMeetingId(null)
     const { active, over } = event
     if (!over) return
@@ -226,7 +227,8 @@ export function MeetingsPage() {
     }
   }
 
-  const columnCount = 11 + club.members.length
+  const ratingMembers = visibleRatingMembers(club.members, member !== null)
+  const columnCount = 11 + ratingMembers.length
   const meetingsForYear = meetings ?? []
   const seasonNumbers = useSeasonNumbers(meetingsForYear.flatMap((meeting) => meeting.episodes.map((pick) => pick.episode.seasonId)))
 
@@ -299,7 +301,7 @@ export function MeetingsPage() {
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>Date</TableCell>
                       <TableCell width={36}>By</TableCell>
                       <TableCell>Title</TableCell>
-                      {club.members.map((m) => (
+                      {ratingMembers.map((m) => (
                         <TableCell key={m.memberId} align="center" sx={{ px: 0.5 }}>
                           <Tooltip title={`Ratings by ${m.name}`}>
                             <Box sx={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -349,6 +351,7 @@ export function MeetingsPage() {
         )}
       </AsyncState>
 
+      {member && (
       <Box component="form" onSubmit={handleCreate} sx={{ mt: 3 }}>
         <Typography variant="subtitle1" gutterBottom>
           New meeting
@@ -379,6 +382,7 @@ export function MeetingsPage() {
           </Button>
         </Stack>
       </Box>
+      )}
     </Box>
   )
 }
@@ -490,7 +494,7 @@ function MeetingDropRow({
 }
 
 function SeriesTitle({ series, club }: { series: Series; club: ClubOutletContext['club'] }) {
-  const translations = useTranslations('series', series.id, series.translations, needsTranslations(series, club))
+  const translations = useTranslations('series', series.globalSeriesId, series.translations, needsTranslations(series, club))
   return <>{resolveTitle({ ...series, translations }, club)}</>
 }
 
@@ -722,7 +726,8 @@ const MovieRow = memo(function MovieRow({
   const translations = useTranslations('movie', movie.id, movie.translations, needsTranslations(movie, club))
   const title = resolveTitle({ ...movie, translations }, club)
   const dragData: PickDragData = { kind: 'movie', fromMeetingId: meetingId, label: title }
-  const { attributes, listeners, setNodeRef: setDraggableRef, isDragging } = useDraggable({ id: movie.id, data: dragData })
+  const { member: viewer } = useAuth()
+  const { attributes, listeners, setNodeRef: setDraggableRef, isDragging } = useDraggable({ id: movie.id, data: dragData, disabled: !viewer })
   const { setNodeRef: setDroppableRef } = useDroppable({ id: `drop-${meetingId}-movie-${movie.id}`, data: { meetingId } satisfies MeetingDropData })
   const rowRef = useForkRef(setDraggableRef, setDroppableRef, registerRow)
   // Computed once and shared by both handlers below instead of each re-scanning `pick.reviews`.
@@ -817,7 +822,7 @@ const MovieRow = memo(function MovieRow({
           </Typography>
         )}
       </TableCell>
-      {club.members.map((clubMember) => {
+      {visibleRatingMembers(club.members, viewer !== null).map((clubMember) => {
         const review = pick.reviews.find((r) => r.memberId === clubMember.memberId)
         return (
           <TableCell key={clubMember.memberId}>
@@ -881,7 +886,8 @@ const EpisodeRow = memo(function EpisodeRow({
   const [error, setError] = useState<string | null>(null)
   const label = `${episodeCode(seasonCode?.number, episode.number, seasonCode?.seasonDigits, seasonCode?.episodeDigits)}${episode.title ? ` - ${episode.title}` : ''}`
   const dragData: PickDragData = { kind: 'episode', fromMeetingId: meetingId, label }
-  const { attributes, listeners, setNodeRef: setDraggableRef, isDragging } = useDraggable({ id: episode.id, data: dragData })
+  const { member: viewer } = useAuth()
+  const { attributes, listeners, setNodeRef: setDraggableRef, isDragging } = useDraggable({ id: episode.id, data: dragData, disabled: !viewer })
   const { setNodeRef: setDroppableRef } = useDroppable({ id: `drop-${meetingId}-episode-${episode.id}`, data: { meetingId } satisfies MeetingDropData })
   const rowRef = useForkRef(setDraggableRef, setDroppableRef, registerRow)
   // See `MovieRow`'s own `myReview` above -- shared by both handlers below instead of each re-scanning `pick.reviews`.
@@ -977,7 +983,7 @@ const EpisodeRow = memo(function EpisodeRow({
           </Typography>
         )}
       </TableCell>
-      {club.members.map((clubMember) => {
+      {visibleRatingMembers(club.members, viewer !== null).map((clubMember) => {
         const review = pick.reviews.find((r) => r.memberId === clubMember.memberId)
         return (
           <TableCell key={clubMember.memberId}>

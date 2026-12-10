@@ -6,6 +6,7 @@ import type {
   Season,
   SeasonReview,
   Series,
+  SeriesCatalog,
   SeriesReview,
   TmdbSearchResult,
   Translation,
@@ -20,36 +21,37 @@ export const seriesApi = {
 
   addByTmdbId: (clubId: string, tmdbId: string) => api.post<Series>(`/clubs/${clubId}/series`, { tmdbId }),
 
-  get: (seriesId: string) => api.get<Series>(`/series/${seriesId}`),
+  get: (globalSeriesId: string) => api.get<SeriesCatalog>(`/series/${globalSeriesId}`),
 
-  getTranslations: (seriesId: string) => api.get<Translation[]>(`/series/${seriesId}/translations`),
+  getTranslations: (globalSeriesId: string) => api.get<Translation[]>(`/series/${globalSeriesId}/translations`),
 
-  updateDisplayTitle: (seriesId: string, preference: string, customTitle?: string, languageCode?: string) =>
-    api.patch<Series>(`/series/${seriesId}`, { customTitle, preference, languageCode }),
+  updateDisplayTitle: (clubId: string, clubSeriesId: string, preference: string, customTitle?: string, languageCode?: string) =>
+    api.patch<Series>(`/clubs/${clubId}/series/${clubSeriesId}`, { customTitle, preference, languageCode }),
 
-  rate: (seriesId: string, qualityOptionId?: string, sentimentOptionId?: string, comment?: string) =>
-    api.put<SeriesReview>(`/series/${seriesId}/review`, { qualityOptionId, sentimentOptionId, comment }),
+  rate: (globalSeriesId: string, qualityOptionId?: string, sentimentOptionId?: string, comment?: string) =>
+    api.put<SeriesReview>(`/series/${globalSeriesId}/review`, { qualityOptionId, sentimentOptionId, comment }),
 
   // targetMemberId (defaults to the viewer's own) lets any club member correct any other member's quality/
   // sentiment pick -- see SeriesService.rateQuality's own doc comment.
-  rateQuality: (seriesId: string, optionId: string | null, targetMemberId?: string) =>
-    api.patch<SeriesReview>(`/series/${seriesId}/review/quality`, { optionId, memberId: targetMemberId }),
+  rateQuality: (globalSeriesId: string, optionId: string | null, targetMemberId?: string) =>
+    api.patch<SeriesReview>(`/series/${globalSeriesId}/review/quality`, { optionId, memberId: targetMemberId }),
 
-  rateSentiment: (seriesId: string, optionId: string | null, targetMemberId?: string) =>
-    api.patch<SeriesReview>(`/series/${seriesId}/review/sentiment`, { optionId, memberId: targetMemberId }),
+  rateSentiment: (globalSeriesId: string, optionId: string | null, targetMemberId?: string) =>
+    api.patch<SeriesReview>(`/series/${globalSeriesId}/review/sentiment`, { optionId, memberId: targetMemberId }),
 
-  // Always 200 with a review-shaped object (all fields null when the viewer hasn't rated yet), never a 404 --
-  // see SeriesService.findReview's own doc comment.
-  getMyReview: (seriesId: string) => api.get<SeriesReview>(`/series/${seriesId}/review`),
+  getMyReview: (globalSeriesId: string, clubId: string) =>
+    api.get<SeriesReview>(`/series/${globalSeriesId}/review?clubId=${clubId}`),
 
-  listReviews: (seriesId: string) => api.get<SeriesReview[]>(`/series/${seriesId}/reviews`),
+  listReviews: (globalSeriesId: string, clubId: string) =>
+    api.get<SeriesReview[]>(`/series/${globalSeriesId}/reviews?clubId=${clubId}`),
 
-  listSeasons: (seriesId: string) => api.get<Season[]>(`/series/${seriesId}/seasons`),
+  listSeasons: (globalSeriesId: string) => api.get<Season[]>(`/series/${globalSeriesId}/seasons`),
 
-  addSeason: (seriesId: string, number: number, title?: string) =>
-    api.post<Season>(`/series/${seriesId}/seasons`, { number, title }),
+  addSeason: (globalSeriesId: string, number: number, title?: string) =>
+    api.post<Season>(`/series/${globalSeriesId}/seasons`, { number, title }),
 
-  importSeasons: (seriesId: string) => api.post<{ created: number }>(`/series/${seriesId}/import-seasons`),
+  importSeasons: (clubId: string, clubSeriesId: string) =>
+    api.post<{ created: number }>(`/clubs/${clubId}/series/${clubSeriesId}/import-seasons`),
 }
 
 export const seasonsApi = {
@@ -66,9 +68,11 @@ export const seasonsApi = {
   rateSentiment: (seasonId: string, optionId: string | null, targetMemberId?: string) =>
     api.patch<SeasonReview>(`/seasons/${seasonId}/review/sentiment`, { optionId, memberId: targetMemberId }),
 
-  getMyReview: (seasonId: string) => api.get<SeasonReview>(`/seasons/${seasonId}/review`),
+  getMyReview: (seasonId: string, clubId: string) =>
+    api.get<SeasonReview>(`/seasons/${seasonId}/review?clubId=${clubId}`),
 
-  listReviews: (seasonId: string) => api.get<SeasonReview[]>(`/seasons/${seasonId}/reviews`),
+  listReviews: (seasonId: string, clubId: string) =>
+    api.get<SeasonReview[]>(`/seasons/${seasonId}/reviews?clubId=${clubId}`),
 
   listEpisodes: (seasonId: string) => api.get<Episode[]>(`/seasons/${seasonId}/episodes`),
 
@@ -102,7 +106,8 @@ export const episodesApi = {
   rateSentiment: (episodeId: string, optionId: string | null, targetMemberId?: string) =>
     api.patch<EpisodeReview>(`/episodes/${episodeId}/review/sentiment`, { optionId, memberId: targetMemberId }),
 
-  getMyReview: (episodeId: string) => api.get<EpisodeReview>(`/episodes/${episodeId}/review`),
+  getMyReview: (episodeId: string, clubId: string) =>
+    api.get<EpisodeReview>(`/episodes/${episodeId}/review?clubId=${clubId}`),
 
   listForMeeting: (meetingId: string) => api.get<Episode[]>(`/meetings/${meetingId}/episodes`),
 }

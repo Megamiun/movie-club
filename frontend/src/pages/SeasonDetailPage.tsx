@@ -35,25 +35,27 @@ export function SeasonDetailPage() {
   const { seasonId } = useParams<{ seasonId: string }>()
   const { member: viewer } = useAuth()
   const [searchParams] = useSearchParams()
-  const seriesId = searchParams.get('seriesId')
+  const clubId = searchParams.get('clubId')
 
   const { data: episodes, loading, error, reload, silentReload } = useAsync(() => seasonsApi.listEpisodes(seasonId!), [seasonId])
   const { data: siblingSeasons } = useAsync(() => seasonsApi.listSiblings(seasonId!), [seasonId])
   const season = siblingSeasons?.find((s) => s.id === seasonId)
   const seasonDigits = siblingSeasons?.length ? digitsOf(Math.max(...siblingSeasons.map((s) => s.number))) : undefined
   const episodeDigits = episodes?.length ? digitsOf(Math.max(...episodes.map((e) => e.number))) : undefined
-  const { data: series } = useAsync(() => (seriesId ? seriesApi.get(seriesId) : Promise.resolve(null)), [seriesId])
+  const { data: series } = useAsync(() => (season ? seriesApi.get(season.seriesId) : Promise.resolve(null)), [season?.seriesId])
+  const { data: clubSeries } = useAsync(() => (clubId ? seriesApi.list(clubId) : Promise.resolve([])), [clubId])
+  const pick = clubSeries?.find((s) => s.globalSeriesId === season?.seriesId)
   const { data: club, silentReload: silentReloadClub } = useAsync(
-    () => (series ? clubsApi.get(series.clubId) : Promise.resolve(null)),
-    [series?.clubId],
+    () => (clubId ? clubsApi.get(clubId) : Promise.resolve(null)),
+    [clubId],
   )
   const { data: scales, silentReload: silentReloadScales } = useAsync(
-    () => (series ? clubsApi.getRatingScales(series.clubId) : Promise.resolve([])),
-    [series?.clubId],
+    () => (clubId ? clubsApi.getRatingScales(clubId) : Promise.resolve([])),
+    [clubId],
   )
   const { data: reviews, reload: reloadReviews, silentReload: silentReloadReviews } = useAsync(
-    () => seasonsApi.listReviews(seasonId!),
-    [seasonId],
+    () => (clubId ? seasonsApi.listReviews(seasonId!, clubId) : Promise.resolve([])),
+    [seasonId, clubId],
   )
   const myReview = reviews?.find((r) => r.memberId === viewer?.id)
   useSmartPolling(() => {
@@ -105,8 +107,8 @@ export function SeasonDetailPage() {
     <Box>
       <AsyncState loading={loading} error={error}>
         {series && (
-          <Button component={RouterLink} to={`/series/${series.id}`} sx={{ mb: 2 }}>
-            &larr; Back to {resolveTitle(series, club ?? { preferredLanguages: [], ignoredLanguages: [] })}
+          <Button component={RouterLink} to={`/series/${series.id}${clubId ? `?clubId=${clubId}` : ''}`} sx={{ mb: 2 }}>
+            &larr; Back to {resolveTitle({ ...series, customTitle: pick?.customTitle ?? null, displayTitlePreference: pick?.displayTitlePreference ?? 'ORIGINAL', displayLanguageCode: pick?.displayLanguageCode ?? null }, club ?? { preferredLanguages: [], ignoredLanguages: [] })}
           </Button>
         )}
         <Typography variant="h4" gutterBottom>
@@ -119,18 +121,22 @@ export function SeasonDetailPage() {
           </Alert>
         )}
 
-        <Typography variant="subtitle1" gutterBottom>
-          Reviews
-        </Typography>
-        <ReviewsList
-          reviews={reviews ?? []}
-          scales={scales ?? []}
-          members={club?.members ?? []}
-          viewerMemberId={viewer?.id}
-          onSaveQuality={handleSaveSeasonQuality}
-          onSaveSentiment={handleSaveSeasonSentiment}
-          onSaveComment={handleSaveSeasonComment}
-        />
+        {clubId && (
+          <>
+            <Typography variant="subtitle1" gutterBottom>
+              Reviews
+            </Typography>
+            <ReviewsList
+              reviews={reviews ?? []}
+              scales={scales ?? []}
+              members={club?.members ?? []}
+              viewerMemberId={viewer?.id}
+              onSaveQuality={handleSaveSeasonQuality}
+              onSaveSentiment={handleSaveSeasonSentiment}
+              onSaveComment={handleSaveSeasonComment}
+            />
+          </>
+        )}
 
         <Typography variant="h6" sx={{ mt: 4 }} gutterBottom>
           Episodes
@@ -146,12 +152,14 @@ export function SeasonDetailPage() {
                 seasonNumber={season?.number}
                 seasonDigits={seasonDigits}
                 episodeDigits={episodeDigits}
+                clubId={clubId}
                 scales={scales ?? []}
                 onChange={reload}
               />
             ))}
         </Stack>
 
+        {viewer && (
         <Box component="form" onSubmit={handleAddEpisode} sx={{ mt: 3 }}>
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
             <TextField
@@ -180,6 +188,7 @@ export function SeasonDetailPage() {
             </Button>
           </Stack>
         </Box>
+        )}
       </AsyncState>
     </Box>
   )
@@ -190,6 +199,7 @@ function EpisodeRow({
   seasonNumber,
   seasonDigits,
   episodeDigits,
+  clubId,
   scales,
   onChange,
 }: {
@@ -197,11 +207,15 @@ function EpisodeRow({
   seasonNumber: number | undefined
   seasonDigits: number | undefined
   episodeDigits: number | undefined
+  clubId: string | null
   scales: RatingScale[]
   onChange: () => void
 }) {
   const { member: viewer } = useAuth()
-  const { data: myReview, reload: reloadMyReview } = useAsync(() => episodesApi.getMyReview(episode.id), [episode.id])
+  const { data: myReview, reload: reloadMyReview } = useAsync(
+    () => (clubId ? episodesApi.getMyReview(episode.id, clubId) : Promise.resolve(null)),
+    [episode.id, clubId],
+  )
   const [error, setError] = useState<string | null>(null)
 
   const handleRefresh = async () => {
@@ -253,15 +267,17 @@ function EpisodeRow({
               {episode.overview}
             </Typography>
           )}
-          <IconButton size="small" onClick={handleRefresh} title="Refresh metadata" sx={{ alignSelf: 'flex-start' }}>
-            <RefreshIcon fontSize="small" />
-          </IconButton>
+          {viewer && (
+            <IconButton size="small" onClick={handleRefresh} title="Refresh metadata" sx={{ alignSelf: 'flex-start' }}>
+              <RefreshIcon fontSize="small" />
+            </IconButton>
+          )}
           <InlineRatingEditor
             scales={scales}
             memberName={viewer?.name ?? ''}
             qualityOptionId={myReview?.qualityOptionId ?? null}
             sentimentOptionId={myReview?.sentimentOptionId ?? null}
-            editable
+            editable={Boolean(viewer && clubId)}
             onSaveQuality={handleSaveQuality}
             onSaveSentiment={handleSaveSentiment}
             initialComment={myReview?.comment}

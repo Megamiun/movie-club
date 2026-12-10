@@ -1,4 +1,5 @@
 import AddIcon from '@mui/icons-material/Add'
+import { useAuth } from '../auth/AuthContext'
 import {
   Alert,
   Box,
@@ -27,6 +28,7 @@ import type { ClubOutletContext } from '../layout/ClubOutletContext'
 import { resolveTitle } from '../utils/title'
 
 export function SeriesListPage() {
+  const { member } = useAuth()
   const { club } = useOutletContext<ClubOutletContext>()
   const { data: series, loading, error, reload, silentReload } = useAsync(() => seriesApi.list(club.id), [club.id])
   useSmartPolling(silentReload, 7500)
@@ -64,7 +66,7 @@ export function SeriesListPage() {
           {series?.length === 0 && <Typography color="text.secondary">No series followed yet.</Typography>}
           {series?.map((s) => (
             <ListItem key={s.id} divider disablePadding secondaryAction={<ImdbLink imdbId={s.imdbId} />}>
-              <ListItemButton component={RouterLink} to={`/series/${s.id}`}>
+              <ListItemButton component={RouterLink} to={`/series/${s.globalSeriesId}?clubId=${club.id}`}>
                 <ListItemText
                   primary={resolveTitle(s, club)}
                   secondary={[s.year, s.creator].filter(Boolean).join(' · ')}
@@ -75,6 +77,7 @@ export function SeriesListPage() {
         </List>
       </AsyncState>
 
+      {member && (
       <Box component="form" onSubmit={handleAdd} sx={{ mt: 3 }}>
         {submitError && (
           <Alert severity="error" sx={{ mb: 2 }}>
@@ -114,6 +117,7 @@ export function SeriesListPage() {
           </Button>
         </Stack>
       </Box>
+      )}
     </Box>
   )
 }

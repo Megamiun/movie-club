@@ -36,6 +36,26 @@ data class SeriesRow(
     val createdAt: Instant,
 )
 
+/** The global `series` catalog row on its own -- no club pick, so no chooser, custom title, or per-club display
+ * preference. Used by the club-agnostic series detail read. */
+data class SeriesCatalogRow(
+    val globalSeriesId: Uuid,
+    val imdbId: String,
+    val tmdbId: String? = null,
+    val originalTitle: String,
+    val originalLanguage: String? = null,
+    val translations: List<Translation>,
+    val year: Int? = null,
+    val genre: List<String>? = null,
+    val originCountry: List<String>? = null,
+    val productionCountries: List<String>? = null,
+    val imdbRating: BigDecimal? = null,
+    val creator: String? = null,
+    val posterUrl: String? = null,
+    val status: String? = null,
+    val mediaItemId: Uuid? = null,
+)
+
 /** Keyed by the *global* series id + member -- one review per member per series, regardless of which club's pick
  * they watched it through. */
 data class SeriesReviewRow(

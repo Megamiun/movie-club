@@ -1,4 +1,5 @@
 import AddIcon from '@mui/icons-material/Add'
+import { useAuth } from '../auth/AuthContext'
 import DeleteIcon from '@mui/icons-material/Delete'
 import EventRepeatIcon from '@mui/icons-material/EventRepeat'
 import NavigateBeforeIcon from '@mui/icons-material/NavigateBefore'
@@ -35,6 +36,7 @@ import { MovieSection } from './meeting/MovieSection'
 import { EpisodeSection } from './meeting/EpisodeSection'
 
 export function MeetingDetailPage() {
+  const { member: viewer } = useAuth()
   const { meetingId } = useParams<{ meetingId: string }>()
   const navigate = useNavigate()
   const { dateStyle } = useDateDisplay()
@@ -153,6 +155,8 @@ export function MeetingDetailPage() {
               >
                 <NavigateNextIcon />
               </IconButton>
+              {viewer && (
+              <>
               <IconButton onClick={(e) => setAddMenuAnchor(e.currentTarget)} title="Add movie or series">
                 <AddIcon />
               </IconButton>
@@ -180,6 +184,8 @@ export function MeetingDetailPage() {
               <IconButton onClick={() => setDeleteConfirmOpen(true)} title="Delete this meeting">
                 <DeleteIcon />
               </IconButton>
+              </>
+              )}
             </Stack>
 
             {actionError && (

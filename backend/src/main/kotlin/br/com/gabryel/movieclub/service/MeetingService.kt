@@ -62,18 +62,29 @@ class MeetingService(
         return meeting
     }
 
-    fun listMeetings(clubId: Uuid, actingMemberId: Uuid, year: Int? = null): List<MeetingWithPicks> {
-        clubService.requireMembership(clubId, actingMemberId)
-        return loadPicks(meetingRepository.listByClub(clubId, year))
+    fun listMeetings(clubId: Uuid, viewerMemberId: Uuid?, year: Int? = null): List<MeetingWithPicks> {
+        val scope = clubService.readScope(clubId, viewerMemberId)
+        return loadPicks(meetingRepository.listByClub(clubId, year)).map { it.visibleTo(scope) }
     }
 
-    fun listYears(clubId: Uuid, actingMemberId: Uuid): List<Int> {
-        clubService.requireMembership(clubId, actingMemberId)
+    fun listYears(clubId: Uuid, viewerMemberId: Uuid?): List<Int> {
+        clubService.readScope(clubId, viewerMemberId)
         return meetingRepository.listYears(clubId)
     }
 
-    fun getMeeting(meetingId: Uuid, actingMemberId: Uuid): MeetingWithPicks =
-        loadPicks(listOf(requireMeetingAccess(meetingId, actingMemberId))).single()
+    fun getMeeting(meetingId: Uuid, viewerMemberId: Uuid?): MeetingWithPicks {
+        val meeting = meetingRepository.findById(meetingId) ?: throw NotFoundException("Meeting not found")
+        val scope = clubService.readScope(meeting.clubId, viewerMemberId)
+        return loadPicks(listOf(meeting)).single().visibleTo(scope)
+    }
+
+    /** Anonymous viewers see less, never something different: reviews of members who opted out are dropped and the
+     * assigned member is hidden. Members get the meeting back unchanged. */
+    private fun MeetingWithPicks.visibleTo(scope: ReadScope): MeetingWithPicks = copy(
+        assignedMemberId = if (scope.isAnonymous) null else assignedMemberId,
+        movies = movies.map { pick -> pick.copy(reviews = pick.reviews.filter { scope.canSeeReviewsOf(it.memberId) }) },
+        episodes = episodes.map { pick -> pick.copy(reviews = pick.reviews.filter { scope.canSeeReviewsOf(it.memberId) }) },
+    )
 
     fun postponeMeeting(meetingId: Uuid, actingMemberId: Uuid, newDate: LocalDate): MeetingRow {
         val meeting = requireMeetingAccess(meetingId, actingMemberId)
@@ -124,9 +135,8 @@ class MeetingService(
     }
 
     /** Batch-loads every pick (+ reviews, + each episode's parent series) for [meetings] in a fixed number of
-     * queries instead of one-per-meeting-then-one-per-pick. Shared by [listMeetings] and [getMeeting]. `internal`,
-     * not `private`, so [PublicClubService] can reuse the same batching. */
-    internal fun loadPicks(meetings: List<MeetingRow>): List<MeetingWithPicks> {
+     * queries instead of one-per-meeting-then-one-per-pick. Shared by [listMeetings] and [getMeeting]. */
+    fun loadPicks(meetings: List<MeetingRow>): List<MeetingWithPicks> {
         if (meetings.isEmpty()) return emptyList()
         val meetingIds = meetings.map { it.id }
 

@@ -7,6 +7,7 @@ import br.com.gabryel.movieclub.routing.series.toResponse
 import br.com.gabryel.movieclub.routing.toIntOrBadRequest
 import br.com.gabryel.movieclub.routing.toUuidOrBadRequest
 import br.com.gabryel.movieclub.routing.uuidPathParam
+import br.com.gabryel.movieclub.routing.viewerMemberId
 import br.com.gabryel.movieclub.service.MeetingEpisodePick
 import br.com.gabryel.movieclub.service.MeetingMoviePick
 import br.com.gabryel.movieclub.service.MeetingService
@@ -24,6 +25,24 @@ import io.ktor.server.routing.post
 import kotlinx.datetime.LocalDate
 
 fun Route.meetingRoutes(meetingService: MeetingService) {
+    authenticate("auth-jwt", optional = true) {
+        get("/clubs/{clubId}/meetings") {
+            val year = call.request.queryParameters["year"]?.toIntOrBadRequest()
+            val meetings = meetingService.listMeetings(call.uuidPathParam("clubId"), call.viewerMemberId(), year)
+            call.respond(meetings.map { it.toResponse() })
+        }
+
+        get("/clubs/{clubId}/meetings/years") {
+            val years = meetingService.listYears(call.uuidPathParam("clubId"), call.viewerMemberId())
+            call.respond(years)
+        }
+
+        get("/meetings/{meetingId}") {
+            val meeting = meetingService.getMeeting(call.uuidPathParam("meetingId"), call.viewerMemberId())
+            call.respond(meeting.toResponse())
+        }
+    }
+
     authenticate("auth-jwt") {
         post("/clubs/{clubId}/meetings") {
             val body = call.receive<CreateMeetingRequest>()
@@ -34,22 +53,6 @@ fun Route.meetingRoutes(meetingService: MeetingService) {
                 body.assignedMemberId?.toUuidOrBadRequest(),
             )
             call.respond(Created, meeting.toResponse())
-        }
-
-        get("/clubs/{clubId}/meetings") {
-            val year = call.request.queryParameters["year"]?.toIntOrBadRequest()
-            val meetings = meetingService.listMeetings(call.uuidPathParam("clubId"), call.actingMemberId(), year)
-            call.respond(meetings.map { it.toResponse() })
-        }
-
-        get("/clubs/{clubId}/meetings/years") {
-            val years = meetingService.listYears(call.uuidPathParam("clubId"), call.actingMemberId())
-            call.respond(years)
-        }
-
-        get("/meetings/{meetingId}") {
-            val meeting = meetingService.getMeeting(call.uuidPathParam("meetingId"), call.actingMemberId())
-            call.respond(meeting.toResponse())
         }
 
         patch("/meetings/{meetingId}") {

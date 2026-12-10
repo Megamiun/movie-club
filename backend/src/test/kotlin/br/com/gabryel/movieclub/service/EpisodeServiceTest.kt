@@ -82,6 +82,7 @@ class EpisodeServiceTest {
     private val seasonId = Uuid.random()
 
     init {
+        every { clubService.readScope(any(), any()) } returns ReadScope(null, lazyOf(emptyList()))
         coEvery { omdbClient.getImdbRating(any()) } returns null
     }
 
@@ -543,7 +544,7 @@ class EpisodeServiceTest {
         val review = EpisodeReviewRow(episodeId, memberId, comment = "good pilot")
         every { episodeRepository.findReview(episodeId, memberId) } returns review
 
-        assertEquals(review, episodeService.findReview(episodeId, memberId))
+        assertEquals(review, episodeService.findReview(episodeId, clubId, memberId))
     }
 
     @Test
@@ -554,7 +555,7 @@ class EpisodeServiceTest {
         every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
         every { episodeRepository.findReview(episodeId, memberId) } returns null
 
-        assertEquals(EpisodeReviewRow(episodeId, memberId), episodeService.findReview(episodeId, memberId))
+        assertEquals(EpisodeReviewRow(episodeId, memberId), episodeService.findReview(episodeId, clubId, memberId))
     }
 
     private fun episode(id: Uuid = Uuid.random()) = EpisodeRow(id = id, seasonId = seasonId, number = 1, title = "Pilot")

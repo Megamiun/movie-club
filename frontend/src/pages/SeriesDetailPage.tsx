@@ -2,7 +2,7 @@ import AddIcon from '@mui/icons-material/Add'
 import RefreshIcon from '@mui/icons-material/Refresh'
 import { Alert, Box, Button, Chip, IconButton, List, ListItemButton, ListItemText, MenuItem, Select, Stack, TextField, Typography } from '@mui/material'
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link as RouterLink, useParams } from 'react-router-dom'
+import { Link as RouterLink, useParams, useSearchParams } from 'react-router-dom'
 import { seriesApi } from '../api/series'
 import { mediaItemsApi } from '../api/mediaItems'
 import { clubsApi } from '../api/clubs'
@@ -19,25 +19,34 @@ import { resolveTitle } from '../utils/title'
 
 export function SeriesDetailPage() {
   const { seriesId } = useParams<{ seriesId: string }>()
+  const [searchParams] = useSearchParams()
+  const clubId = searchParams.get('clubId')
   const { member: viewer } = useAuth()
-  const { data: series, loading, error, reload, silentReload } = useAsync(() => seriesApi.get(seriesId!), [seriesId])
+
+  const { data: catalog, loading, error, reload, silentReload } = useAsync(() => seriesApi.get(seriesId!), [seriesId])
   const { data: seasons, reload: reloadSeasons, silentReload: silentReloadSeasons } = useAsync(() => seriesApi.listSeasons(seriesId!), [seriesId])
+  const { data: clubSeries, silentReload: silentReloadClubSeries } = useAsync(
+    () => (clubId ? seriesApi.list(clubId) : Promise.resolve([])),
+    [clubId],
+  )
+  const pick = clubSeries?.find((s) => s.globalSeriesId === seriesId)
   const { data: club, silentReload: silentReloadClub } = useAsync(
-    () => (series ? clubsApi.get(series.clubId) : Promise.resolve(null)),
-    [series?.clubId],
+    () => (clubId ? clubsApi.get(clubId) : Promise.resolve(null)),
+    [clubId],
   )
   const { data: scales, silentReload: silentReloadScales } = useAsync(
-    () => (series ? clubsApi.getRatingScales(series.clubId) : Promise.resolve([])),
-    [series?.clubId],
+    () => (clubId ? clubsApi.getRatingScales(clubId) : Promise.resolve([])),
+    [clubId],
   )
   const { data: reviews, reload: reloadReviews, silentReload: silentReloadReviews } = useAsync(
-    () => seriesApi.listReviews(seriesId!),
-    [seriesId],
+    () => (clubId ? seriesApi.listReviews(seriesId!, clubId) : Promise.resolve([])),
+    [seriesId, clubId],
   )
   const myReview = reviews?.find((r) => r.memberId === viewer?.id)
   useSmartPolling(() => {
     silentReload()
     silentReloadSeasons()
+    silentReloadClubSeries()
     silentReloadClub()
     silentReloadScales()
     silentReloadReviews()
@@ -51,37 +60,41 @@ export function SeriesDetailPage() {
   const [importMessage, setImportMessage] = useState<string | null>(null)
 
   useEffect(() => {
-    if (series) {
-      setCustomTitle(series.customTitle ?? '')
-      setPreference(series.displayTitlePreference === 'CUSTOM' ? 'CUSTOM' : 'ORIGINAL')
+    if (pick) {
+      setCustomTitle(pick.customTitle ?? '')
+      setPreference(pick.displayTitlePreference === 'CUSTOM' ? 'CUSTOM' : 'ORIGINAL')
     }
-  }, [series])
+  }, [pick])
+
+  const canEditClubFields = Boolean(viewer && pick)
 
   const handleUpdateTitle = async () => {
+    if (!clubId || !pick) return
     setActionError(null)
     try {
-      await seriesApi.updateDisplayTitle(seriesId!, preference, customTitle || undefined)
-      reload()
+      await seriesApi.updateDisplayTitle(clubId, pick.id, preference, customTitle || undefined)
+      silentReloadClubSeries()
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : 'Something went wrong')
     }
   }
 
   const handlePickLanguage = async (languageCode: string) => {
+    if (!clubId || !pick) return
     setActionError(null)
     try {
-      await seriesApi.updateDisplayTitle(seriesId!, 'LANGUAGE', undefined, languageCode)
-      reload()
+      await seriesApi.updateDisplayTitle(clubId, pick.id, 'LANGUAGE', undefined, languageCode)
+      silentReloadClubSeries()
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : 'Something went wrong')
     }
   }
 
   const handleRefresh = async () => {
-    if (!series?.mediaItemId) return
+    if (!catalog?.mediaItemId) return
     setActionError(null)
     try {
-      await mediaItemsApi.refreshMetadata(series.mediaItemId)
+      await mediaItemsApi.refreshMetadata(catalog.mediaItemId)
       reload()
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : 'Something went wrong')
@@ -108,10 +121,11 @@ export function SeriesDetailPage() {
   }
 
   const handleImportSeasons = async () => {
+    if (!clubId || !pick) return
     setActionError(null)
     setImportMessage(null)
     try {
-      const { created } = await seriesApi.importSeasons(seriesId!)
+      const { created } = await seriesApi.importSeasons(clubId, pick.id)
       setImportMessage(created === 0 ? 'Everything TMDB has is already imported.' : `Imported ${created} new row(s).`)
       reloadSeasons()
     } catch (err) {
@@ -132,26 +146,34 @@ export function SeriesDetailPage() {
     }
   }
 
+  const clubQuery = clubId ? `?clubId=${clubId}` : ''
+  const displayed = catalog && {
+    ...catalog,
+    customTitle: pick?.customTitle ?? null,
+    displayTitlePreference: pick?.displayTitlePreference ?? 'ORIGINAL',
+    displayLanguageCode: pick?.displayLanguageCode ?? null,
+  }
+
   return (
     <Box>
       <AsyncState loading={loading} error={error}>
-        {series && (
+        {displayed && (
           <>
-            <Button component={RouterLink} to={`/clubs/${series.clubId}/series`} sx={{ mb: 2 }}>
+            <Button component={RouterLink} to={clubId ? `/clubs/${clubId}/series` : '/clubs'} sx={{ mb: 2 }}>
               &larr; Back to series
             </Button>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <Typography variant="h4" gutterBottom>
-                {resolveTitle(series, club ?? { preferredLanguages: [], ignoredLanguages: [] })}
+                {resolveTitle(displayed, club ?? { preferredLanguages: [], ignoredLanguages: [] })}
               </Typography>
-              <ImdbLink imdbId={series.imdbId} />
+              <ImdbLink imdbId={displayed.imdbId} />
             </Stack>
             <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-              {series.year && <Chip size="small" label={series.year} />}
-              {series.creator && <Chip size="small" label={`Created by ${series.creator}`} />}
-              {ratingLabel(series) && <Chip size="small" label={ratingLabel(series)} />}
-              {series.displayTitlePreference === 'LANGUAGE' && series.displayLanguageCode && (
-                <Chip size="small" label={series.displayLanguageCode} />
+              {displayed.year && <Chip size="small" label={displayed.year} />}
+              {displayed.creator && <Chip size="small" label={`Created by ${displayed.creator}`} />}
+              {ratingLabel(displayed) && <Chip size="small" label={ratingLabel(displayed)} />}
+              {displayed.displayTitlePreference === 'LANGUAGE' && displayed.displayLanguageCode && (
+                <Chip size="small" label={displayed.displayLanguageCode} />
               )}
             </Stack>
 
@@ -162,53 +184,65 @@ export function SeriesDetailPage() {
             )}
 
             <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', alignItems: 'center', mb: 3 }}>
-              <TextField
-                label="Custom title"
-                size="small"
-                value={customTitle}
-                onChange={(e) => setCustomTitle(e.target.value)}
-              />
-              <Select
-                size="small"
-                value={preference}
-                onChange={(e) => setPreference(e.target.value as 'ORIGINAL' | 'CUSTOM')}
-              >
-                <MenuItem value="ORIGINAL">ORIGINAL</MenuItem>
-                <MenuItem value="CUSTOM">CUSTOM</MenuItem>
-              </Select>
-              <Button size="small" variant="outlined" onClick={handleUpdateTitle}>
-                Save title
-              </Button>
-              <LanguagePickerDialog
-                translations={series.translations}
-                selectedLanguageCode={series.displayTitlePreference === 'LANGUAGE' ? series.displayLanguageCode : null}
-                onSelect={handlePickLanguage}
-              />
-              <IconButton size="small" onClick={handleRefresh} disabled={!series.mediaItemId} title="Refresh metadata">
-                <RefreshIcon fontSize="small" />
-              </IconButton>
+              {canEditClubFields && (
+                <>
+                  <TextField
+                    label="Custom title"
+                    size="small"
+                    value={customTitle}
+                    onChange={(e) => setCustomTitle(e.target.value)}
+                  />
+                  <Select
+                    size="small"
+                    value={preference}
+                    onChange={(e) => setPreference(e.target.value as 'ORIGINAL' | 'CUSTOM')}
+                  >
+                    <MenuItem value="ORIGINAL">ORIGINAL</MenuItem>
+                    <MenuItem value="CUSTOM">CUSTOM</MenuItem>
+                  </Select>
+                  <Button size="small" variant="outlined" onClick={handleUpdateTitle}>
+                    Save title
+                  </Button>
+                  <LanguagePickerDialog
+                    translations={displayed.translations}
+                    selectedLanguageCode={displayed.displayTitlePreference === 'LANGUAGE' ? displayed.displayLanguageCode : null}
+                    onSelect={handlePickLanguage}
+                  />
+                </>
+              )}
+              {viewer && (
+                <IconButton size="small" onClick={handleRefresh} disabled={!displayed.mediaItemId} title="Refresh metadata">
+                  <RefreshIcon fontSize="small" />
+                </IconButton>
+              )}
             </Stack>
 
-            <Typography variant="subtitle1" gutterBottom>
-              Reviews
-            </Typography>
-            <ReviewsList
-              reviews={reviews ?? []}
-              scales={scales ?? []}
-              members={club?.members ?? []}
-              viewerMemberId={viewer?.id}
-              onSaveQuality={handleSaveQuality}
-              onSaveSentiment={handleSaveSentiment}
-              onSaveComment={handleSaveComment}
-            />
+            {clubId && (
+              <>
+                <Typography variant="subtitle1" gutterBottom>
+                  Reviews
+                </Typography>
+                <ReviewsList
+                  reviews={reviews ?? []}
+                  scales={scales ?? []}
+                  members={club?.members ?? []}
+                  viewerMemberId={viewer?.id}
+                  onSaveQuality={handleSaveQuality}
+                  onSaveSentiment={handleSaveSentiment}
+                  onSaveComment={handleSaveComment}
+                />
+              </>
+            )}
 
             <Stack direction="row" spacing={1} sx={{ mt: 4, alignItems: 'center' }}>
               <Typography variant="h6" gutterBottom sx={{ mb: 0 }}>
                 Seasons
               </Typography>
-              <IconButton size="small" onClick={handleImportSeasons} title="Refresh seasons/episodes from TMDB">
-                <RefreshIcon fontSize="small" />
-              </IconButton>
+              {canEditClubFields && (
+                <IconButton size="small" onClick={handleImportSeasons} title="Refresh seasons/episodes from TMDB">
+                  <RefreshIcon fontSize="small" />
+                </IconButton>
+              )}
             </Stack>
             {importMessage && (
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
@@ -223,7 +257,7 @@ export function SeriesDetailPage() {
                   <ListItemButton
                     key={season.id}
                     component={RouterLink}
-                    to={`/seasons/${season.id}?seriesId=${series.id}`}
+                    to={`/seasons/${season.id}${clubQuery}`}
                     divider
                   >
                     <ListItemText primary={`Season ${season.number}${season.title ? ` — ${season.title}` : ''}`} />
@@ -231,29 +265,31 @@ export function SeriesDetailPage() {
                 ))}
             </List>
 
-            <Box component="form" onSubmit={handleAddSeason} sx={{ mt: 2 }}>
-              <Stack direction="row" spacing={1}>
-                <TextField
-                  label="Number"
-                  type="number"
-                  size="small"
-                  value={seasonNumber}
-                  onChange={(e) => setSeasonNumber(e.target.value)}
-                  required
-                  sx={{ width: 100 }}
-                />
-                <TextField
-                  label="Title (optional)"
-                  size="small"
-                  value={seasonTitle}
-                  onChange={(e) => setSeasonTitle(e.target.value)}
-                  fullWidth
-                />
-                <Button type="submit" variant="contained" startIcon={<AddIcon />}>
-                  Add season
-                </Button>
-              </Stack>
-            </Box>
+            {viewer && (
+              <Box component="form" onSubmit={handleAddSeason} sx={{ mt: 2 }}>
+                <Stack direction="row" spacing={1}>
+                  <TextField
+                    label="Number"
+                    type="number"
+                    size="small"
+                    value={seasonNumber}
+                    onChange={(e) => setSeasonNumber(e.target.value)}
+                    required
+                    sx={{ width: 100 }}
+                  />
+                  <TextField
+                    label="Title (optional)"
+                    size="small"
+                    value={seasonTitle}
+                    onChange={(e) => setSeasonTitle(e.target.value)}
+                    fullWidth
+                  />
+                  <Button type="submit" variant="contained" startIcon={<AddIcon />}>
+                    Add season
+                  </Button>
+                </Stack>
+              </Box>
+            )}
           </>
         )}
       </AsyncState>

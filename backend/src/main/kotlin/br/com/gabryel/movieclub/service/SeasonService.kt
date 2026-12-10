@@ -18,31 +18,25 @@ class SeasonService(
     private val clubService: ClubService,
     private val auditLogService: AuditLogService,
 ) {
-    /** [seriesId] is the club-scoped pick id, resolved to the underlying global series id before touching
-     * [seasonRepository], since Season is shared across every club following the series. */
-    fun addSeason(seriesId: Uuid, actingMemberId: Uuid, number: Int, title: String? = null): SeasonRow {
-        val series = requireClubSeriesAccess(seriesId, actingMemberId)
-        return seasonRepository.create(series.globalSeriesId, number, title)
+    /** Seasons are catalog data shared across every club following the series, so creating one only requires
+     * the acting member to be in some club following it. */
+    fun addSeason(globalSeriesId: Uuid, actingMemberId: Uuid, number: Int, title: String? = null): SeasonRow {
+        requireClubSeriesForMember(globalSeriesId, actingMemberId)
+        return seasonRepository.create(globalSeriesId, number, title)
     }
 
-    fun listSeasons(seriesId: Uuid, actingMemberId: Uuid): List<SeasonRow> {
-        val series = requireClubSeriesAccess(seriesId, actingMemberId)
-        return seasonRepository.listBySeries(series.globalSeriesId)
+    fun listSeasons(globalSeriesId: Uuid): List<SeasonRow> {
+        seriesRepository.findCatalogById(globalSeriesId) ?: throw NotFoundException("Series not found")
+        return seasonRepository.listBySeries(globalSeriesId)
     }
 
-    /** [seasonId] is the *global* season id, same as [rate] -- access is derived from the acting member's own
-     * club pick of the season's parent series. */
-    fun getById(seasonId: Uuid, actingMemberId: Uuid): SeasonRow {
-        val season = seasonRepository.findById(seasonId) ?: throw NotFoundException("Season not found")
-        requireClubSeriesForMember(season.seriesId, actingMemberId)
-        return season
-    }
+    fun getById(seasonId: Uuid): SeasonRow =
+        seasonRepository.findById(seasonId) ?: throw NotFoundException("Season not found")
 
     /** Every season sharing [seasonId]'s parent series, [seasonId] included -- used to zero-pad an "S#E#" code to
-     * the width of the series' largest season number, without the caller needing the club-scoped pick id. */
-    fun listSiblingSeasons(seasonId: Uuid, actingMemberId: Uuid): List<SeasonRow> {
-        val season = seasonRepository.findById(seasonId) ?: throw NotFoundException("Season not found")
-        requireClubSeriesForMember(season.seriesId, actingMemberId)
+     * the width of the series' largest season number. */
+    fun listSiblingSeasons(seasonId: Uuid): List<SeasonRow> {
+        val season = getById(seasonId)
         return seasonRepository.listBySeries(season.seriesId)
     }
 
@@ -148,24 +142,20 @@ class SeasonService(
         }
     }
 
-    /** The acting member's own review -- an all-null placeholder, never a 404, when they haven't rated yet. */
-    fun findReview(seasonId: Uuid, actingMemberId: Uuid): SeasonReviewRow {
-        val season = seasonRepository.findById(seasonId) ?: throw NotFoundException("Season not found")
-        requireClubSeriesForMember(season.seriesId, actingMemberId)
+    /** The acting member's own review, in the [clubId] context -- an all-null placeholder, never a 404, when they
+     * haven't rated yet. */
+    fun findReview(seasonId: Uuid, clubId: Uuid, actingMemberId: Uuid): SeasonReviewRow {
+        getById(seasonId)
+        clubService.readScope(clubId, actingMemberId)
         return seasonRepository.findReview(seasonId, actingMemberId) ?: SeasonReviewRow(seasonId, actingMemberId)
     }
 
-    /** Every club member's review of this season -- reviews are already club-visible elsewhere, same posture as
-     * [MovieService.listReviews]. */
-    fun listReviews(seasonId: Uuid, actingMemberId: Uuid): List<SeasonReviewRow> {
-        val season = seasonRepository.findById(seasonId) ?: throw NotFoundException("Season not found")
-        requireClubSeriesForMember(season.seriesId, actingMemberId)
-        return seasonRepository.listReviews(seasonId)
+    /** Ratings are only visible from a club context -- see [SeriesService.listReviews]. */
+    fun listReviews(seasonId: Uuid, clubId: Uuid, viewerMemberId: Uuid?): List<SeasonReviewRow> {
+        getById(seasonId)
+        val scope = clubService.readScope(clubId, viewerMemberId)
+        return seasonRepository.listReviews(seasonId).filter { scope.canSeeRatingsOf(it.memberId) }
     }
-
-    private fun requireClubSeriesAccess(seriesId: Uuid, actingMemberId: Uuid) =
-        (seriesRepository.findById(seriesId) ?: throw NotFoundException("Series not found"))
-            .also { clubService.requireMembership(it.clubId, actingMemberId) }
 
     private fun requireClubSeriesForMember(globalSeriesId: Uuid, actingMemberId: Uuid): SeriesRow =
         seriesRepository.findClubSeriesForMember(globalSeriesId, actingMemberId)

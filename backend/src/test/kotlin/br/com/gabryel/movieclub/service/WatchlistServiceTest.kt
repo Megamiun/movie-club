@@ -383,7 +383,7 @@ class WatchlistServiceTest {
 
     @Test
     fun `listEntries returns entries visible to any club member, not just owners`(): Unit = runBlocking {
-        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.readScope(clubId, memberId) } returns ReadScope(memberId, lazyOf(emptyList()))
 
         val entries = listOf(entry(memberId = Uuid.random()), entry(memberId = memberId))
         every { watchlistRepository.listByClub(clubId) } returns entries
@@ -393,7 +393,7 @@ class WatchlistServiceTest {
 
     @Test
     fun `listEntries fills in originalLanguage and translations from the movie catalog for a movie entry`(): Unit = runBlocking {
-        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.readScope(clubId, memberId) } returns ReadScope(memberId, lazyOf(emptyList()))
 
         val movieEntry = entry(type = MOVIE)
         every { watchlistRepository.listByClub(clubId) } returns listOf(movieEntry)
@@ -409,7 +409,7 @@ class WatchlistServiceTest {
 
     @Test
     fun `listEntries fills in originalLanguage and translations from the series catalog for a series entry`(): Unit = runBlocking {
-        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.readScope(clubId, memberId) } returns ReadScope(memberId, lazyOf(emptyList()))
 
         val seriesEntry = entry(type = SERIES)
         every { watchlistRepository.listByClub(clubId) } returns listOf(seriesEntry)
@@ -428,7 +428,7 @@ class WatchlistServiceTest {
      * `listEntries` now self-heals this on the next load. */
     @Test
     fun `listEntries backfills a missing catalog row on the fly and returns its language info`(): Unit = runBlocking {
-        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.readScope(clubId, memberId) } returns ReadScope(memberId, lazyOf(emptyList()))
 
         val movieEntry = entry(type = MOVIE)
         every { watchlistRepository.listByClub(clubId) } returns listOf(movieEntry)
@@ -446,7 +446,7 @@ class WatchlistServiceTest {
 
     @Test
     fun `listEntries leaves originalLanguage null when the backfill attempt itself fails`(): Unit = runBlocking {
-        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.readScope(clubId, memberId) } returns ReadScope(memberId, lazyOf(emptyList()))
 
         val movieEntry = entry(type = MOVIE)
         every { watchlistRepository.listByClub(clubId) } returns listOf(movieEntry)

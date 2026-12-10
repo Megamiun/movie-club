@@ -332,6 +332,7 @@ function MovieItem({
 
       {/* Only shown once expanded, above the poster, so they don't compete with the poster/text for space below. */}
       <Collapse in={expanded}>
+        {viewer && (
         <Stack direction="row" spacing={0.5} sx={{ mb: 1, flexWrap: 'wrap' }}>
           <IconButton size="small" onClick={handleOpenTitleDialog} title="Title">
             <TranslateIcon fontSize="small" />
@@ -349,6 +350,7 @@ function MovieItem({
             <DeleteIcon fontSize="small" />
           </IconButton>
         </Stack>
+        )}
       </Collapse>
 
       {(() => {

@@ -8,6 +8,7 @@ import br.com.gabryel.movieclub.routing.movie.toResponse
 import br.com.gabryel.movieclub.routing.toMediaItemTypeOrBadRequest
 import br.com.gabryel.movieclub.routing.toUuidOrBadRequest
 import br.com.gabryel.movieclub.routing.uuidPathParam
+import br.com.gabryel.movieclub.routing.viewerMemberId
 import br.com.gabryel.movieclub.service.WatchlistService
 import io.ktor.http.HttpStatusCode.Companion.Created
 import io.ktor.http.HttpStatusCode.Companion.NoContent
@@ -21,6 +22,13 @@ import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 
 fun Route.watchlistRoutes(watchlistService: WatchlistService) {
+    authenticate("auth-jwt", optional = true) {
+        get("/clubs/{clubId}/watchlist") {
+            val entries = watchlistService.listEntries(call.uuidPathParam("clubId"), call.viewerMemberId())
+            call.respond(entries.map { it.toResponse() })
+        }
+    }
+
     authenticate("auth-jwt") {
         post("/clubs/{clubId}/watchlist") {
             val body = call.receive<AddWatchlistEntryRequest>()
@@ -33,11 +41,6 @@ fun Route.watchlistRoutes(watchlistService: WatchlistService) {
                 targetMemberId = body.memberId?.toUuidOrBadRequest() ?: actingMemberId,
             )
             call.respond(Created, entry.toResponse())
-        }
-
-        get("/clubs/{clubId}/watchlist") {
-            val entries = watchlistService.listEntries(call.uuidPathParam("clubId"), call.actingMemberId())
-            call.respond(entries.map { it.toResponse() })
         }
 
         patch("/watchlist/{entryId}") {

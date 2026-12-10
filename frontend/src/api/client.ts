@@ -44,7 +44,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (!response.ok) {
     if (response.status === 401) {
+      const hadToken = authToken !== null
       onUnauthorized?.()
+      if (hadToken && (options.method ?? 'GET') === 'GET') {
+        return request<T>(path, options)
+      }
     }
     const message = await response.text().catch(() => response.statusText)
     throw new ApiError(response.status, message || response.statusText)

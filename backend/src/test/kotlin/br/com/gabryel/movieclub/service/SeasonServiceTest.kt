@@ -28,6 +28,9 @@ class SeasonServiceTest {
     private val clubService = mockk<ClubService>()
     private val auditLogService = mockk<AuditLogService>(relaxed = true)
     private val seasonService = SeasonService(seasonRepository, seriesRepository, clubService, auditLogService)
+    init {
+        every { clubService.readScope(any(), any()) } returns ReadScope(null, lazyOf(emptyList()))
+    }
 
     private val clubId = Uuid.random()
     private val memberId = Uuid.random()
@@ -35,30 +38,20 @@ class SeasonServiceTest {
     private val globalSeriesId = Uuid.random()
 
     @Test
-    fun `addSeason throws NotFoundException when series is missing`() {
-        every { seriesRepository.findById(seriesId) } returns null
-
-        assertFailsWith<NotFoundException> { seasonService.addSeason(seriesId, memberId, 1) }
-        verify(exactly = 0) { seasonRepository.create(any(), any(), any()) }
-    }
-
-    @Test
     fun `addSeason denies non-members of the series' club`() {
-        every { seriesRepository.findById(seriesId) } returns series()
-        every { clubService.requireMembership(clubId, memberId) } throws ForbiddenException("Not a member of this club")
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns null
 
-        assertFailsWith<ForbiddenException> { seasonService.addSeason(seriesId, memberId, 1) }
+        assertFailsWith<ForbiddenException> { seasonService.addSeason(globalSeriesId, memberId, 1) }
     }
 
     @Test
     fun `addSeason creates a season under the global series`() {
-        every { seriesRepository.findById(seriesId) } returns series()
-        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
 
         val expected = SeasonRow(Uuid.random(), globalSeriesId, 1, "Season 1")
         every { seasonRepository.create(globalSeriesId, 1, "Season 1") } returns expected
 
-        assertEquals(expected, seasonService.addSeason(seriesId, memberId, 1, "Season 1"))
+        assertEquals(expected, seasonService.addSeason(globalSeriesId, memberId, 1, "Season 1"))
     }
 
     @Test
@@ -75,16 +68,7 @@ class SeasonServiceTest {
         )
         every { seasonRepository.listBySeries(globalSeriesId) } returns siblings
 
-        assertEquals(siblings, seasonService.listSiblingSeasons(seasonId, memberId))
-    }
-
-    @Test
-    fun `listSiblingSeasons throws ForbiddenException when acting member isn't in any club following the series`() {
-        val seasonId = Uuid.random()
-        every { seasonRepository.findById(seasonId) } returns SeasonRow(seasonId, globalSeriesId, 1)
-        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns null
-
-        assertFailsWith<ForbiddenException> { seasonService.listSiblingSeasons(seasonId, memberId) }
+        assertEquals(siblings, seasonService.listSiblingSeasons(seasonId))
     }
 
     @Test
@@ -172,12 +156,13 @@ class SeasonServiceTest {
     @Test
     fun `listReviews returns every member's review of the season`() {
         val seasonId = Uuid.random()
+        every { clubService.readScope(clubId, memberId) } returns ReadScope(memberId, lazyOf(listOf(membership())))
         every { seasonRepository.findById(seasonId) } returns SeasonRow(seasonId, globalSeriesId, 1)
         every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
         val reviews = listOf(SeasonReviewRow(seasonId, memberId, comment = "solid season"))
         every { seasonRepository.listReviews(seasonId) } returns reviews
 
-        assertEquals(reviews, seasonService.listReviews(seasonId, memberId))
+        assertEquals(reviews, seasonService.listReviews(seasonId, clubId, memberId))
     }
 
     @Test
@@ -188,7 +173,7 @@ class SeasonServiceTest {
         val review = SeasonReviewRow(seasonId, memberId, comment = "solid season")
         every { seasonRepository.findReview(seasonId, memberId) } returns review
 
-        assertEquals(review, seasonService.findReview(seasonId, memberId))
+        assertEquals(review, seasonService.findReview(seasonId, clubId, memberId))
     }
 
     @Test
@@ -198,7 +183,7 @@ class SeasonServiceTest {
         every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series()
         every { seasonRepository.findReview(seasonId, memberId) } returns null
 
-        assertEquals(SeasonReviewRow(seasonId, memberId), seasonService.findReview(seasonId, memberId))
+        assertEquals(SeasonReviewRow(seasonId, memberId), seasonService.findReview(seasonId, clubId, memberId))
     }
 
     private fun membership(memberId: Uuid = this.memberId) = ClubMembershipRow(clubId, memberId, MEMBER, 0, Clock.System.now())

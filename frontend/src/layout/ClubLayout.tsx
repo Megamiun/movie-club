@@ -5,20 +5,22 @@ import { AsyncState } from '../components/AsyncState'
 import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import { clubsApi } from '../api/clubs'
+import { useAuth } from '../auth/AuthContext'
 import { setLastVisitedClubId } from '../utils/lastVisitedClub'
 
 const TABS = [
-  { path: '', label: 'Meetings' },
-  { path: 'series', label: 'Series' },
-  { path: 'watchlist', label: 'Watchlist' },
-  { path: 'calendar', label: 'Calendar' },
-  { path: 'dashboard', label: 'Dashboard' },
-  { path: 'overview', label: 'Overview' },
+  { path: '', label: 'Meetings', memberOnly: false },
+  { path: 'series', label: 'Series', memberOnly: false },
+  { path: 'watchlist', label: 'Watchlist', memberOnly: false },
+  { path: 'calendar', label: 'Calendar', memberOnly: false },
+  { path: 'dashboard', label: 'Dashboard', memberOnly: false },
+  { path: 'overview', label: 'Overview', memberOnly: true },
 ]
 
 export function ClubLayout() {
   const { clubId } = useParams<{ clubId: string }>()
   const location = useLocation()
+  const { member } = useAuth()
   const { data: club, loading, error, reload, silentReload } = useAsync(() => clubsApi.get(clubId!), [clubId])
   useSmartPolling(silentReload, 7500)
 
@@ -26,11 +28,13 @@ export function ClubLayout() {
     if (clubId) setLastVisitedClubId(clubId)
   }, [clubId])
 
+  const visibleTabs = useMemo(() => TABS.filter((tab) => !tab.memberOnly || member), [member])
+
   const activeTab = useMemo(() => {
     const suffix = location.pathname.split(`/clubs/${clubId}/`)[1] ?? ''
     const segment = suffix.split('/')[0] ?? ''
-    return TABS.some((tab) => tab.path === segment) ? segment : ''
-  }, [location.pathname, clubId])
+    return visibleTabs.some((tab) => tab.path === segment) ? segment : ''
+  }, [location.pathname, clubId, visibleTabs])
 
   return (
     <Box>
@@ -39,7 +43,7 @@ export function ClubLayout() {
           {club?.name}
         </Typography>
         <Tabs value={activeTab} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile sx={{ mb: 3 }}>
-          {TABS.map((tab) => (
+          {visibleTabs.map((tab) => (
             <Tab
               key={tab.path}
               value={tab.path}

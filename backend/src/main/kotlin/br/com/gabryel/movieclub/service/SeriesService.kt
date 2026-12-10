@@ -13,10 +13,12 @@ import br.com.gabryel.movieclub.db.repositories.PersonRepository
 import br.com.gabryel.movieclub.db.repositories.SeasonRepository
 import br.com.gabryel.movieclub.db.repositories.SeriesRepository
 import br.com.gabryel.movieclub.db.repositories.dto.MediaItemRow
+import br.com.gabryel.movieclub.db.repositories.dto.SeriesCatalogRow
 import br.com.gabryel.movieclub.db.repositories.dto.SeriesReviewRow
 import br.com.gabryel.movieclub.db.repositories.dto.SeriesRow
 import br.com.gabryel.movieclub.db.repositories.dto.TmdbSeriesMetadata
 import br.com.gabryel.movieclub.exception.BadRequestException
+import br.com.gabryel.movieclub.exception.ForbiddenException
 import br.com.gabryel.movieclub.exception.NotFoundException
 import br.com.gabryel.movieclub.service.omdb.OmdbClient
 import br.com.gabryel.movieclub.service.omdb.OmdbSeasonEpisode
@@ -203,12 +205,13 @@ class SeriesService(
         return created
     }
 
-    fun listSeries(clubId: Uuid, actingMemberId: Uuid): List<SeriesRow> {
-        clubService.requireMembership(clubId, actingMemberId)
+    fun listSeries(clubId: Uuid, viewerMemberId: Uuid?): List<SeriesRow> {
+        clubService.readScope(clubId, viewerMemberId)
         return seriesRepository.listByClub(clubId)
     }
 
-    fun getSeries(seriesId: Uuid, actingMemberId: Uuid): SeriesRow = requireSeriesAccess(seriesId, actingMemberId)
+    fun getCatalog(globalSeriesId: Uuid): SeriesCatalogRow =
+        seriesRepository.findCatalogById(globalSeriesId) ?: throw NotFoundException("Series not found")
 
     fun updateDisplayTitle(
         seriesId: Uuid,
@@ -226,16 +229,16 @@ class SeriesService(
         return seriesRepository.updateDisplayTitle(seriesId, customTitle, preference, languageCode)
     }
 
-    /** Reviews are keyed by the *global* series id, not the club-scoped [seriesId] -- shared across whichever
-     * club a member watched it through. See [SeriesRow.globalSeriesId]. */
+    /** Ratings are per member per global series, so writes take the global id and only require that the acting
+     * member is in some club following it -- the club is never a write parameter. */
     fun rate(
-        seriesId: Uuid,
+        globalSeriesId: Uuid,
         actingMemberId: Uuid,
         qualityOptionId: Uuid? = null,
         sentimentOptionId: Uuid? = null,
         comment: String? = null,
     ): SeriesReviewRow {
-        val series = requireSeriesAccess(seriesId, actingMemberId)
+        val series = requireFollowingClub(globalSeriesId, actingMemberId)
         if (qualityOptionId != null) clubService.validateRatingOption(series.clubId, qualityOptionId, QUALITY)
         if (sentimentOptionId != null) clubService.validateRatingOption(series.clubId, sentimentOptionId, SENTIMENT)
         val previous = seriesRepository.findReview(series.globalSeriesId, actingMemberId)
@@ -249,8 +252,8 @@ class SeriesService(
      * [MovieService.rateQuality]. [targetMemberId] isn't restricted to the acting member: any club member may
      * correct another's quality/sentiment pick. [rate] (comment-inclusive) has no such parameter, keeping comments
      * self-only. */
-    fun rateQuality(seriesId: Uuid, actingMemberId: Uuid, qualityOptionId: Uuid?, targetMemberId: Uuid = actingMemberId): SeriesReviewRow {
-        val series = requireSeriesAccess(seriesId, actingMemberId)
+    fun rateQuality(globalSeriesId: Uuid, actingMemberId: Uuid, qualityOptionId: Uuid?, targetMemberId: Uuid = actingMemberId): SeriesReviewRow {
+        val series = requireFollowingClub(globalSeriesId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(series.clubId, targetMemberId)
         if (qualityOptionId != null) clubService.validateRatingOption(series.clubId, qualityOptionId, QUALITY)
         val previous = seriesRepository.findReview(series.globalSeriesId, targetMemberId)
@@ -261,12 +264,12 @@ class SeriesService(
 
     /** Same as [rateQuality], for the sentiment rating instead. */
     fun rateSentiment(
-        seriesId: Uuid,
+        globalSeriesId: Uuid,
         actingMemberId: Uuid,
         sentimentOptionId: Uuid?,
         targetMemberId: Uuid = actingMemberId,
     ): SeriesReviewRow {
-        val series = requireSeriesAccess(seriesId, actingMemberId)
+        val series = requireFollowingClub(globalSeriesId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(series.clubId, targetMemberId)
         if (sentimentOptionId != null) clubService.validateRatingOption(series.clubId, sentimentOptionId, SENTIMENT)
         val previous = seriesRepository.findReview(series.globalSeriesId, targetMemberId)
@@ -323,18 +326,24 @@ class SeriesService(
         }
     }
 
-    fun listReviews(seriesId: Uuid, actingMemberId: Uuid): List<SeriesReviewRow> {
-        val series = requireSeriesAccess(seriesId, actingMemberId)
-        return seriesRepository.listReviews(series.globalSeriesId)
+    /** Ratings are only visible from a club context: [clubId] scopes it, and [ReadScope] decides which of that
+     * club's members' ratings the viewer can see. */
+    fun listReviews(globalSeriesId: Uuid, clubId: Uuid, viewerMemberId: Uuid?): List<SeriesReviewRow> {
+        val scope = clubService.readScope(clubId, viewerMemberId)
+        return seriesRepository.listReviews(globalSeriesId).filter { scope.canSeeRatingsOf(it.memberId) }
     }
 
     /** The acting member's own review -- an all-null placeholder, never a 404, when they haven't rated yet, so the
      * frontend can always render a review-shaped object. */
-    fun findReview(seriesId: Uuid, actingMemberId: Uuid): SeriesReviewRow {
-        val series = requireSeriesAccess(seriesId, actingMemberId)
-        return seriesRepository.findReview(series.globalSeriesId, actingMemberId)
-            ?: SeriesReviewRow(series.globalSeriesId, actingMemberId)
+    fun findReview(globalSeriesId: Uuid, clubId: Uuid, actingMemberId: Uuid): SeriesReviewRow {
+        clubService.readScope(clubId, actingMemberId)
+        return seriesRepository.findReview(globalSeriesId, actingMemberId)
+            ?: SeriesReviewRow(globalSeriesId, actingMemberId)
     }
+
+    private fun requireFollowingClub(globalSeriesId: Uuid, actingMemberId: Uuid): SeriesRow =
+        seriesRepository.findClubSeriesForMember(globalSeriesId, actingMemberId)
+            ?: throw ForbiddenException("Not a member of a club following this series")
 
     private fun requireSeriesAccess(seriesId: Uuid, actingMemberId: Uuid): SeriesRow {
         val series = seriesRepository.findById(seriesId)

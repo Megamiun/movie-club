@@ -74,7 +74,9 @@ export function WatchlistPage() {
         Watchlist
       </Typography>
 
-      <AddToWatchlistForm clubId={club.id} members={orderedMembers} defaultMemberId={member?.id ?? null} onChange={silentReload} />
+      {member && (
+        <AddToWatchlistForm clubId={club.id} members={orderedMembers} defaultMemberId={member.id} onChange={silentReload} />
+      )}
 
       <AsyncState loading={loading} error={error}>
         <Stack spacing={4} sx={{ mt: 3 }}>
@@ -276,6 +278,7 @@ function WatchlistCard({
 }) {
   const [targetMeetingId, setTargetMeetingId] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const { member } = useAuth()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: entry.id })
   const { dateStyle } = useDateDisplay()
 
@@ -329,8 +332,8 @@ function WatchlistCard({
     >
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', mb: 0.25 }}>
         <Box
-          {...attributes}
-          {...listeners}
+          {...(member ? attributes : {})}
+          {...(member ? listeners : {})}
           sx={{ display: 'flex', alignItems: 'center', cursor: 'grab', color: 'text.disabled', touchAction: 'none' }}
           title="Drag to reorder"
         >
@@ -377,7 +380,7 @@ function WatchlistCard({
         </Alert>
       )}
 
-      {canMoveToMeeting && (
+      {member && canMoveToMeeting && (
         <Stack spacing={0.5} sx={{ mt: 0.5 }}>
           <Autocomplete
             size="small"

@@ -90,8 +90,8 @@ export function CalendarPage() {
       }
       for (const pick of meeting.episodes) {
         const series = pick.series
-        if (series && needsTranslations(series, club) && series.translations.length === 0 && !cachedTranslations('series', series.id)) {
-          fetchTranslations('series', series.id).then(() => bumpTranslations((n) => n + 1))
+        if (series && needsTranslations(series, club) && series.translations.length === 0 && !cachedTranslations('series', series.globalSeriesId)) {
+          fetchTranslations('series', series.globalSeriesId).then(() => bumpTranslations((n) => n + 1))
         }
       }
     }
@@ -258,7 +258,7 @@ function cardsFor(
         const seasonCode = seasonNumbers?.get(pick.episode.seasonId)
         const code = episodeCode(seasonCode?.number, pick.episode.number, seasonCode?.seasonDigits, seasonCode?.episodeDigits)
         const seriesTitle = pick.series
-          ? resolveTitle({ ...pick.series, translations: cachedTranslations('series', pick.series.id) ?? pick.series.translations }, club)
+          ? resolveTitle({ ...pick.series, translations: cachedTranslations('series', pick.series.globalSeriesId) ?? pick.series.translations }, club)
           : null
         const codeAndName = `${code}${pick.episode.title ? ` - ${pick.episode.title}` : ''}`
         return {

@@ -5,6 +5,7 @@ import br.com.gabryel.movieclub.exception.BadRequestException
 import br.com.gabryel.movieclub.routing.actingMemberId
 import br.com.gabryel.movieclub.routing.toUuidOrBadRequest
 import br.com.gabryel.movieclub.routing.uuidPathParam
+import br.com.gabryel.movieclub.routing.viewerMemberId
 import br.com.gabryel.movieclub.service.ClubDetail
 import br.com.gabryel.movieclub.service.ClubMemberDetail
 import br.com.gabryel.movieclub.service.ClubService
@@ -22,6 +23,18 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 
 fun Route.clubRoutes(clubService: ClubService) {
+    authenticate("auth-jwt", optional = true) {
+        get("/clubs/{clubId}") {
+            val club = clubService.getClub(call.uuidPathParam("clubId"), call.viewerMemberId())
+            call.respond(club.toDetailResponse())
+        }
+
+        get("/clubs/{clubId}/rating-scales") {
+            val scales = clubService.getRatingScales(call.uuidPathParam("clubId"), call.viewerMemberId())
+            call.respond(scales.map { it.toResponse() })
+        }
+    }
+
     authenticate("auth-jwt") {
         post("/clubs") {
             val body = call.receive<CreateClubRequest>()
@@ -32,11 +45,6 @@ fun Route.clubRoutes(clubService: ClubService) {
         get("/clubs") {
             val clubs = clubService.listMyClubs(call.actingMemberId())
             call.respond(clubs.map { ClubResponse(it.id.toString(), it.name) })
-        }
-
-        get("/clubs/{clubId}") {
-            val club = clubService.getClub(call.uuidPathParam("clubId"), call.actingMemberId())
-            call.respond(club.toDetailResponse())
         }
 
         post("/clubs/{clubId}/members") {
@@ -127,12 +135,6 @@ fun Route.clubRoutes(clubService: ClubService) {
             call.respond(NoContent)
         }
 
-        get("/clubs/{clubId}/rating-scales") {
-            val clubId = call.uuidPathParam("clubId")
-            val scales = clubService.getRatingScales(clubId, call.actingMemberId())
-            call.respond(scales.map { it.toResponse() })
-        }
-
         patch("/clubs/{clubId}/rating-options/{optionId}") {
             val body = call.receive<UpdateRatingOptionRequest>()
             val option = clubService.updateRatingOption(
@@ -199,7 +201,7 @@ private fun ClubDetail.toDetailResponse() = ClubDetailResponse(
 private fun ClubMemberDetail.toResponse() =
     ClubMemberResponse(memberId.toString(), name, role.name, rotationOrder, color, photoUrl, reviewsPublic, watchlistPublic)
 
-internal fun RatingScaleWithOptions.toResponse() = RatingScaleResponse(
+fun RatingScaleWithOptions.toResponse() = RatingScaleResponse(
     id.toString(),
     type.name,
     options.map { RatingOptionResponse(it.id.toString(), it.label, it.position, it.color, it.emoji) },

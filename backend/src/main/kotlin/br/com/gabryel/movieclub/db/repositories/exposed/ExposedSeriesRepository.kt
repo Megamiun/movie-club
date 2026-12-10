@@ -6,6 +6,7 @@ import br.com.gabryel.movieclub.db.MediaItemType.SERIES
 import br.com.gabryel.movieclub.db.repositories.SeriesRepository
 import br.com.gabryel.movieclub.db.repositories.dto.CatalogTitleInfo
 import br.com.gabryel.movieclub.db.repositories.dto.RefreshCandidateRow
+import br.com.gabryel.movieclub.db.repositories.dto.SeriesCatalogRow
 import br.com.gabryel.movieclub.db.repositories.dto.SeriesReviewRow
 import br.com.gabryel.movieclub.db.repositories.dto.SeriesRow
 import br.com.gabryel.movieclub.db.repositories.dto.TmdbSeriesMetadata
@@ -105,6 +106,32 @@ class ExposedSeriesRepository : SeriesRepository {
             .where { (Series.id eq seriesId) and (ClubMembers.memberId eq memberId) }
             .map(::toRow)
             .firstOrNull()
+    }
+
+    override fun findCatalogById(globalSeriesId: Uuid): SeriesCatalogRow? = transaction {
+        Series.leftJoin(People).leftJoin(MediaItems)
+            .selectAll()
+            .where { Series.id eq globalSeriesId }
+            .map { row ->
+                SeriesCatalogRow(
+                    globalSeriesId = row[Series.id].value,
+                    imdbId = row[Series.imdbId],
+                    tmdbId = row[Series.tmdbId],
+                    originalTitle = row[Series.originalTitle],
+                    originalLanguage = row[Series.originalLanguage],
+                    translations = row[Series.translations],
+                    year = row[Series.year],
+                    genre = row[Series.genre],
+                    originCountry = row[Series.originCountry],
+                    productionCountries = row[Series.productionCountries],
+                    imdbRating = row[Series.imdbRating],
+                    creator = row.getOrNull(People.name),
+                    posterUrl = row.getOrNull(MediaItems.posterUrl),
+                    status = row[Series.status],
+                    mediaItemId = row[Series.mediaItemId]?.value,
+                )
+            }
+            .singleOrNull()
     }
 
     override fun findGlobalCatalogById(globalSeriesId: Uuid): RefreshCandidateRow? = transaction {

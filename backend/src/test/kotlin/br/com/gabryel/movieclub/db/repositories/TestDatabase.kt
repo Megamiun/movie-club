@@ -11,7 +11,7 @@ import org.testcontainers.containers.PostgreSQLContainer
  * once per class regardless of how many `@Test` methods (each its own JUnit4 instance) run afterward, so the
  * class shares one container. Exposed's no-arg `transaction { }` relies on one process-wide "current" database,
  * so test classes using this must not run concurrently -- true of Gradle's default sequential `Test` task. */
-internal object TestDatabase {
+object TestDatabase {
     fun startFresh() {
         val container = PostgreSQLContainer("postgres:17")
         container.start()

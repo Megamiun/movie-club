@@ -4,13 +4,13 @@ import br.com.gabryel.movieclub.routing.movie.TranslationResponse
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class AddSeriesRequest(
+data class AddSeriesRequest(
     val imdbUrlOrId: String? = null,
     val tmdbId: String? = null,
 )
 
 @Serializable
-internal data class SeriesSearchResultResponse(
+data class SeriesSearchResultResponse(
     val tmdbId: String,
     val title: String,
     val originalTitle: String,
@@ -19,7 +19,7 @@ internal data class SeriesSearchResultResponse(
 )
 
 @Serializable
-internal data class EpisodeSearchSeriesTitleResponse(
+data class EpisodeSearchSeriesTitleResponse(
     val originalTitle: String,
     val originalLanguage: String?,
     val translations: List<TranslationResponse>,
@@ -29,7 +29,7 @@ internal data class EpisodeSearchSeriesTitleResponse(
 )
 
 @Serializable
-internal data class EpisodeSearchResultResponse(
+data class EpisodeSearchResultResponse(
     val episodeId: String,
     val seasonId: String,
     val series: EpisodeSearchSeriesTitleResponse,
@@ -39,15 +39,16 @@ internal data class EpisodeSearchResultResponse(
 )
 
 @Serializable
-internal data class UpdateSeriesRequest(
+data class UpdateSeriesRequest(
     val customTitle: String? = null,
     val preference: String,
     val languageCode: String? = null,
 )
 
 @Serializable
-internal data class SeriesResponse(
+data class SeriesResponse(
     val id: String,
+    val globalSeriesId: String,
     val clubId: String,
     val chosenById: String,
     val imdbId: String,
@@ -70,18 +71,37 @@ internal data class SeriesResponse(
 )
 
 @Serializable
-internal data class ImportSeasonsResponse(
+data class SeriesCatalogResponse(
+    val id: String,
+    val imdbId: String,
+    val tmdbId: String?,
+    val originalTitle: String,
+    val originalLanguage: String?,
+    val translations: List<TranslationResponse>,
+    val year: Int?,
+    val genre: List<String>?,
+    val originCountry: List<String>?,
+    val productionCountries: List<String>?,
+    val imdbRating: String?,
+    val creator: String?,
+    val posterUrl: String?,
+    val status: String?,
+    val mediaItemId: String?,
+)
+
+@Serializable
+data class ImportSeasonsResponse(
     val created: Int,
 )
 
 @Serializable
-internal data class AddSeasonRequest(
+data class AddSeasonRequest(
     val number: Int,
     val title: String? = null,
 )
 
 @Serializable
-internal data class SeasonResponse(
+data class SeasonResponse(
     val id: String,
     val seriesId: String,
     val number: Int,
@@ -89,14 +109,14 @@ internal data class SeasonResponse(
 )
 
 @Serializable
-internal data class AddEpisodeRequest(
+data class AddEpisodeRequest(
     val number: Int,
     val title: String? = null,
     val meetingId: String? = null,
 )
 
 @Serializable
-internal data class EpisodeResponse(
+data class EpisodeResponse(
     val id: String,
     val seasonId: String,
     val number: Int,
@@ -112,21 +132,21 @@ internal data class EpisodeResponse(
 )
 
 @Serializable
-internal data class RateRequest(
+data class RateRequest(
     val qualityOptionId: String? = null,
     val sentimentOptionId: String? = null,
     val comment: String? = null,
 )
 
 @Serializable
-internal data class RateOptionRequest(
+data class RateOptionRequest(
     val optionId: String?,
     // Null means "my own review" -- any member may rate another's pick, same posture as MovieDtos' equivalent.
     val memberId: String? = null,
 )
 
 @Serializable
-internal data class SeriesReviewResponse(
+data class SeriesReviewResponse(
     val seriesId: String,
     val memberId: String,
     val qualityOptionId: String?,
@@ -135,7 +155,7 @@ internal data class SeriesReviewResponse(
 )
 
 @Serializable
-internal data class SeasonReviewResponse(
+data class SeasonReviewResponse(
     val seasonId: String,
     val memberId: String,
     val qualityOptionId: String?,
@@ -144,7 +164,7 @@ internal data class SeasonReviewResponse(
 )
 
 @Serializable
-internal data class EpisodeReviewResponse(
+data class EpisodeReviewResponse(
     val episodeId: String,
     val memberId: String,
     val qualityOptionId: String?,

@@ -8,6 +8,7 @@ import { useSmartPolling } from '../hooks/useSmartPolling'
 
 const TABS = [
   { path: '', label: 'Meetings' },
+  { path: 'series', label: 'Series' },
   { path: 'watchlist', label: 'Watchlist' },
   { path: 'calendar', label: 'Calendar' },
 ]

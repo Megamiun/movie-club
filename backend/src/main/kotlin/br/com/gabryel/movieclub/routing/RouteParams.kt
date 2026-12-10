@@ -10,28 +10,35 @@ import io.ktor.server.auth.principal
 import kotlinx.datetime.LocalDate
 import kotlin.uuid.Uuid
 
-internal fun ApplicationCall.uuidPathParam(name: String): Uuid =
+fun ApplicationCall.uuidPathParam(name: String): Uuid =
     parameters[name]?.let { Uuid.parseOrNull(it) }
         ?: throw BadRequestException("Invalid or missing path parameter: $name")
 
-internal fun ApplicationCall.actingMemberId(): Uuid {
+fun ApplicationCall.actingMemberId(): Uuid {
     val principal = principal<JWTPrincipal>() ?: throw UnauthorizedException("Missing or invalid authentication")
     return Uuid.parse(principal.payload.getClaim("memberId").asString())
 }
 
-internal fun String.toUuidOrBadRequest(): Uuid =
+/** Ratings are only ever read from a club context, so the read routes that return them require this. */
+fun ApplicationCall.requiredClubIdQuery(): Uuid =
+    request.queryParameters["clubId"]?.toUuidOrBadRequest() ?: throw BadRequestException("clubId query parameter is required")
+
+fun ApplicationCall.viewerMemberId(): Uuid? =
+    principal<JWTPrincipal>()?.payload?.getClaim("memberId")?.asString()?.let { Uuid.parse(it) }
+
+fun String.toUuidOrBadRequest(): Uuid =
     Uuid.parseOrNull(this) ?: throw BadRequestException("Invalid id: $this")
 
-internal fun String.toIntOrBadRequest(): Int =
+fun String.toIntOrBadRequest(): Int =
     toIntOrNull() ?: throw BadRequestException("Invalid number: $this")
 
-internal fun String.toDisplayTitlePreferenceOrBadRequest(): DisplayTitlePreference =
+fun String.toDisplayTitlePreferenceOrBadRequest(): DisplayTitlePreference =
     DisplayTitlePreference.entries.find { it.name == this }
         ?: throw BadRequestException("Invalid display title preference: $this")
 
-internal fun String.toMediaItemTypeOrBadRequest(): MediaItemType =
+fun String.toMediaItemTypeOrBadRequest(): MediaItemType =
     MediaItemType.entries.find { it.name == this }
         ?: throw BadRequestException("Invalid media item type: $this")
 
-internal fun String.toLocalDateOrBadRequest(): LocalDate =
+fun String.toLocalDateOrBadRequest(): LocalDate =
     runCatching { LocalDate.parse(this) }.getOrNull() ?: throw BadRequestException("Invalid date: $this")

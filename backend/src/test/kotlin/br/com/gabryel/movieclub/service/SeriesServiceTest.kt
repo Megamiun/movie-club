@@ -68,6 +68,7 @@ class SeriesServiceTest {
     private val memberId = Uuid.random()
 
     init {
+        every { clubService.readScope(any(), any()) } returns ReadScope(null, lazyOf(emptyList()))
         coEvery { omdbClient.getImdbRating(any()) } returns null
         every {
             mediaItemRepository.findOrCreate(any(), any(), any(), any(), any(), any(), any())
@@ -227,26 +228,29 @@ class SeriesServiceTest {
     @Test
     fun `rate rejects an option from the wrong scale type`() {
         val seriesId = Uuid.random()
+        val globalSeriesId = Uuid.random()
         val optionId = Uuid.random()
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
         every { seriesRepository.findById(seriesId) } returns series(id = seriesId)
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         every { clubService.validateRatingOption(clubId, optionId, QUALITY) } throws
             BadRequestException("Rating option is not a QUALITY option")
 
-        assertFailsWith<BadRequestException> { seriesService.rate(seriesId, memberId, optionId) }
+        assertFailsWith<BadRequestException> { seriesService.rate(globalSeriesId, memberId, optionId) }
     }
 
     @Test
     fun `rate accepts independently optional quality and sentiment`() {
         val seriesId = Uuid.random()
         val globalSeriesId = Uuid.random()
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
         every { seriesRepository.findById(seriesId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         val review = SeriesReviewRow(globalSeriesId, memberId, comment = "great")
         every { seriesRepository.findReview(globalSeriesId, memberId) } returns null
         every { seriesRepository.upsertReview(globalSeriesId, memberId, comment = "great") } returns review
 
-        assertEquals(review, seriesService.rate(seriesId, memberId, comment = "great"))
+        assertEquals(review, seriesService.rate(globalSeriesId, memberId, comment = "great"))
     }
 
     @Test
@@ -255,6 +259,7 @@ class SeriesServiceTest {
         val globalSeriesId = Uuid.random()
         val optionId = Uuid.random()
         val targetMemberId = Uuid.random()
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
         every { seriesRepository.findById(seriesId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         every { clubService.requireMembership(clubId, targetMemberId) } returns membership(memberId = targetMemberId)
@@ -263,7 +268,7 @@ class SeriesServiceTest {
         every { seriesRepository.findReview(globalSeriesId, targetMemberId) } returns null
         every { seriesRepository.updateReviewQuality(globalSeriesId, targetMemberId, optionId) } returns review
 
-        assertEquals(review, seriesService.rateQuality(seriesId, memberId, optionId, targetMemberId))
+        assertEquals(review, seriesService.rateQuality(globalSeriesId, memberId, optionId, targetMemberId))
     }
 
     @Test
@@ -271,6 +276,7 @@ class SeriesServiceTest {
         val seriesId = Uuid.random()
         val globalSeriesId = Uuid.random()
         val optionId = Uuid.random()
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
         every { seriesRepository.findById(seriesId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         every { clubService.validateRatingOption(clubId, optionId, QUALITY) } returns Unit
@@ -278,7 +284,7 @@ class SeriesServiceTest {
         every { seriesRepository.findReview(globalSeriesId, memberId) } returns null
         every { seriesRepository.updateReviewQuality(globalSeriesId, memberId, optionId) } returns review
 
-        seriesService.rateQuality(seriesId, memberId, optionId)
+        seriesService.rateQuality(globalSeriesId, memberId, optionId)
 
         verify {
             auditLogService.record(
@@ -297,13 +303,15 @@ class SeriesServiceTest {
     @Test
     fun `rateQuality throws ForbiddenException when the target member isn't in the club`() {
         val seriesId = Uuid.random()
+        val globalSeriesId = Uuid.random()
         val optionId = Uuid.random()
         val targetMemberId = Uuid.random()
+        every { seriesRepository.findClubSeriesForMember(globalSeriesId, memberId) } returns series(id = seriesId, globalSeriesId = globalSeriesId)
         every { seriesRepository.findById(seriesId) } returns series(id = seriesId)
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         every { clubService.requireMembership(clubId, targetMemberId) } throws ForbiddenException("Not a member of this club")
 
-        assertFailsWith<ForbiddenException> { seriesService.rateQuality(seriesId, memberId, optionId, targetMemberId) }
+        assertFailsWith<ForbiddenException> { seriesService.rateQuality(globalSeriesId, memberId, optionId, targetMemberId) }
     }
 
     @Test
@@ -315,7 +323,7 @@ class SeriesServiceTest {
         val review = SeriesReviewRow(globalSeriesId, memberId, comment = "great")
         every { seriesRepository.findReview(globalSeriesId, memberId) } returns review
 
-        assertEquals(review, seriesService.findReview(seriesId, memberId))
+        assertEquals(review, seriesService.findReview(globalSeriesId, clubId, memberId))
     }
 
     @Test
@@ -326,7 +334,7 @@ class SeriesServiceTest {
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         every { seriesRepository.findReview(globalSeriesId, memberId) } returns null
 
-        assertEquals(SeriesReviewRow(globalSeriesId, memberId), seriesService.findReview(seriesId, memberId))
+        assertEquals(SeriesReviewRow(globalSeriesId, memberId), seriesService.findReview(globalSeriesId, clubId, memberId))
     }
 
     @Test
@@ -818,12 +826,10 @@ class SeriesServiceTest {
     }
 
     @Test
-    fun `requireSeriesAccess denies non-members`() {
-        val seriesId = Uuid.random()
-        every { seriesRepository.findById(seriesId) } returns series(id = seriesId)
-        every { clubService.requireMembership(clubId, memberId) } throws ForbiddenException("Not a member of this club")
+    fun `listReviews propagates the read-scope denial`() {
+        every { clubService.readScope(clubId, memberId) } throws ForbiddenException("Not a member of this club")
 
-        assertFailsWith<ForbiddenException> { seriesService.listReviews(seriesId, memberId) }
+        assertFailsWith<ForbiddenException> { seriesService.listReviews(Uuid.random(), clubId, memberId) }
     }
 
     private fun membership(memberId: Uuid = this.memberId) = ClubMembershipRow(clubId, memberId, MEMBER, 0, Clock.System.now())

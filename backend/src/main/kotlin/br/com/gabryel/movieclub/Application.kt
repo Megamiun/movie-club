@@ -31,7 +31,6 @@ import br.com.gabryel.movieclub.service.MeetingService
 import br.com.gabryel.movieclub.service.MemberService
 import br.com.gabryel.movieclub.service.MetadataRefreshJob
 import br.com.gabryel.movieclub.service.MovieService
-import br.com.gabryel.movieclub.service.PublicClubService
 import br.com.gabryel.movieclub.service.SeasonService
 import br.com.gabryel.movieclub.service.SeriesService
 import br.com.gabryel.movieclub.service.WatchlistService
@@ -172,15 +171,6 @@ fun Application.module() {
     )
     val metadataRefreshJob =
         MetadataRefreshJob(movieRepository, seriesRepository, episodeRepository, movieService, seriesService, episodeService)
-    val publicClubService = PublicClubService(
-        clubService,
-        clubRepository,
-        memberRepository,
-        meetingRepository,
-        meetingService,
-        watchlistService,
-        ratingScaleRepository,
-    )
     val adminService = AdminService(memberRepository, mediaItemRepository, metadataRefreshJob)
     val dashboardService = DashboardService(meetingRepository, meetingService, clubService)
     val meterRegistry = PrometheusMeterRegistry(PrometheusConfig.DEFAULT)
@@ -209,7 +199,6 @@ fun Application.module() {
         tmdbClient,
         mediaItemService,
         meterRegistry,
-        publicClubService,
         dashboardService,
     )
 }

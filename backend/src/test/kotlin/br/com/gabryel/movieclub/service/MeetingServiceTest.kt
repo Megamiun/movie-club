@@ -111,7 +111,7 @@ class MeetingServiceTest {
         val episodeRow = EpisodeRow(id = Uuid.random(), seasonId = Uuid.random(), number = 1, title = "Pilot")
         val movieReview = MovieReviewRow(movieRow.globalMovieId, memberId, comment = "great")
         every { meetingRepository.findById(meetingRow.id) } returns meetingRow
-        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.readScope(clubId, memberId) } returns memberScope()
         every { movieRepository.listByMeetings(listOf(meetingRow.id)) } returns listOf(movieRow)
         every { episodeRepository.listByMeetings(listOf(meetingRow.id)) } returns mapOf(meetingRow.id to listOf(episodeRow))
         val seriesRow = series()
@@ -127,11 +127,42 @@ class MeetingServiceTest {
     }
 
     @Test
+    fun `getMeeting hides an opted-out reviewer and the assigned member from an anonymous viewer`() {
+        val optedIn = Uuid.random()
+        val optedOut = Uuid.random()
+        val meetingRow = meeting(assignedMemberId = memberId)
+        val movieRow = movie(meetingId = meetingRow.id)
+        val visibleReview = MovieReviewRow(movieRow.globalMovieId, optedIn)
+        val hiddenReview = MovieReviewRow(movieRow.globalMovieId, optedOut)
+        every { meetingRepository.findById(meetingRow.id) } returns meetingRow
+        every { clubService.readScope(clubId, null) } returns ReadScope(
+            null,
+            lazyOf(
+                listOf(
+                    ClubMembershipRow(clubId, optedIn, MEMBER, 0, Clock.System.now(), reviewsPublic = true),
+                    ClubMembershipRow(clubId, optedOut, MEMBER, 1, Clock.System.now(), reviewsPublic = false),
+                ),
+            ),
+        )
+        every { movieRepository.listByMeetings(listOf(meetingRow.id)) } returns listOf(movieRow)
+        every { episodeRepository.listByMeetings(listOf(meetingRow.id)) } returns emptyMap()
+        every { movieRepository.listReviewsByMovies(listOf(movieRow.globalMovieId)) } returns listOf(visibleReview, hiddenReview)
+        every { episodeRepository.listReviewsByEpisodes(emptyList()) } returns emptyList()
+        every { episodeRepository.findSeriesImdbIds(emptyList()) } returns emptyMap()
+        every { seriesRepository.findByClubAndImdbIds(clubId, emptyList()) } returns emptyList()
+
+        val result = meetingService.getMeeting(meetingRow.id, viewerMemberId = null)
+
+        assertEquals(null, result.assignedMemberId)
+        assertEquals(listOf(visibleReview), result.movies.single().reviews)
+    }
+
+    @Test
     fun `listMeetings composes every meeting with its own movies and episodes`() {
         val meetingA = meeting()
         val meetingB = meeting()
         val movieA = movie(meetingId = meetingA.id)
-        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.readScope(clubId, memberId) } returns memberScope()
         every { meetingRepository.listByClub(clubId) } returns listOf(meetingA, meetingB)
         every { movieRepository.listByMeetings(listOf(meetingA.id, meetingB.id)) } returns listOf(movieA)
         every { episodeRepository.listByMeetings(listOf(meetingA.id, meetingB.id)) } returns emptyMap()
@@ -154,7 +185,7 @@ class MeetingServiceTest {
         val meetingB = meeting()
         val movieA = movie(meetingId = meetingA.id)
         val movieB = movie(meetingId = meetingB.id)
-        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.readScope(clubId, memberId) } returns memberScope()
         every { meetingRepository.listByClub(clubId) } returns listOf(meetingA, meetingB)
         every { movieRepository.listByMeetings(listOf(meetingA.id, meetingB.id)) } returns listOf(movieA, movieB)
         every { episodeRepository.listByMeetings(listOf(meetingA.id, meetingB.id)) } returns emptyMap()
@@ -179,7 +210,7 @@ class MeetingServiceTest {
         val movieA = movie(meetingId = meetingA.id, globalMovieId = globalMovieId)
         val movieB = movie(meetingId = meetingB.id, globalMovieId = globalMovieId)
         val review = MovieReviewRow(globalMovieId, memberId, comment = "still great the second time")
-        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.readScope(clubId, memberId) } returns memberScope()
         every { meetingRepository.listByClub(clubId) } returns listOf(meetingA, meetingB)
         every { movieRepository.listByMeetings(listOf(meetingA.id, meetingB.id)) } returns listOf(movieA, movieB)
         every { episodeRepository.listByMeetings(listOf(meetingA.id, meetingB.id)) } returns emptyMap()
@@ -298,6 +329,8 @@ class MeetingServiceTest {
     )
 
     private fun membership(role: ClubRole = MEMBER) = ClubMembershipRow(clubId, memberId, role, 0, Clock.System.now())
+
+    private fun memberScope() = ReadScope(memberId, lazyOf(emptyList()))
 
     private fun series(id: Uuid = Uuid.random(), globalSeriesId: Uuid = Uuid.random()) = SeriesRow(
         id = id,

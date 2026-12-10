@@ -48,6 +48,7 @@ export function EpisodeSection({
   showAddForm: boolean
   onCloseAddForm: () => void
 }) {
+  const { member } = useAuth()
   const { data: episodes, loading, error, reload, silentReload } = useAsync(() => episodesApi.listForMeeting(meetingId), [meetingId])
   const { data: suggestions, reload: reloadSuggestions, silentReload: silentReloadSuggestions } = useAsync(() => episodesApi.nextSuggestions(clubId), [clubId])
   useSmartPolling(() => {
@@ -104,6 +105,7 @@ export function EpisodeSection({
                   episode={episode}
                   seasonCode={seasonNumbers?.get(episode.seasonId)}
                   meetingId={meetingId}
+                  clubId={clubId}
                   scales={scales}
                   onChange={reload}
                 />
@@ -111,7 +113,7 @@ export function EpisodeSection({
             </Stack>
           </AsyncState>
 
-          {suggestions && suggestions.length > 0 && (
+          {member && suggestions && suggestions.length > 0 && (
             <Stack direction="row" spacing={1} sx={{ mt: 2, flexWrap: 'wrap', alignItems: 'center' }}>
               <Typography variant="body2" color="text.secondary">
                 Up next:
@@ -161,17 +163,19 @@ function EpisodeItem({
   episode,
   seasonCode,
   meetingId,
+  clubId,
   scales,
   onChange,
 }: {
   episode: Episode
   seasonCode: SeasonCodeInfo | undefined
   meetingId: string
+  clubId: string
   scales: RatingScale[]
   onChange: () => void
 }) {
   const { member: viewer } = useAuth()
-  const { data: myReview, reload: reloadMyReview } = useAsync(() => episodesApi.getMyReview(episode.id), [episode.id])
+  const { data: myReview, reload: reloadMyReview } = useAsync(() => episodesApi.getMyReview(episode.id, clubId), [episode.id, clubId])
   const [error, setError] = useState<string | null>(null)
 
   const handleRefresh = async () => {
@@ -239,6 +243,7 @@ function EpisodeItem({
               {episode.overview}
             </Typography>
           )}
+          {viewer && (
           <Stack direction="row" spacing={1}>
             <IconButton size="small" onClick={handleRefresh} title="Refresh metadata">
               <RefreshIcon fontSize="small" />
@@ -247,12 +252,13 @@ function EpisodeItem({
               <LinkOffIcon fontSize="small" />
             </IconButton>
           </Stack>
+          )}
           <InlineRatingEditor
             scales={scales}
             memberName={viewer?.name ?? ''}
             qualityOptionId={myReview?.qualityOptionId ?? null}
             sentimentOptionId={myReview?.sentimentOptionId ?? null}
-            editable
+            editable={Boolean(viewer)}
             onSaveQuality={handleSaveQuality}
             onSaveSentiment={handleSaveSentiment}
             initialComment={myReview?.comment}

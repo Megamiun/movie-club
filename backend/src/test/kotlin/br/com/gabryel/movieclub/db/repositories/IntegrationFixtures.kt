@@ -22,7 +22,7 @@ import kotlin.uuid.Uuid
 /** Minimal real-row fixtures shared by repository integration tests -- inserts directly via Exposed rather than
  * through services, since these tests exercise the repository layer itself, not the access-control/seeding logic
  * services add on top. Every insert uses a random-suffixed identifier so parallel/rerun test runs don't collide. */
-internal object IntegrationFixtures {
+object IntegrationFixtures {
     fun insertMember(): Uuid = transaction {
         Members.insert {
             it[Members.email] = "integration-${Uuid.random()}@example.com"

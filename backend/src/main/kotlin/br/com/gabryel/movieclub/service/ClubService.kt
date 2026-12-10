@@ -66,6 +66,22 @@ private val DEFAULT_SENTIMENT_COLORS = listOf("#C6DBE1", "#D4EDBC", "#FFE5A0", "
 private val MEMBER_COLOR_PALETTE =
     listOf("#EF5350", "#42A5F5", "#66BB6A", "#FFCA28", "#AB47BC", "#26A69A", "#EC407A", "#8D6E63")
 
+/** What one reader of a club may see. Members see everything in the club; an anonymous reader only sees what
+ * members have opted into public visibility. */
+class ReadScope(val viewerMemberId: Uuid?, memberships: Lazy<List<ClubMembershipRow>>) {
+    val isAnonymous: Boolean get() = viewerMemberId == null
+
+    private val membershipById by lazy { memberships.value.associateBy { it.memberId } }
+
+    fun canSeeReviewsOf(memberId: Uuid): Boolean = !isAnonymous || membershipById[memberId]?.reviewsPublic == true
+
+    /** A rating only ever counts inside this club: its member has to belong to the club, and then the same
+     * opt-in rule as [canSeeReviewsOf] applies. */
+    fun canSeeRatingsOf(memberId: Uuid): Boolean = membershipById.containsKey(memberId) && canSeeReviewsOf(memberId)
+
+    fun canSeeWatchlistOf(memberId: Uuid): Boolean = !isAnonymous || membershipById[memberId]?.watchlistPublic == true
+}
+
 class ClubService(
     private val clubRepository: ClubRepository,
     private val ratingScaleRepository: RatingScaleRepository,
@@ -79,6 +95,13 @@ class ClubService(
     fun requireMembership(clubId: Uuid, memberId: Uuid): ClubMembershipRow =
         clubRepository.findMembership(clubId, memberId)
             ?: throw ForbiddenException("Not a member of this club")
+
+    /** Read access for a member ([viewerMemberId] set) or an anonymous viewer (null). Same entry point either way;
+     * only what [ReadScope] lets through differs. */
+    fun readScope(clubId: Uuid, viewerMemberId: Uuid?): ReadScope {
+        if (viewerMemberId != null) requireMembership(clubId, viewerMemberId) else requirePubliclyViewable(clubId)
+        return ReadScope(viewerMemberId, lazy { clubRepository.listMembers(clubId) })
+    }
 
     fun requireAdmin(clubId: Uuid, memberId: Uuid): ClubMembershipRow =
         requireMembership(clubId, memberId).also {
@@ -107,9 +130,9 @@ class ClubService(
         }
     }
 
-    fun getClub(clubId: Uuid, actingMemberId: Uuid): ClubDetail {
+    fun getClub(clubId: Uuid, viewerMemberId: Uuid?): ClubDetail {
         val club = clubRepository.findById(clubId) ?: throw NotFoundException("Club not found")
-        requireMembership(clubId, actingMemberId)
+        readScope(clubId, viewerMemberId)
         return club.toDetail(clubRepository.listMembers(clubId).map { it.toDetail() })
     }
 
@@ -213,8 +236,8 @@ class ClubService(
         return clubRepository.updateWatchlistPublic(clubId, targetMemberId, watchlistPublic).toDetail()
     }
 
-    fun getRatingScales(clubId: Uuid, actingMemberId: Uuid): List<RatingScaleWithOptions> {
-        requireMembership(clubId, actingMemberId)
+    fun getRatingScales(clubId: Uuid, viewerMemberId: Uuid?): List<RatingScaleWithOptions> {
+        readScope(clubId, viewerMemberId)
         return ratingScaleRepository.findScales(clubId).map { scale ->
             RatingScaleWithOptions(scale.id, scale.type, ratingScaleRepository.findOptions(scale.id))
         }

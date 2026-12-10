@@ -1,8 +1,8 @@
 package br.com.gabryel.movieclub.routing.dashboard
 
-import br.com.gabryel.movieclub.routing.actingMemberId
 import br.com.gabryel.movieclub.routing.toLocalDateOrBadRequest
 import br.com.gabryel.movieclub.routing.uuidPathParam
+import br.com.gabryel.movieclub.routing.viewerMemberId
 import br.com.gabryel.movieclub.service.Bucket
 import br.com.gabryel.movieclub.service.DashboardService
 import br.com.gabryel.movieclub.service.DashboardStats
@@ -15,11 +15,11 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 
 fun Route.dashboardRoutes(dashboardService: DashboardService) {
-    authenticate("auth-jwt") {
+    authenticate("auth-jwt", optional = true) {
         get("/clubs/{clubId}/dashboard") {
             val from = call.request.queryParameters["from"]?.toLocalDateOrBadRequest()
             val to = call.request.queryParameters["to"]?.toLocalDateOrBadRequest()
-            val stats = dashboardService.getDashboard(call.uuidPathParam("clubId"), call.actingMemberId(), from, to)
+            val stats = dashboardService.getDashboard(call.uuidPathParam("clubId"), call.viewerMemberId(), from, to)
             call.respond(stats.toResponse())
         }
     }

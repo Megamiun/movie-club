@@ -4,7 +4,7 @@ import br.com.gabryel.movieclub.db.repositories.dto.MediaItemRow
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class MediaItemResponse(
+data class MediaItemResponse(
     val id: String,
     val type: String,
     val imdbId: String,
@@ -15,7 +15,7 @@ internal data class MediaItemResponse(
     val imdbRating: String?,
 )
 
-internal fun MediaItemRow.toResponse() = MediaItemResponse(
+fun MediaItemRow.toResponse() = MediaItemResponse(
     id = id.toString(),
     type = type.name,
     imdbId = imdbId,

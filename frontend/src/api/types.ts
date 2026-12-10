@@ -157,6 +157,28 @@ export interface PublicWatchlistBundle {
   entries: WatchlistEntry[]
 }
 
+export type PublicSeries = Omit<Series, 'clubId' | 'posterS3Key'>
+
+export interface PublicSeriesBundle {
+  members: PublicMember[]
+  series: PublicSeries[]
+}
+
+export interface PublicSeriesDetail {
+  members: PublicMember[]
+  series: PublicSeries
+  seasons: Season[]
+  reviews: SeriesReview[]
+}
+
+export interface PublicSeasonDetail {
+  members: PublicMember[]
+  season: Season
+  siblings: Season[]
+  episodes: MeetingEpisodePick[]
+  reviews: SeasonReview[]
+}
+
 export interface Translation {
   languageCode: string
   countryCode: string
@@ -200,8 +222,27 @@ export interface MovieReview {
   comment: string | null
 }
 
+export interface SeriesCatalog {
+  id: string
+  imdbId: string
+  tmdbId: string | null
+  originalTitle: string
+  originalLanguage: string | null
+  translations: Translation[]
+  year: number | null
+  genre: string[] | null
+  originCountry: string[] | null
+  productionCountries: string[] | null
+  imdbRating: string | null
+  creator: string | null
+  posterUrl: string | null
+  status: string | null
+  mediaItemId: string | null
+}
+
 export interface Series {
   id: string
+  globalSeriesId: string
   clubId: string
   chosenById: string
   imdbId: string

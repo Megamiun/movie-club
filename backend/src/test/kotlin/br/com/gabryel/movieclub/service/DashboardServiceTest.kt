@@ -38,10 +38,37 @@ class DashboardServiceTest {
     private val sentimentScale = RatingScaleWithOptions(Uuid.random(), SENTIMENT, listOf(sentimentOption))
 
     @Test
-    fun `getDashboard requires club membership`() {
-        every { clubService.requireMembership(clubId, memberId) } throws ForbiddenException("Not a member of this club")
+    fun `getDashboard propagates the read gate's rejection`() {
+        every { clubService.readScope(clubId, memberId) } throws ForbiddenException("Not a member of this club")
 
         assertFailsWith<ForbiddenException> { dashboardService.getDashboard(clubId, memberId) }
+    }
+
+    @Test
+    fun `getDashboard drops ratings of members who opted out from an anonymous viewer`() {
+        val movie = movieRow()
+        val optedOutReview = MovieReviewRow(movie.globalMovieId, otherMemberId, qualityOptionId = bestOption.id)
+        val optedInReview = MovieReviewRow(movie.globalMovieId, memberId, qualityOptionId = worstOption.id)
+        val scope = ReadScope(
+            null,
+            lazyOf(
+                listOf(
+                    ClubMembershipRow(clubId, memberId, MEMBER, 0, Clock.System.now(), reviewsPublic = true),
+                    ClubMembershipRow(clubId, otherMemberId, MEMBER, 1, Clock.System.now(), reviewsPublic = false),
+                ),
+            ),
+        )
+        stub(
+            picks = listOf(MeetingMoviePick(movie, listOf(optedOutReview, optedInReview))),
+            viewerMemberId = null,
+            scope = scope,
+        )
+
+        val result = dashboardService.getDashboard(clubId, null)
+
+        assertEquals(0, result.qualityDistribution.first { it.label == bestOption.label }.count)
+        assertEquals(1, result.qualityDistribution.first { it.label == worstOption.label }.count)
+        assertEquals(emptyList(), result.unanimousTopPicks)
     }
 
     @Test
@@ -129,14 +156,19 @@ class DashboardServiceTest {
         assertEquals(1, result.imdbBuckets.first { it.label == "No IMDb rating" }.count)
     }
 
-    private fun stub(picks: List<MeetingMoviePick>, roster: List<ClubMemberDetail> = defaultRoster()) {
+    private fun stub(
+        picks: List<MeetingMoviePick>,
+        roster: List<ClubMemberDetail> = defaultRoster(),
+        viewerMemberId: Uuid? = memberId,
+        scope: ReadScope = ReadScope(memberId, lazyOf(emptyList())),
+    ) {
         val meetingRow = MeetingRow(Uuid.random(), clubId, LocalDate(2026, 1, 1), null)
-        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.readScope(clubId, viewerMemberId) } returns scope
         every { meetingRepository.listByClubInRange(clubId, null, null) } returns listOf(meetingRow)
         every { meetingService.loadPicks(listOf(meetingRow)) } returns
             listOf(MeetingWithPicks(meetingRow.id, clubId, meetingRow.date, null, picks, emptyList()))
-        every { clubService.getRatingScales(clubId, memberId) } returns listOf(qualityScale, sentimentScale)
-        every { clubService.getClub(clubId, memberId) } returns
+        every { clubService.getRatingScales(clubId, viewerMemberId) } returns listOf(qualityScale, sentimentScale)
+        every { clubService.getClub(clubId, viewerMemberId) } returns
             ClubDetail(clubId, "Club", emptyList(), emptyList(), Clock.System.now(), roster)
     }
 
@@ -144,8 +176,6 @@ class DashboardServiceTest {
         ClubMemberDetail(memberId, "Me", MEMBER, 0),
         ClubMemberDetail(otherMemberId, "Other", MEMBER, 1),
     )
-
-    private fun membership() = ClubMembershipRow(clubId, memberId, MEMBER, 0, Clock.System.now())
 
     private fun movieRow(
         id: Uuid = Uuid.random(),

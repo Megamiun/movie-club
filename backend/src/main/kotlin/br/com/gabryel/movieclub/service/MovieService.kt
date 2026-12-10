@@ -157,12 +157,15 @@ class MovieService(
         imdbRating = imdbRating,
     )
 
-    fun listMovies(meetingId: Uuid, actingMemberId: Uuid): List<MovieRow> {
-        requireMeetingAccess(meetingId, actingMemberId)
+    fun listMovies(meetingId: Uuid, viewerMemberId: Uuid?): List<MovieRow> {
+        val meeting = meetingRepository.findById(meetingId) ?: throw NotFoundException("Meeting not found")
+        clubService.readScope(meeting.clubId, viewerMemberId)
         return movieRepository.listByMeeting(meetingId)
     }
 
     fun getMovie(movieId: Uuid, actingMemberId: Uuid): MovieRow = requireMovieAccess(movieId, actingMemberId)
+
+    fun getMovieForViewer(movieId: Uuid, viewerMemberId: Uuid?): MovieRow = requireMovieViewable(movieId, viewerMemberId)
 
     fun updateDisplayTitle(
         movieId: Uuid,
@@ -331,9 +334,21 @@ class MovieService(
         return meeting.clubId to movie.globalMovieId
     }
 
-    fun listReviews(movieId: Uuid, actingMemberId: Uuid): List<MovieReviewRow> {
-        val movie = requireMovieAccess(movieId, actingMemberId)
-        return movieRepository.listReviews(movie.globalMovieId)
+    fun listReviews(movieId: Uuid, viewerMemberId: Uuid?): List<MovieReviewRow> {
+        val movie = movieRepository.findById(movieId) ?: throw NotFoundException("Movie not found")
+        val scope = scopeOf(movie.meetingId, viewerMemberId)
+        return movieRepository.listReviews(movie.globalMovieId).filter { scope.canSeeRatingsOf(it.memberId) }
+    }
+
+    private fun requireMovieViewable(movieId: Uuid, viewerMemberId: Uuid?): MovieRow {
+        val movie = movieRepository.findById(movieId) ?: throw NotFoundException("Movie not found")
+        scopeOf(movie.meetingId, viewerMemberId)
+        return movie
+    }
+
+    private fun scopeOf(meetingId: Uuid, viewerMemberId: Uuid?): ReadScope {
+        val meeting = meetingRepository.findById(meetingId) ?: throw NotFoundException("Meeting not found")
+        return clubService.readScope(meeting.clubId, viewerMemberId)
     }
 
     private fun requireMeetingAccess(meetingId: Uuid, actingMemberId: Uuid): MeetingRow {

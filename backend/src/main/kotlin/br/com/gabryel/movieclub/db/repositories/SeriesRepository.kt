@@ -3,6 +3,7 @@ package br.com.gabryel.movieclub.db.repositories
 import br.com.gabryel.movieclub.db.DisplayTitlePreference
 import br.com.gabryel.movieclub.db.repositories.dto.CatalogTitleInfo
 import br.com.gabryel.movieclub.db.repositories.dto.RefreshCandidateRow
+import br.com.gabryel.movieclub.db.repositories.dto.SeriesCatalogRow
 import br.com.gabryel.movieclub.db.repositories.dto.SeriesReviewRow
 import br.com.gabryel.movieclub.db.repositories.dto.SeriesRow
 import br.com.gabryel.movieclub.db.repositories.dto.TmdbSeriesMetadata
@@ -28,6 +29,9 @@ interface SeriesRepository {
     /** Given a *global* series id, finds the acting member's own club's pick of it -- used to authorize
      * Season/Episode, which have no club of their own since they're shared across every club following the series. */
     fun findClubSeriesForMember(seriesId: Uuid, memberId: Uuid): SeriesRow?
+
+    /** The global catalog row by its own id, no club pick involved. */
+    fun findCatalogById(globalSeriesId: Uuid): SeriesCatalogRow?
 
     /** The catalog row's own `imdbId`/`tmdbId` by *global* id, with no member/pick context needed -- for callers
      * that have no acting member to authorize against (e.g. a system-triggered refresh). */

@@ -5,16 +5,19 @@ import br.com.gabryel.movieclub.db.repositories.dto.EpisodeRow
 import br.com.gabryel.movieclub.db.repositories.dto.EpisodeSearchRow
 import br.com.gabryel.movieclub.db.repositories.dto.SeasonReviewRow
 import br.com.gabryel.movieclub.db.repositories.dto.SeasonRow
+import br.com.gabryel.movieclub.db.repositories.dto.SeriesCatalogRow
 import br.com.gabryel.movieclub.db.repositories.dto.SeriesReviewRow
 import br.com.gabryel.movieclub.db.repositories.dto.SeriesRow
 import br.com.gabryel.movieclub.db.repositories.dto.Translation
 import br.com.gabryel.movieclub.exception.BadRequestException
 import br.com.gabryel.movieclub.routing.actingMemberId
 import br.com.gabryel.movieclub.routing.movie.TranslationResponse
+import br.com.gabryel.movieclub.routing.requiredClubIdQuery
 import br.com.gabryel.movieclub.routing.toDisplayTitlePreferenceOrBadRequest
 import br.com.gabryel.movieclub.routing.toIntOrBadRequest
 import br.com.gabryel.movieclub.routing.toUuidOrBadRequest
 import br.com.gabryel.movieclub.routing.uuidPathParam
+import br.com.gabryel.movieclub.routing.viewerMemberId
 import br.com.gabryel.movieclub.service.EpisodeService
 import br.com.gabryel.movieclub.service.SeasonService
 import br.com.gabryel.movieclub.service.SeriesService
@@ -31,6 +34,66 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 
 fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonService, episodeService: EpisodeService) {
+    authenticate("auth-jwt", optional = true) {
+        get("/clubs/{clubId}/series") {
+            val series = seriesService.listSeries(call.uuidPathParam("clubId"), call.viewerMemberId())
+            call.respond(series.map { it.toResponse() })
+        }
+
+        get("/series/{seriesId}") {
+            val series = seriesService.getCatalog(call.uuidPathParam("seriesId"))
+            call.respond(series.toCatalogResponse())
+        }
+
+        get("/series/{seriesId}/translations") {
+            val series = seriesService.getCatalog(call.uuidPathParam("seriesId"))
+            call.respond(series.translations.map { it.toResponse() })
+        }
+
+        get("/series/{seriesId}/reviews") {
+            val reviews = seriesService.listReviews(
+                call.uuidPathParam("seriesId"),
+                call.requiredClubIdQuery(),
+                call.viewerMemberId(),
+            )
+            call.respond(reviews.map { it.toResponse() })
+        }
+
+        get("/series/{seriesId}/seasons") {
+            val seasons = seasonService.listSeasons(call.uuidPathParam("seriesId"))
+            call.respond(seasons.map { it.toResponse() })
+        }
+
+        get("/seasons/{seasonId}") {
+            val season = seasonService.getById(call.uuidPathParam("seasonId"))
+            call.respond(season.toResponse())
+        }
+
+        get("/seasons/{seasonId}/siblings") {
+            val seasons = seasonService.listSiblingSeasons(call.uuidPathParam("seasonId"))
+            call.respond(seasons.map { it.toResponse() })
+        }
+
+        get("/seasons/{seasonId}/reviews") {
+            val reviews = seasonService.listReviews(
+                call.uuidPathParam("seasonId"),
+                call.requiredClubIdQuery(),
+                call.viewerMemberId(),
+            )
+            call.respond(reviews.map { it.toResponse() })
+        }
+
+        get("/seasons/{seasonId}/episodes") {
+            val episodes = episodeService.listEpisodes(call.uuidPathParam("seasonId"))
+            call.respond(episodes.map { it.toResponse() })
+        }
+
+        get("/meetings/{meetingId}/episodes") {
+            val episodes = episodeService.listEpisodesForMeeting(call.uuidPathParam("meetingId"), call.viewerMemberId())
+            call.respond(episodes.map { it.toResponse() })
+        }
+    }
+
     authenticate("auth-jwt") {
         get("/series/search") {
             val query = call.request.queryParameters["q"].orEmpty()
@@ -52,11 +115,6 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
             call.respond(Created, series.toResponse())
         }
 
-        get("/clubs/{clubId}/series") {
-            val series = seriesService.listSeries(call.uuidPathParam("clubId"), call.actingMemberId())
-            call.respond(series.map { it.toResponse() })
-        }
-
         get("/clubs/{clubId}/episodes/search") {
             val query = call.request.queryParameters["q"].orEmpty()
             val results = episodeService.searchEpisodes(call.uuidPathParam("clubId"), call.actingMemberId(), query)
@@ -68,19 +126,7 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
             call.respond(results.map { it.toResponse() })
         }
 
-        get("/series/{seriesId}") {
-            val series = seriesService.getSeries(call.uuidPathParam("seriesId"), call.actingMemberId())
-            call.respond(series.toResponse())
-        }
-
-        // The on-demand fetch path for MeetingRoutes' includeTranslations = false -- just the list, not the whole
-        // series, since the full detail above is only ever needed by SeriesDetailPage/SeasonDetailPage, not here.
-        get("/series/{seriesId}/translations") {
-            val series = seriesService.getSeries(call.uuidPathParam("seriesId"), call.actingMemberId())
-            call.respond(series.translations.map { it.toResponse() })
-        }
-
-        patch("/series/{seriesId}") {
+        patch("/clubs/{clubId}/series/{seriesId}") {
             val body = call.receive<UpdateSeriesRequest>()
             val series = seriesService.updateDisplayTitle(
                 call.uuidPathParam("seriesId"),
@@ -92,7 +138,7 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
             call.respond(series.toResponse())
         }
 
-        post("/series/{seriesId}/import-seasons") {
+        post("/clubs/{clubId}/series/{seriesId}/import-seasons") {
             val created = seriesService.importSeasonsAndEpisodes(call.uuidPathParam("seriesId"), call.actingMemberId())
             call.respond(ImportSeasonsResponse(created))
         }
@@ -110,7 +156,11 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
         }
 
         get("/series/{seriesId}/review") {
-            val review = seriesService.findReview(call.uuidPathParam("seriesId"), call.actingMemberId())
+            val review = seriesService.findReview(
+                call.uuidPathParam("seriesId"),
+                call.requiredClubIdQuery(),
+                call.actingMemberId(),
+            )
             call.respond(review.toResponse())
         }
 
@@ -138,31 +188,11 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
             call.respond(review.toResponse())
         }
 
-        get("/series/{seriesId}/reviews") {
-            val reviews = seriesService.listReviews(call.uuidPathParam("seriesId"), call.actingMemberId())
-            call.respond(reviews.map { it.toResponse() })
-        }
-
         post("/series/{seriesId}/seasons") {
             val body = call.receive<AddSeasonRequest>()
             val season =
                 seasonService.addSeason(call.uuidPathParam("seriesId"), call.actingMemberId(), body.number, body.title)
             call.respond(Created, season.toResponse())
-        }
-
-        get("/series/{seriesId}/seasons") {
-            val seasons = seasonService.listSeasons(call.uuidPathParam("seriesId"), call.actingMemberId())
-            call.respond(seasons.map { it.toResponse() })
-        }
-
-        get("/seasons/{seasonId}") {
-            val season = seasonService.getById(call.uuidPathParam("seasonId"), call.actingMemberId())
-            call.respond(season.toResponse())
-        }
-
-        get("/seasons/{seasonId}/siblings") {
-            val seasons = seasonService.listSiblingSeasons(call.uuidPathParam("seasonId"), call.actingMemberId())
-            call.respond(seasons.map { it.toResponse() })
         }
 
         put("/seasons/{seasonId}/review") {
@@ -178,7 +208,11 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
         }
 
         get("/seasons/{seasonId}/review") {
-            val review = seasonService.findReview(call.uuidPathParam("seasonId"), call.actingMemberId())
+            val review = seasonService.findReview(
+                call.uuidPathParam("seasonId"),
+                call.requiredClubIdQuery(),
+                call.actingMemberId(),
+            )
             call.respond(review.toResponse())
         }
 
@@ -206,11 +240,6 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
             call.respond(review.toResponse())
         }
 
-        get("/seasons/{seasonId}/reviews") {
-            val reviews = seasonService.listReviews(call.uuidPathParam("seasonId"), call.actingMemberId())
-            call.respond(reviews.map { it.toResponse() })
-        }
-
         post("/seasons/{seasonId}/episodes") {
             val body = call.receive<AddEpisodeRequest>()
             val episode = episodeService.addEpisode(
@@ -221,11 +250,6 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
                 body.meetingId?.toUuidOrBadRequest(),
             )
             call.respond(Created, episode.toResponse())
-        }
-
-        get("/seasons/{seasonId}/episodes") {
-            val episodes = episodeService.listEpisodes(call.uuidPathParam("seasonId"), call.actingMemberId())
-            call.respond(episodes.map { it.toResponse() })
         }
 
         post("/episodes/{episodeId}/refresh-metadata") {
@@ -288,20 +312,20 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
         }
 
         get("/episodes/{episodeId}/review") {
-            val review = episodeService.findReview(call.uuidPathParam("episodeId"), call.actingMemberId())
+            val review = episodeService.findReview(
+                call.uuidPathParam("episodeId"),
+                call.requiredClubIdQuery(),
+                call.actingMemberId(),
+            )
             call.respond(review.toResponse())
-        }
-
-        get("/meetings/{meetingId}/episodes") {
-            val episodes = episodeService.listEpisodesForMeeting(call.uuidPathParam("meetingId"), call.actingMemberId())
-            call.respond(episodes.map { it.toResponse() })
         }
     }
 }
 
 // Same param/reasoning as MovieRow.toResponse.
-internal fun SeriesRow.toResponse(includeTranslations: Boolean = true) = SeriesResponse(
+fun SeriesRow.toResponse(includeTranslations: Boolean = true) = SeriesResponse(
     id = id.toString(),
+    globalSeriesId = globalSeriesId.toString(),
     clubId = clubId.toString(),
     chosenById = chosenById.toString(),
     imdbId = imdbId,
@@ -320,6 +344,24 @@ internal fun SeriesRow.toResponse(includeTranslations: Boolean = true) = SeriesR
     creator = creator,
     posterS3Key = posterS3Key,
     posterUrl = posterUrl,
+    mediaItemId = mediaItemId?.toString(),
+)
+
+private fun SeriesCatalogRow.toCatalogResponse() = SeriesCatalogResponse(
+    id = globalSeriesId.toString(),
+    imdbId = imdbId,
+    tmdbId = tmdbId,
+    originalTitle = originalTitle,
+    originalLanguage = originalLanguage,
+    translations = translations.map { it.toResponse() },
+    year = year,
+    genre = genre,
+    originCountry = originCountry,
+    productionCountries = productionCountries,
+    imdbRating = imdbRating?.toPlainString(),
+    creator = creator,
+    posterUrl = posterUrl,
+    status = status,
     mediaItemId = mediaItemId?.toString(),
 )
 
@@ -349,9 +391,9 @@ private fun EpisodeSearchRow.toResponse() = EpisodeSearchResultResponse(
     episodeTitle = episode.title,
 )
 
-private fun SeasonRow.toResponse() = SeasonResponse(id.toString(), seriesId.toString(), number, title)
+fun SeasonRow.toResponse() = SeasonResponse(id.toString(), seriesId.toString(), number, title)
 
-internal fun EpisodeRow.toResponse() = EpisodeResponse(
+fun EpisodeRow.toResponse() = EpisodeResponse(
     id = id.toString(),
     seasonId = seasonId.toString(),
     number = number,
@@ -366,7 +408,7 @@ internal fun EpisodeRow.toResponse() = EpisodeResponse(
     mediaItemId = mediaItemId?.toString(),
 )
 
-private fun SeriesReviewRow.toResponse() = SeriesReviewResponse(
+fun SeriesReviewRow.toResponse() = SeriesReviewResponse(
     seriesId.toString(),
     memberId.toString(),
     qualityOptionId?.toString(),
@@ -374,7 +416,7 @@ private fun SeriesReviewRow.toResponse() = SeriesReviewResponse(
     comment,
 )
 
-private fun SeasonReviewRow.toResponse() = SeasonReviewResponse(
+fun SeasonReviewRow.toResponse() = SeasonReviewResponse(
     seasonId.toString(),
     memberId.toString(),
     qualityOptionId?.toString(),
@@ -382,7 +424,7 @@ private fun SeasonReviewRow.toResponse() = SeasonReviewResponse(
     comment,
 )
 
-internal fun EpisodeReviewRow.toResponse() = EpisodeReviewResponse(
+fun EpisodeReviewRow.toResponse() = EpisodeReviewResponse(
     episodeId.toString(),
     memberId.toString(),
     qualityOptionId?.toString(),

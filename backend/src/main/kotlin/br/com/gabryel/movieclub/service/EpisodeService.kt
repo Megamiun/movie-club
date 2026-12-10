@@ -138,13 +138,13 @@ class EpisodeService(
         return episodeRepository.findById(episodeId)!!
     }
 
-    fun listEpisodes(seasonId: Uuid, actingMemberId: Uuid): List<EpisodeRow> {
-        requireClubSeriesForSeason(seasonId, actingMemberId)
+    fun listEpisodes(seasonId: Uuid): List<EpisodeRow> {
+        season(seasonId)
         return episodeRepository.listBySeason(seasonId)
     }
 
-    fun listEpisodesForMeeting(meetingId: Uuid, actingMemberId: Uuid): List<EpisodeRow> {
-        clubService.requireMembership(requireMeeting(meetingId).clubId, actingMemberId)
+    fun listEpisodesForMeeting(meetingId: Uuid, viewerMemberId: Uuid?): List<EpisodeRow> {
+        clubService.readScope(requireMeeting(meetingId).clubId, viewerMemberId)
         return episodeRepository.listByMeeting(meetingId)
     }
 
@@ -278,9 +278,11 @@ class EpisodeService(
         }
     }
 
-    /** The acting member's own review -- an all-null placeholder, never a 404, when they haven't rated yet. */
-    fun findReview(episodeId: Uuid, actingMemberId: Uuid): EpisodeReviewRow {
-        requireEpisodeClub(episodeId, actingMemberId)
+    /** The acting member's own review, in the [clubId] context -- an all-null placeholder, never a 404, when they
+     * haven't rated yet. */
+    fun findReview(episodeId: Uuid, clubId: Uuid, actingMemberId: Uuid): EpisodeReviewRow {
+        episodeRepository.findById(episodeId) ?: throw NotFoundException("Episode not found")
+        clubService.readScope(clubId, actingMemberId)
         return episodeRepository.findReview(episodeId, actingMemberId) ?: EpisodeReviewRow(episodeId, actingMemberId)
     }
 

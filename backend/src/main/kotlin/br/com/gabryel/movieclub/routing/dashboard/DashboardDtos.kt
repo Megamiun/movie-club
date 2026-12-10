@@ -3,7 +3,7 @@ package br.com.gabryel.movieclub.routing.dashboard
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class MovieHighlightResponse(
+data class MovieHighlightResponse(
     val movieId: String,
     val originalTitle: String,
     val originalLanguage: String?,
@@ -14,14 +14,14 @@ internal data class MovieHighlightResponse(
 )
 
 @Serializable
-internal data class BucketResponse(
+data class BucketResponse(
     val label: String,
     val count: Int,
     val movies: List<MovieHighlightResponse>,
 )
 
 @Serializable
-internal data class MemberProfileResponse(
+data class MemberProfileResponse(
     val memberId: String,
     val displayName: String,
     val color: String?,
@@ -32,13 +32,13 @@ internal data class MemberProfileResponse(
 )
 
 @Serializable
-internal data class UnanimousPickResponse(
+data class UnanimousPickResponse(
     val movie: MovieHighlightResponse,
     val raterCount: Int,
 )
 
 @Serializable
-internal data class DashboardResponse(
+data class DashboardResponse(
     val movieCount: Int,
     val totalRuntimeMinutes: Int,
     val averageRuntimeMinutes: Double?,

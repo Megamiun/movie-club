@@ -3,18 +3,18 @@ package br.com.gabryel.movieclub.routing.club
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class CreateClubRequest(
+data class CreateClubRequest(
     val name: String,
 )
 
 @Serializable
-internal data class ClubResponse(
+data class ClubResponse(
     val id: String,
     val name: String,
 )
 
 @Serializable
-internal data class ClubMemberResponse(
+data class ClubMemberResponse(
     val memberId: String,
     val name: String,
     val role: String,
@@ -26,7 +26,7 @@ internal data class ClubMemberResponse(
 )
 
 @Serializable
-internal data class ClubDetailResponse(
+data class ClubDetailResponse(
     val id: String,
     val name: String,
     val preferredLanguages: List<String>,
@@ -36,49 +36,49 @@ internal data class ClubDetailResponse(
 )
 
 @Serializable
-internal data class UpdateLanguagePreferencesRequest(
+data class UpdateLanguagePreferencesRequest(
     val preferredLanguages: List<String>,
     val ignoredLanguages: List<String>,
 )
 
 @Serializable
-internal data class AddClubMemberRequest(
+data class AddClubMemberRequest(
     val memberId: String,
     val role: String = "MEMBER",
 )
 
 @Serializable
-internal data class ChangeRoleRequest(
+data class ChangeRoleRequest(
     val role: String,
 )
 
 @Serializable
-internal data class UpdateRotationRequest(
+data class UpdateRotationRequest(
     val memberIds: List<String>,
 )
 
 @Serializable
-internal data class UpdateColorRequest(
+data class UpdateColorRequest(
     val color: String,
 )
 
 @Serializable
-internal data class UpdatePublicVisibilityRequest(
+data class UpdatePublicVisibilityRequest(
     val isPubliclyViewable: Boolean,
 )
 
 @Serializable
-internal data class UpdateReviewsPublicRequest(
+data class UpdateReviewsPublicRequest(
     val reviewsPublic: Boolean,
 )
 
 @Serializable
-internal data class UpdateWatchlistPublicRequest(
+data class UpdateWatchlistPublicRequest(
     val watchlistPublic: Boolean,
 )
 
 @Serializable
-internal data class RatingOptionResponse(
+data class RatingOptionResponse(
     val id: String,
     val label: String,
     val position: Int,
@@ -87,26 +87,26 @@ internal data class RatingOptionResponse(
 )
 
 @Serializable
-internal data class RatingScaleResponse(
+data class RatingScaleResponse(
     val id: String,
     val type: String,
     val options: List<RatingOptionResponse>,
 )
 
 @Serializable
-internal data class UpdateRatingOptionRequest(
+data class UpdateRatingOptionRequest(
     val label: String? = null,
     val color: String? = null,
     val emoji: String? = null,
 )
 
 @Serializable
-internal data class UpdateRatingOptionOrderRequest(
+data class UpdateRatingOptionOrderRequest(
     val optionIds: List<String>,
 )
 
 @Serializable
-internal data class CreateRatingOptionRequest(
+data class CreateRatingOptionRequest(
     val label: String,
     val color: String,
     val emoji: String? = null,

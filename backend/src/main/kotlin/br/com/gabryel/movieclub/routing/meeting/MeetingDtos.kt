@@ -8,18 +8,18 @@ import br.com.gabryel.movieclub.routing.series.SeriesResponse
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class CreateMeetingRequest(
+data class CreateMeetingRequest(
     val date: String,
     val assignedMemberId: String? = null,
 )
 
 @Serializable
-internal data class PostponeMeetingRequest(
+data class PostponeMeetingRequest(
     val date: String,
 )
 
 @Serializable
-internal data class MeetingResponse(
+data class MeetingResponse(
     val id: String,
     val clubId: String,
     val date: String,
@@ -27,20 +27,20 @@ internal data class MeetingResponse(
 )
 
 @Serializable
-internal data class MeetingMoviePickResponse(
+data class MeetingMoviePickResponse(
     val movie: MovieResponse,
     val reviews: List<MovieReviewResponse>,
 )
 
 @Serializable
-internal data class MeetingEpisodePickResponse(
+data class MeetingEpisodePickResponse(
     val episode: EpisodeResponse,
     val reviews: List<EpisodeReviewResponse>,
     val series: SeriesResponse?,
 )
 
 @Serializable
-internal data class MeetingWithPicksResponse(
+data class MeetingWithPicksResponse(
     val id: String,
     val clubId: String,
     val date: String,

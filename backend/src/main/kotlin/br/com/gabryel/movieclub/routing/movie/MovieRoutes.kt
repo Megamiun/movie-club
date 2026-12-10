@@ -9,6 +9,7 @@ import br.com.gabryel.movieclub.routing.toDisplayTitlePreferenceOrBadRequest
 import br.com.gabryel.movieclub.routing.toIntOrBadRequest
 import br.com.gabryel.movieclub.routing.toUuidOrBadRequest
 import br.com.gabryel.movieclub.routing.uuidPathParam
+import br.com.gabryel.movieclub.routing.viewerMemberId
 import br.com.gabryel.movieclub.service.MovieService
 import br.com.gabryel.movieclub.service.WatchlistService
 import br.com.gabryel.movieclub.service.tmdb.TmdbMovieSearchItem
@@ -25,6 +26,23 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 
 fun Route.movieRoutes(movieService: MovieService, watchlistService: WatchlistService) {
+    authenticate("auth-jwt", optional = true) {
+        get("/meetings/{meetingId}/movies") {
+            val movies = movieService.listMovies(call.uuidPathParam("meetingId"), call.viewerMemberId())
+            call.respond(movies.map { it.toResponse() })
+        }
+
+        get("/movies/{movieId}/reviews") {
+            val reviews = movieService.listReviews(call.uuidPathParam("movieId"), call.viewerMemberId())
+            call.respond(reviews.map { it.toResponse() })
+        }
+
+        get("/movies/{movieId}/translations") {
+            val movie = movieService.getMovieForViewer(call.uuidPathParam("movieId"), call.viewerMemberId())
+            call.respond(movie.translations.map { it.toResponse() })
+        }
+    }
+
     authenticate("auth-jwt") {
         get("/movies/search") {
             val query = call.request.queryParameters["q"].orEmpty()
@@ -46,17 +64,6 @@ fun Route.movieRoutes(movieService: MovieService, watchlistService: WatchlistSer
                 else -> throw BadRequestException("One of imdbUrlOrId, tmdbId, or fromWatchlistEntryId is required")
             }
             call.respond(Created, movie.toResponse())
-        }
-
-        get("/meetings/{meetingId}/movies") {
-            val movies = movieService.listMovies(call.uuidPathParam("meetingId"), call.actingMemberId())
-            call.respond(movies.map { it.toResponse() })
-        }
-
-        // On-demand fetch for MeetingRoutes' includeTranslations = false; this is its only consumer.
-        get("/movies/{movieId}/translations") {
-            val movie = movieService.getMovie(call.uuidPathParam("movieId"), call.actingMemberId())
-            call.respond(movie.translations.map { it.toResponse() })
         }
 
         patch("/movies/{movieId}") {
@@ -122,16 +129,12 @@ fun Route.movieRoutes(movieService: MovieService, watchlistService: WatchlistSer
             call.respond(review.toResponse())
         }
 
-        get("/movies/{movieId}/reviews") {
-            val reviews = movieService.listReviews(call.uuidPathParam("movieId"), call.actingMemberId())
-            call.respond(reviews.map { it.toResponse() })
-        }
     }
 }
 
 // includeTranslations = false omits the translations array for the meetings response, which polls every 5s
 // and rarely reads it -- see GET /movies/{movieId}/translations above for the on-demand fetch.
-internal fun MovieRow.toResponse(includeTranslations: Boolean = true) = MovieResponse(
+fun MovieRow.toResponse(includeTranslations: Boolean = true) = MovieResponse(
     id = id.toString(),
     meetingId = meetingId.toString(),
     chosenById = chosenById.toString(),
@@ -167,7 +170,7 @@ private fun TmdbMovieSearchItem.toResponse() = MovieSearchResultResponse(
     posterUrl = posterPath?.let { "https://image.tmdb.org/t/p/w92$it" },
 )
 
-internal fun MovieReviewRow.toResponse() = MovieReviewResponse(
+fun MovieReviewRow.toResponse() = MovieReviewResponse(
     movieId = movieId.toString(),
     memberId = memberId.toString(),
     qualityOptionId = qualityOptionId?.toString(),

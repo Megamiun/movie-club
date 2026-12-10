@@ -1,5 +1,10 @@
 import type { ClubMember } from '../api/types'
 
+/** Members whose rating columns a viewer may see: everyone for a signed-in member, only opted-in members for anonymous viewers. */
+export function visibleRatingMembers(members: ClubMember[], signedIn: boolean): ClubMember[] {
+  return signedIn ? members : members.filter((m) => m.reviewsPublic)
+}
+
 export function memberName(members: ClubMember[], memberId: string): string {
   return members.find((m) => m.memberId === memberId)?.name ?? memberId
 }
