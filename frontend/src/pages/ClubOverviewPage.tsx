@@ -80,7 +80,7 @@ function PublicVisibilitySection({ club, onChange }: { club: ClubDetail; onChang
 
   if (!isAdmin) return null
 
-  const publicUrl = `${window.location.origin}/public/${club.id}`
+  const publicUrl = `${window.location.origin}/clubs/${club.id}`
 
   const handleChange = async (value: boolean) => {
     setChecked(value)
