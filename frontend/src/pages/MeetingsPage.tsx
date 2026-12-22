@@ -402,7 +402,7 @@ function RatingDisplaySettingsButton() {
         onClose={() => setAnchorEl(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
       >
-        <Stack spacing={2} sx={{ p: 2, width: 300, maxWidth: 'calc(100vw - 32px)' }}>
+        <Stack spacing={2} sx={{ p: 2, width: 340, maxWidth: 'calc(100vw - 32px)' }}>
           <Box>
             <Typography variant="caption" color="text.secondary">
               Gradient blend ({gradientPercent}%)
@@ -427,10 +427,10 @@ function RatingDisplaySettingsButton() {
               fullWidth
               value={fillWith}
               onChange={(_, value: RatingFillWith | null) => value && setFillWith(value)}
+              sx={{ '& .MuiToggleButton-root': { px: 0.5, fontSize: '0.75rem', whiteSpace: 'nowrap' } }}
             >
-              <ToggleButton value="number">Number</ToggleButton>
+              <ToggleButton value="emoji">Emoji</ToggleButton>
               <ToggleButton value="description">Description</ToggleButton>
-              <ToggleButton value="initials">Initials</ToggleButton>
               <ToggleButton value="none">No text</ToggleButton>
             </ToggleButtonGroup>
           </Box>
@@ -824,7 +824,7 @@ const MovieRow = memo(function MovieRow({
       {visibleRatingMembers(club.members, viewer !== null).map((clubMember) => {
         const review = pick.reviews.find((r) => r.memberId === clubMember.memberId)
         return (
-          <TableCell key={clubMember.memberId}>
+          <TableCell key={clubMember.memberId} align="center">
             <InlineRatingEditor
               scales={scales}
               memberName={clubMember.name}
@@ -986,7 +986,7 @@ const EpisodeRow = memo(function EpisodeRow({
       {visibleRatingMembers(club.members, viewer !== null).map((clubMember) => {
         const review = pick.reviews.find((r) => r.memberId === clubMember.memberId)
         return (
-          <TableCell key={clubMember.memberId}>
+          <TableCell key={clubMember.memberId} align="center">
             <InlineRatingEditor
               scales={scales}
               memberName={clubMember.name}

@@ -281,7 +281,7 @@ function PosterCard({ card }: { card: PosterCardInfo }) {
         </Typography>
         {card.countries && card.countries.length > 0 && (
           <Box sx={{ flexShrink: 0, fontSize: '0.875rem', lineHeight: 1.2 }}>
-            <CountryFlags codes={card.countries} />
+            <CountryFlags codes={card.countries?.slice(0, 1) ?? null} />
           </Box>
         )}
       </Stack>

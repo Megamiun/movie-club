@@ -79,13 +79,9 @@ export function InlineRatingEditor({
   const band = bothSet ? gradientPercent : 0
   const half = (100 - band) / 2
 
-  // Rank 1 = worst (last in the scale), N = best (first) -- the option's own `position` is the reverse (0 = best).
-  const rankOf = (option: RatingOption, scale: RatingScale) => scale.options.length - option.position
-
   const contentFor = (option: RatingOption | undefined, scale: RatingScale | undefined) => {
     if (!option || !scale || fillWith === 'none') return ''
-    if (fillWith === 'number') return String(rankOf(option, scale))
-    if (fillWith === 'initials') return option.label.charAt(0)
+    if (fillWith === 'emoji') return option.emoji || option.label.charAt(0)
     return option.label
   }
 
@@ -94,12 +90,11 @@ export function InlineRatingEditor({
   // independently without needing a shared parent to measure.
   const maxOptionContentLength = (scale: RatingScale | undefined): number => {
     if (!scale || fillWith === 'none') return 0
-    if (fillWith === 'number') return String(scale.options.length).length
-    if (fillWith === 'initials') return 1
+    if (fillWith === 'emoji') return 2
     return Math.max(...scale.options.map((o) => o.label.length))
   }
   const maxContentLength = Math.max(1, maxOptionContentLength(quality), maxOptionContentLength(sentiment))
-  const boxWidth = `calc(${maxContentLength * 2}ch + 10px)`
+  const boxWidth = `calc(${maxContentLength * 2}ch + 20px)`
 
   const textColorFor = (option: RatingOption | undefined) => {
     if (!option) return undefined
@@ -223,6 +218,7 @@ export function InlineRatingEditor({
           sx={{
             position: 'relative',
             width: boxWidth,
+            mx: 'auto',
             // Safety net: a narrow phone with long Description-mode labels could make boxWidth wider than the
             // viewport, and flexShrink:0 below won't shrink it on its own -- max-width still clamps it per the
             // flexbox spec, avoiding a horizontal scrollbar.
@@ -235,7 +231,10 @@ export function InlineRatingEditor({
             border,
             boxSizing: 'border-box',
             transition: 'transform 0.1s ease-in-out',
-            background: `linear-gradient(90deg, ${qualityOption?.color ?? 'transparent'} 0%, ${qualityOption?.color ?? 'transparent'} ${half}%, ${sentimentOption?.color ?? 'transparent'} ${100 - half}%, ${sentimentOption?.color ?? 'transparent'} 100%)`,
+            background:
+              fillWith === 'emoji'
+                ? 'transparent'
+                : `linear-gradient(90deg, ${qualityOption?.color ?? 'transparent'} 0%, ${qualityOption?.color ?? 'transparent'} ${half}%, ${sentimentOption?.color ?? 'transparent'} ${100 - half}%, ${sentimentOption?.color ?? 'transparent'} 100%)`,
             '&:hover': editable ? { transform: 'scale(1.08)' } : {},
           }}
         >
@@ -251,7 +250,8 @@ export function InlineRatingEditor({
                 whiteSpace: 'nowrap',
                 textOverflow: 'ellipsis',
                 px: 0.25,
-                fontSize: 10,
+                fontSize: fillWith === 'emoji' ? 16 : 10,
+                lineHeight: fillWith === 'emoji' ? 1 : undefined,
                 fontWeight: 800,
                 color: textColorFor(qualityOption),
               }}
@@ -269,7 +269,8 @@ export function InlineRatingEditor({
                 whiteSpace: 'nowrap',
                 textOverflow: 'ellipsis',
                 px: 0.25,
-                fontSize: 10,
+                fontSize: fillWith === 'emoji' ? 16 : 10,
+                lineHeight: fillWith === 'emoji' ? 1 : undefined,
                 fontWeight: 800,
                 color: textColorFor(sentimentOption),
               }}
