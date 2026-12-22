@@ -16,6 +16,8 @@ import { useContainerWidth } from '../hooks/useContainerWidth'
 import { useMeetingYears } from '../hooks/useMeetingYears'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
+import { useDateDisplay } from '../settings/DateDisplayContext'
+import { formatMeetingDate } from '../utils/date'
 import { groupMeetingsByMonth } from '../utils/meetings'
 import { generateMonthShareImage } from '../utils/monthShareImage'
 import { balancedColumns, chunkRows } from '../utils/posterGrid'
@@ -242,6 +244,7 @@ function cardsFor(
 }
 
 function PosterCard({ card }: { card: PosterCardInfo }) {
+  const { dateStyle } = useDateDisplay()
   return (
     <Box
       component={RouterLink}
@@ -274,7 +277,7 @@ function PosterCard({ card }: { card: PosterCardInfo }) {
       )}
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'space-between', mt: 0.5 }}>
         <Typography variant="caption" color="text.secondary" component="div" sx={{ minWidth: 0 }}>
-          {card.date}
+          {formatMeetingDate(card.date, dateStyle)}
         </Typography>
         {card.countries && card.countries.length > 0 && (
           <Box sx={{ flexShrink: 0, fontSize: '0.875rem', lineHeight: 1.2 }}>

@@ -3,7 +3,7 @@ import { BASE_URL } from '../api/client'
 const IMAGE_WIDTH = 1080
 const IMAGE_HEIGHT = 1920
 const PADDING = 60
-const GAP = 24
+const GAP = 40
 const MAX_ROW_GAP = 150
 const CORNER_RADIUS = 16
 const HEADER_HEIGHT = 96
@@ -11,8 +11,8 @@ const HEADER_HEIGHT = 96
  * covered the label at a smaller offset. */
 const TOP_MARGIN = 160
 /** Relative to tile width -- keeps each emoji badge proportional whether the grid is 1 or 4 columns wide. */
-const EMOJI_BADGE_RADIUS_RATIO = 0.14
-const EMOJI_BADGE_SPACING_RATIO = EMOJI_BADGE_RADIUS_RATIO * 1.9
+const EMOJI_BADGE_RADIUS_RATIO = 0.1
+const EMOJI_BADGE_SPACING_RATIO = EMOJI_BADGE_RADIUS_RATIO * 2.4
 
 interface MonthSharePoster {
   url: string
@@ -147,21 +147,22 @@ function drawPoster(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: num
   ctx.restore()
 }
 
-/** Draws each emoji as a circular badge straddling the poster's top-right corner (half above the edge, half
- * below) -- must run after `drawPoster` releases its clip, or the badge would be cut off. Multiple emojis stack
- * leftward from the corner. */
+/** Draws each emoji as a circular badge on the poster's right edge, a third of it inside the poster and the rest
+ * over the border, starting half a badge-spacing below the top edge and stacking downward. Must run after `drawPoster` releases
+ * its clip, or the badge would be cut off. */
 function drawEmojiBadges(ctx: CanvasRenderingContext2D, emojis: string[], x: number, y: number, w: number) {
   const radius = w * EMOJI_BADGE_RADIUS_RATIO
   const spacing = w * EMOJI_BADGE_SPACING_RATIO
   emojis.forEach((emoji, index) => {
-    const cx = x + w - radius - index * spacing
-    const cy = y
+    const cx = x + w + radius / 3
+    const cy = y + spacing * (index + 0.5)
     ctx.save()
     ctx.beginPath()
     ctx.arc(cx, cy, radius, 0, Math.PI * 2)
-    ctx.fillStyle = 'rgba(10, 10, 10, 0.5)'
+    ctx.fillStyle = 'rgba(10, 10, 10, 0.85)'
     ctx.fill()
-    ctx.font = `${radius * 1.3}px system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif`
+    ctx.globalAlpha = 1
+    ctx.font = `${radius * 1.05}px system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(emoji, cx, cy + radius * 0.05)

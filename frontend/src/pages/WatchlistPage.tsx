@@ -15,6 +15,7 @@ import {
   TextField,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import {
@@ -407,7 +408,13 @@ function WatchlistCard({
         )}
       </Stack>
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', flexWrap: 'wrap', mt: 0.25 }}>
-        {showType && <Chip size="small" variant="outlined" label={entry.type === 'SERIES' ? 'Series' : 'Movie'} />}
+        {showType && (
+          <Tooltip title={entry.type === 'SERIES' ? 'Series' : 'Movie'}>
+            <Box component="span" sx={{ display: 'inline-flex', color: 'text.secondary', alignSelf: 'center' }}>
+              {entry.type === 'SERIES' ? <LiveTvIcon fontSize="small" /> : <MovieIcon fontSize="small" />}
+            </Box>
+          </Tooltip>
+        )}
         {entry.year && <Chip size="small" label={entry.year} />}
         {rating && <Chip size="small" label={rating} />}
         <ImdbLink imdbId={entry.imdbId} />
