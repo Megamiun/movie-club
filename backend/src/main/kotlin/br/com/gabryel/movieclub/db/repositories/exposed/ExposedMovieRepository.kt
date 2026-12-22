@@ -158,7 +158,11 @@ class ExposedMovieRepository : MovieRepository {
             Movies.selectAll()
                 .where { Movies.mediaItemId inList mediaItemIds }
                 .associate { row ->
-                    row[Movies.mediaItemId]!!.value to CatalogTitleInfo(row[Movies.originalLanguage], row[Movies.translations])
+                    row[Movies.mediaItemId]!!.value to CatalogTitleInfo(
+                        row[Movies.originalLanguage],
+                        row[Movies.translations],
+                        row[Movies.originCountry],
+                    )
                 }
         }
     }

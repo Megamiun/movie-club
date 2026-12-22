@@ -19,7 +19,8 @@ fun Route.dashboardRoutes(dashboardService: DashboardService) {
         get("/clubs/{clubId}/dashboard") {
             val from = call.request.queryParameters["from"]?.toLocalDateOrBadRequest()
             val to = call.request.queryParameters["to"]?.toLocalDateOrBadRequest()
-            val stats = dashboardService.getDashboard(call.uuidPathParam("clubId"), call.viewerMemberId(), from, to)
+            val includeUnrated = call.request.queryParameters["includeUnrated"] == "true"
+            val stats = dashboardService.getDashboard(call.uuidPathParam("clubId"), call.viewerMemberId(), from, to, includeUnrated)
             call.respond(stats.toResponse())
         }
     }

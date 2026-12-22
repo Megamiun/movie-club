@@ -30,5 +30,6 @@ data class WatchlistEntryResponse(
     val imdbRating: String?,
     val originalLanguage: String?,
     val translations: List<TranslationResponse>,
+    val originCountry: List<String>?,
     val position: Int,
 )

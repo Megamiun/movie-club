@@ -182,7 +182,11 @@ class ExposedSeriesRepository : SeriesRepository {
             Series.selectAll()
                 .where { Series.mediaItemId inList mediaItemIds }
                 .associate { row ->
-                    row[Series.mediaItemId]!!.value to CatalogTitleInfo(row[Series.originalLanguage], row[Series.translations])
+                    row[Series.mediaItemId]!!.value to CatalogTitleInfo(
+                        row[Series.originalLanguage],
+                        row[Series.translations],
+                        row[Series.originCountry],
+                    )
                 }
         }
     }

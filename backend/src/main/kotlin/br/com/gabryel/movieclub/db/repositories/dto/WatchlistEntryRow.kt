@@ -24,6 +24,7 @@ data class WatchlistEntryRow(
     val imdbRating: BigDecimal? = null,
     val originalLanguage: String? = null,
     val translations: List<Translation> = emptyList(),
+    val originCountry: List<String>? = null,
     val position: Int,
     val createdAt: Instant,
 )

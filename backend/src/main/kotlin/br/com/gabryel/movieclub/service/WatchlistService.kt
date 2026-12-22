@@ -224,7 +224,7 @@ class WatchlistService(
                 SERIES -> seriesCatalogInfo[entry.mediaItemId]
                 EPISODE -> null
             } ?: return@map entry
-            entry.copy(originalLanguage = info.originalLanguage, translations = info.translations)
+            entry.copy(originalLanguage = info.originalLanguage, translations = info.translations, originCountry = info.originCountry)
         }
     }
 

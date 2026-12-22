@@ -89,7 +89,7 @@ class DashboardServiceTest {
         val movie = movieRow(genre = listOf("Drama", "Comedy"))
         stub(picks = listOf(MeetingMoviePick(movie, emptyList())))
 
-        val result = dashboardService.getDashboard(clubId, memberId)
+        val result = dashboardService.getDashboard(clubId, memberId, includeUnrated = true)
 
         assertEquals(setOf("Drama" to 1, "Comedy" to 1), result.genreCounts.map { it.label to it.count }.toSet())
     }
@@ -101,7 +101,7 @@ class DashboardServiceTest {
         val c = movieRow(runtimeMinutes = 90, originalTitle = "C")
         stub(picks = listOf(a, b, c).map { MeetingMoviePick(it, emptyList()) })
 
-        val result = dashboardService.getDashboard(clubId, memberId)
+        val result = dashboardService.getDashboard(clubId, memberId, includeUnrated = true)
 
         assertEquals(setOf("A", "B"), result.longestMovies.map { it.originalTitle }.toSet())
         assertEquals(listOf("C"), result.shortestMovies.map { it.originalTitle })
@@ -150,10 +150,43 @@ class DashboardServiceTest {
         val unrated = movieRow(imdbRating = null)
         stub(picks = listOf(rated, unrated).map { MeetingMoviePick(it, emptyList()) })
 
-        val result = dashboardService.getDashboard(clubId, memberId)
+        val result = dashboardService.getDashboard(clubId, memberId, includeUnrated = true)
 
         assertEquals(8.0, result.averageImdbRating)
         assertEquals(1, result.imdbBuckets.first { it.label == "No IMDb rating" }.count)
+    }
+
+    @Test
+    fun `getDashboard leaves out movies nobody has rated by default`() {
+        val watched = movieRow(originalTitle = "Watched", runtimeMinutes = 100)
+        val planned = movieRow(originalTitle = "Planned", runtimeMinutes = 200)
+        stub(
+            picks = listOf(
+                MeetingMoviePick(watched, listOf(MovieReviewRow(watched.globalMovieId, memberId, qualityOptionId = bestOption.id))),
+                MeetingMoviePick(planned, emptyList()),
+            ),
+        )
+
+        val result = dashboardService.getDashboard(clubId, memberId)
+
+        assertEquals(1, result.movieCount)
+        assertEquals(listOf("Watched"), result.longestMovies.map { it.originalTitle })
+    }
+
+    @Test
+    fun `getDashboard includes unrated movies when asked to`() {
+        val watched = movieRow(originalTitle = "Watched")
+        val planned = movieRow(originalTitle = "Planned")
+        stub(
+            picks = listOf(
+                MeetingMoviePick(watched, listOf(MovieReviewRow(watched.globalMovieId, memberId, qualityOptionId = bestOption.id))),
+                MeetingMoviePick(planned, emptyList()),
+            ),
+        )
+
+        val result = dashboardService.getDashboard(clubId, memberId, includeUnrated = true)
+
+        assertEquals(2, result.movieCount)
     }
 
     private fun stub(

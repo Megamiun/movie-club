@@ -66,13 +66,21 @@ class DashboardService(
     private val meetingService: MeetingService,
     private val clubService: ClubService,
 ) {
-    fun getDashboard(clubId: Uuid, viewerMemberId: Uuid?, from: LocalDate? = null, to: LocalDate? = null): DashboardStats {
+    fun getDashboard(
+        clubId: Uuid,
+        viewerMemberId: Uuid?,
+        from: LocalDate? = null,
+        to: LocalDate? = null,
+        includeUnrated: Boolean = false,
+    ): DashboardStats {
         val scope = clubService.readScope(clubId, viewerMemberId)
 
         // Movies only -- series/episodes have a different, per-global-entity review model and no series-level runtime/genre.
+        // A movie counts as watched only once someone has rated it; `includeUnrated` lifts that to include scheduled-but-unwatched picks.
         // Reviews the viewer can't see are dropped up front, so every rating-derived figure below only counts visible opinions.
         val picks = meetingService.loadPicks(meetingRepository.listByClubInRange(clubId, from, to))
             .flatMap { it.movies }
+            .filter { includeUnrated || it.reviews.any { review -> review.qualityOptionId != null || review.sentimentOptionId != null } }
             .map { pick -> pick.copy(reviews = pick.reviews.filter { scope.canSeeReviewsOf(it.memberId) }) }
         val movies = picks.map { it.movie }
         val scales = clubService.getRatingScales(clubId, viewerMemberId)

@@ -5,4 +5,5 @@ package br.com.gabryel.movieclub.db.repositories.dto
 data class CatalogTitleInfo(
     val originalLanguage: String? = null,
     val translations: List<Translation> = emptyList(),
+    val originCountry: List<String>? = null,
 )

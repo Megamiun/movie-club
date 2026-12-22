@@ -73,6 +73,7 @@ private fun WatchlistEntryRow.toResponse() = WatchlistEntryResponse(
     imdbRating = imdbRating?.toPlainString(),
     originalLanguage = originalLanguage,
     translations = translations.map { it.toResponse() },
+    originCountry = originCountry,
     position = position,
 )
 
