@@ -11,6 +11,8 @@ interface Props {
   /** Labels rendered in a neutral color and excluded from the percentage base -- e.g. "Not rated"/"No reaction"/
    * "No IMDb rating", which represent an absence of data rather than a real category. */
   mutedLabels?: string[]
+  /** Club-configured emoji per bucket label, prefixed onto the label in the bars and tooltip. Labels without one render as-is. */
+  emojiByLabel?: Record<string, string | null | undefined>
   emptyMessage: string
 }
 
@@ -25,7 +27,7 @@ function foldToOther(buckets: Bucket[], max: number): Bucket[] {
 }
 
 /** Shared across genre, IMDb-band, and quality/sentiment distributions -- just fed that case's own buckets. */
-export function CategoryDistributionCard({ title, buckets, mutedLabels = [], emptyMessage }: Props) {
+export function CategoryDistributionCard({ title, buckets, mutedLabels = [], emojiByLabel = {}, emptyMessage }: Props) {
   const { mode } = useColorScheme()
   const resolvedMode = mode === 'dark' ? 'dark' : 'light'
 
@@ -47,22 +49,22 @@ export function CategoryDistributionCard({ title, buckets, mutedLabels = [], emp
   const displayBuckets = [...folded, ...muted]
   const neutralLabels = new Set([...mutedLabels, 'Other'])
 
-  const colorByLabel = new Map<string, string>()
+  const colors: string[] = []
   let paletteIndex = 0
   for (const bucket of displayBuckets) {
-    colorByLabel.set(
-      bucket.label,
-      neutralLabels.has(bucket.label) ? OTHER_COLOR[resolvedMode] : categoricalColor(paletteIndex++, resolvedMode),
-    )
+    colors.push(neutralLabels.has(bucket.label) ? OTHER_COLOR[resolvedMode] : categoricalColor(paletteIndex++, resolvedMode))
   }
-  const colorOf = (bucket: Bucket) => colorByLabel.get(bucket.label) ?? OTHER_COLOR[resolvedMode]
+  const chartBuckets = displayBuckets.map((bucket) => {
+    const emoji = emojiByLabel[bucket.label]
+    return emoji ? { ...bucket, label: `${emoji} ${bucket.label}` } : bucket
+  })
 
   return (
     <Paper variant="outlined" sx={{ p: 2, height: '100%' }}>
       <Typography variant="h6" gutterBottom>
         {title}
       </Typography>
-      <BucketBarChart buckets={displayBuckets} colorOf={colorOf} totalForPercent={ratedTotal} />
+      <BucketBarChart buckets={chartBuckets} colorOf={(_, index) => colors[index]} totalForPercent={ratedTotal} />
       {muted.length > 0 && (
         <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
           {muted.map((bucket) => (

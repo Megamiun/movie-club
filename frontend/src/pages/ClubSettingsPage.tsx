@@ -50,11 +50,12 @@ import type { ClubOutletContext } from '../layout/ClubOutletContext'
 import { ISO_639_1_CODES, isValidLanguageCode, languageName, normalizeLanguageCode } from '../utils/language'
 import { memberName } from '../utils/members'
 
-export function ClubOverviewPage() {
+export function ClubSettingsPage() {
   const { club, reload, silentReload } = useOutletContext<ClubOutletContext>()
 
   return (
     <Stack spacing={4}>
+      <Typography variant="h5">Settings</Typography>
       <PublicVisibilitySection club={club} onChange={silentReload} />
       <MembersSection club={club} refresh={reload} refreshColor={silentReload} />
       <RotationSection club={club} />

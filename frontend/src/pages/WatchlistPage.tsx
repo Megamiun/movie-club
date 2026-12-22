@@ -6,13 +6,16 @@ import LiveTvIcon from '@mui/icons-material/LiveTv'
 import MovieIcon from '@mui/icons-material/Movie'
 import {
   Alert,
-  Autocomplete,
   Box,
   Button,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   IconButton,
+  Snackbar,
   Stack,
-  TextField,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
@@ -41,14 +44,12 @@ import { CountryFlags } from '../components/CountryFlags'
 import { ImdbLink } from '../components/ImdbLink'
 import { MemberAutocomplete } from '../components/MemberAutocomplete'
 import { MemberBadge } from '../components/MemberBadge'
+import { MoveToMeetingDialog } from '../components/MoveToMeetingDialog'
 import { TmdbSearchAutocomplete } from '../components/TmdbSearchAutocomplete'
 import { useAuth } from '../auth/AuthContext'
 import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
-import { useDateDisplay } from '../settings/DateDisplayContext'
-import { formatMeetingDate } from '../utils/date'
-import { orderMeetingsByProximity } from '../utils/meetings'
 import { ratingLabel } from '../utils/rating'
 import { resolveTitle, type LanguagePreferences } from '../utils/title'
 
@@ -59,6 +60,8 @@ export function WatchlistPage() {
   const { member } = useAuth()
   const { data: entries, loading, error, silentReload, setData } = useAsync(() => watchlistApi.list(club.id), [club.id])
   const { data: meetings } = useAsync(() => meetingsApi.list(club.id), [club.id])
+  const [addOpen, setAddOpen] = useState(false)
+  const [showAddedNotice, setShowAddedNotice] = useState(false)
 
   useSmartPolling(silentReload, 7500)
   const sortedMeetings = [...(meetings ?? [])].sort((a, b) => a.date.localeCompare(b.date))
@@ -72,13 +75,34 @@ export function WatchlistPage() {
 
   return (
     <Box>
-      <Typography variant="h5" gutterBottom>
-        Watchlist
-      </Typography>
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <Typography variant="h5">Watchlist</Typography>
+        {member && (
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)}>
+            Add movie or series
+          </Button>
+        )}
+      </Stack>
 
-      {member && (
-        <AddToWatchlistForm clubId={club.id} members={orderedMembers} defaultMemberId={member.id} onChange={silentReload} />
+      {member && addOpen && (
+        <AddToWatchlistDialog
+          clubId={club.id}
+          members={orderedMembers}
+          defaultMemberId={member.id}
+          onClose={() => setAddOpen(false)}
+          onAdded={() => {
+            setAddOpen(false)
+            setShowAddedNotice(true)
+            silentReload()
+          }}
+        />
       )}
+      <Snackbar
+        open={showAddedNotice}
+        autoHideDuration={3000}
+        onClose={() => setShowAddedNotice(false)}
+        message="Added to watchlist"
+      />
 
       <AsyncState loading={loading} error={error}>
         <Stack spacing={4} sx={{ mt: 3 }}>
@@ -223,18 +247,20 @@ function WatchlistMemberSection({
   )
 }
 
-/** One form at the top of the page, not repeated per-member section -- any member may add to any other member's
- * watchlist (not owner-restricted), so this has an explicit target-member picker defaulting to the viewer's own list. */
-function AddToWatchlistForm({
+/** Any member may add to any other member's watchlist (not owner-restricted), so the target-member picker
+ * defaults to the viewer's own list. */
+function AddToWatchlistDialog({
   clubId,
   members,
   defaultMemberId,
-  onChange,
+  onClose,
+  onAdded,
 }: {
   clubId: string
   members: ClubMember[]
   defaultMemberId: string | null
-  onChange: () => void
+  onClose: () => void
+  onAdded: () => void
 }) {
   const [type, setType] = useState<'MOVIE' | 'SERIES'>('MOVIE')
   const [selectedResult, setSelectedResult] = useState<TmdbSearchResult | null>(null)
@@ -247,49 +273,56 @@ function AddToWatchlistForm({
     setSubmitError(null)
     try {
       await watchlistApi.add(clubId, type, selectedResult.tmdbId, targetMemberId)
-      setSelectedResult(null)
-      onChange()
+      onAdded()
     } catch (err) {
       setSubmitError(err instanceof ApiError ? err.message : 'Something went wrong')
     }
   }
 
   return (
-    <Box component="form" onSubmit={handleAdd} sx={{ mb: 1 }}>
-      {submitError && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {submitError}
-        </Alert>
-      )}
-      <Stack spacing={1}>
-        <ToggleButtonGroup
-          size="small"
-          exclusive
-          value={type}
-          onChange={(_, value) => {
-            if (value) {
-              setType(value)
-              setSelectedResult(null)
-            }
-          }}
-        >
-          <ToggleButton value="MOVIE">Movie</ToggleButton>
-          <ToggleButton value="SERIES">Series</ToggleButton>
-        </ToggleButtonGroup>
-        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
-          <TmdbSearchAutocomplete
-            search={type === 'MOVIE' ? moviesApi.search : seriesApi.search}
-            value={selectedResult}
-            onChange={setSelectedResult}
-            label={`Search ${type === 'MOVIE' ? 'movies' : 'series'}`}
-          />
-          <MemberAutocomplete members={members} value={targetMemberId} onChange={setTargetMemberId} label="Add to" />
+    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+      <Box component="form" onSubmit={handleAdd} sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <DialogTitle>Add to watchlist</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            {submitError && <Alert severity="error">{submitError}</Alert>}
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={type}
+              onChange={(_, value) => {
+                if (value) {
+                  setType(value)
+                  setSelectedResult(null)
+                }
+              }}
+            >
+              <ToggleButton value="MOVIE">Movie</ToggleButton>
+              <ToggleButton value="SERIES">Series</ToggleButton>
+            </ToggleButtonGroup>
+            <TmdbSearchAutocomplete
+              search={type === 'MOVIE' ? moviesApi.search : seriesApi.search}
+              value={selectedResult}
+              onChange={setSelectedResult}
+              label={`Search ${type === 'MOVIE' ? 'movies' : 'series'}`}
+            />
+            <MemberAutocomplete
+              members={members}
+              value={targetMemberId}
+              onChange={setTargetMemberId}
+              label="Add to"
+              fullWidth
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="contained" startIcon={<AddIcon />} disabled={!selectedResult || !targetMemberId}>
             Add
           </Button>
-        </Stack>
-      </Stack>
-    </Box>
+        </DialogActions>
+      </Box>
+    </Dialog>
   )
 }
 
@@ -308,11 +341,10 @@ function WatchlistCard({
   onChange: () => void
   showType?: boolean
 }) {
-  const [targetMeetingId, setTargetMeetingId] = useState('')
+  const [moveOpen, setMoveOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { member } = useAuth()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: entry.id })
-  const { dateStyle } = useDateDisplay()
 
   const handleDelete = async () => {
     setError(null)
@@ -324,22 +356,10 @@ function WatchlistCard({
     }
   }
 
-  const handleMoveToMeeting = async () => {
-    if (!targetMeetingId) return
-    setError(null)
-    try {
-      await watchlistApi.moveToMeeting(entry.id, targetMeetingId)
-      onChange()
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong')
-    }
-  }
-
   const rating = ratingLabel(entry)
   // Not owner-restricted, unlike editing/deleting -- any member may schedule a movie from someone else's
   // Watchlist onto a meeting, same as adding one from scratch.
   const canMoveToMeeting = entry.type === 'MOVIE' && meetings.length > 0
-  const orderedMeetings = orderMeetingsByProximity(meetings, new Date().toISOString().slice(0, 10))
   // No customTitle/displayTitlePreference/displayLanguageCode on a watchlist entry -- title always resolves as ORIGINAL.
   const title = resolveTitle(
     {
@@ -427,28 +447,26 @@ function WatchlistCard({
       )}
 
       {member && canMoveToMeeting && (
-        <Stack spacing={0.5} sx={{ mt: 0.5 }}>
-          <Autocomplete
-            size="small"
-            disableClearable
-            options={orderedMeetings}
-            getOptionLabel={(m) => formatMeetingDate(m.date, dateStyle)}
-            isOptionEqualToValue={(a, b) => a.id === b.id}
-            value={orderedMeetings.find((m) => m.id === targetMeetingId)}
-            onChange={(_, option) => setTargetMeetingId(option?.id ?? '')}
-            renderInput={(params) => <TextField {...params} label="Move to meeting" />}
-            sx={{ '& .MuiInputBase-input': { cursor: 'pointer' } }}
-          />
+        <>
           <Button
             size="small"
             variant="outlined"
+            fullWidth
             startIcon={<EventIcon fontSize="small" />}
-            onClick={handleMoveToMeeting}
-            disabled={!targetMeetingId}
+            onClick={() => setMoveOpen(true)}
+            sx={{ mt: 0.5 }}
           >
-            Move
+            Schedule
           </Button>
-        </Stack>
+          {moveOpen && (
+            <MoveToMeetingDialog
+              entryId={entry.id}
+              meetings={meetings}
+              onClose={() => setMoveOpen(false)}
+              onMoved={onChange}
+            />
+          )}
+        </>
       )}
     </Box>
   )

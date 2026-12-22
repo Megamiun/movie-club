@@ -1,5 +1,6 @@
 import LogoutIcon from '@mui/icons-material/Logout'
 import SettingsIcon from '@mui/icons-material/Settings'
+import TuneIcon from '@mui/icons-material/Tune'
 import {
   Alert,
   AppBar,
@@ -20,7 +21,7 @@ import {
 } from '@mui/material'
 import { useColorScheme } from '@mui/material/styles'
 import { useRef, useState } from 'react'
-import { Link as RouterLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link as RouterLink, Outlet, useMatch, useNavigate } from 'react-router-dom'
 import { membersApi } from '../api/members'
 import { ApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
@@ -42,7 +43,7 @@ function SettingsDialog() {
   return (
     <>
       <IconButton color="inherit" onClick={() => setOpen(true)} title="Display settings">
-        <SettingsIcon />
+        <TuneIcon />
       </IconButton>
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>Display settings</DialogTitle>
@@ -120,6 +121,7 @@ function OwnPhotoUploader() {
 export function AppLayout() {
   const { member, logout } = useAuth()
   const navigate = useNavigate()
+  const clubMatch = useMatch('/clubs/:clubId/*')
 
   const handleLogout = () => {
     logout()
@@ -141,6 +143,11 @@ export function AppLayout() {
           <SettingsDialog />
           {member && (
             <>
+              {clubMatch && (
+                <IconButton color="inherit" component={RouterLink} to={`/clubs/${clubMatch.params.clubId}/settings`} title="Club settings">
+                  <SettingsIcon />
+                </IconButton>
+              )}
               <OwnPhotoUploader />
               {member.isSiteAdmin && (
                 <Button color="inherit" component={RouterLink} to="/admin" size="small" sx={{ mr: 1, ml: 1 }}>

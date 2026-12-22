@@ -11,12 +11,13 @@ import { MemberProfileCard } from '../components/dashboard/MemberProfileCard'
 import { TimelineCard } from '../components/dashboard/TimelineCard'
 import { UnanimousPicksBanner } from '../components/dashboard/UnanimousPicksBanner'
 import { WorldMapCard } from '../components/dashboard/WorldMapCard'
+import { clubsApi } from '../api/clubs'
 import { useAsync } from '../hooks/useAsync'
 import { useDashboardPeriod } from '../hooks/useDashboardPeriod'
 import { useMovieHighlightTitle } from '../hooks/useMovieHighlightTitle'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
-import type { DashboardStats } from '../api/types'
+import type { DashboardStats, RatingScale } from '../api/types'
 import type { LanguagePreferences } from '../utils/title'
 
 function ImdbSummaryLine({ stats, club }: { stats: DashboardStats; club: LanguagePreferences }) {
@@ -57,7 +58,17 @@ export function DashboardPage() {
     () => dashboardApi.get(club.id, period.from ?? undefined, period.to ?? undefined, includeUnrated),
     [club.id, period.from, period.to, includeUnrated],
   )
-  useSmartPolling(silentReload, 7500)
+  const { data: scales, silentReload: silentReloadScales } = useAsync(() => clubsApi.getRatingScales(club.id), [club.id])
+  useSmartPolling(() => {
+    silentReload()
+    silentReloadScales()
+  }, 7500)
+  const emojisOf = (type: RatingScale['type']) =>
+    Object.fromEntries(
+      (scales ?? [])
+        .find((scale) => scale.type === type)
+        ?.options.flatMap((option) => (option.emoji ? [[option.label, option.emoji] as const] : [])) ?? [],
+    )
 
   return (
     <Box>
@@ -91,11 +102,13 @@ export function DashboardPage() {
               <CategoryDistributionCard
                 title="Quality ratings"
                 buckets={stats.qualityDistribution}
+                emojiByLabel={emojisOf('QUALITY')}
                 emptyMessage="No quality ratings for this period."
               />
               <CategoryDistributionCard
                 title="Reactions"
                 buckets={stats.sentimentDistribution}
+                emojiByLabel={emojisOf('SENTIMENT')}
                 emptyMessage="No reactions for this period."
               />
             </Box>

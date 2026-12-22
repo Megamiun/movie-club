@@ -10,7 +10,7 @@ import { AppLayout } from './layout/AppLayout'
 import { ClubLayout } from './layout/ClubLayout'
 import { AdminPage } from './pages/AdminPage'
 import { CalendarPage } from './pages/CalendarPage'
-import { ClubOverviewPage } from './pages/ClubOverviewPage'
+import { ClubSettingsPage } from './pages/ClubSettingsPage'
 import { ClubsPage } from './pages/ClubsPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { InvitePage } from './pages/InvitePage'
@@ -74,13 +74,14 @@ function App() {
                       <Route path="calendar" element={<CalendarPage />} />
                       <Route path="dashboard" element={<DashboardPage />} />
                       <Route
-                        path="overview"
+                        path="settings"
                         element={
                           <RequireAuth>
-                            <ClubOverviewPage />
+                            <ClubSettingsPage />
                           </RequireAuth>
                         }
                       />
+                      <Route path="overview" element={<Navigate to="../settings" replace />} />
                     </Route>
                     <Route path="/meetings/:meetingId" element={<MeetingDetailPage />} />
                     <Route path="/series/:seriesId" element={<SeriesDetailPage />} />
