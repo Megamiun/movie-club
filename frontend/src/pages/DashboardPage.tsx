@@ -1,5 +1,5 @@
 import { Box, Stack, Typography } from '@mui/material'
-import { useOutletContext } from 'react-router-dom'
+import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { dashboardApi } from '../api/dashboard'
 import { meetingsApi } from '../api/meetings'
 import { AsyncState } from '../components/AsyncState'
@@ -33,6 +33,19 @@ function ImdbSummaryLine({ stats, club }: { stats: DashboardStats; club: Languag
 export function DashboardPage() {
   const { club } = useOutletContext<ClubOutletContext>()
   const period = useDashboardPeriod()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const includeUnrated = searchParams.get('includeUnrated') === '1'
+  const setIncludeUnrated = (next: boolean) => {
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev)
+        if (next) params.set('includeUnrated', '1')
+        else params.delete('includeUnrated')
+        return params
+      },
+      { replace: true },
+    )
+  }
 
   const { data: years } = useAsync(() => meetingsApi.listYears(club.id), [club.id])
   const {
@@ -40,12 +53,20 @@ export function DashboardPage() {
     loading,
     error,
     silentReload,
-  } = useAsync(() => dashboardApi.get(club.id, period.from ?? undefined, period.to ?? undefined), [club.id, period.from, period.to])
+  } = useAsync(
+    () => dashboardApi.get(club.id, period.from ?? undefined, period.to ?? undefined, includeUnrated),
+    [club.id, period.from, period.to, includeUnrated],
+  )
   useSmartPolling(silentReload, 7500)
 
   return (
     <Box>
-      <DashboardPeriodControls period={period} availableYears={years ?? []} />
+      <DashboardPeriodControls
+        period={period}
+        availableYears={years ?? []}
+        includeUnrated={includeUnrated}
+        onIncludeUnratedChange={setIncludeUnrated}
+      />
       <AsyncState loading={loading} error={error}>
         {stats && (
           <Stack spacing={3}>

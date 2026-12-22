@@ -284,6 +284,7 @@ export interface WatchlistEntry {
    * resolves as `ORIGINAL`. */
   originalLanguage: string | null
   translations: Translation[]
+  originCountry: string[] | null
   position: number
 }
 

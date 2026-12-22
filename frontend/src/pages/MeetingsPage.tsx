@@ -815,7 +815,6 @@ const MovieRow = memo(function MovieRow({
         >
           {title}
         </Link>
-        <ImdbLink imdbId={movie.imdbId} />
         {error && (
           <Typography variant="caption" color="error" sx={{ display: 'block' }}>
             {error}
@@ -855,7 +854,9 @@ const MovieRow = memo(function MovieRow({
       <TableCell align="right">{movie.runtimeMinutes ? formatDuration(movie.runtimeMinutes) : '—'}</TableCell>
       <TableCell sx={{ whiteSpace: 'nowrap' }}><TruncatedList items={movie.genre ?? []} maxChars={20} /></TableCell>
       <TableCell><CountryFlags codes={movie.originCountry} /></TableCell>
-      <TableCell>{ratingLabel(movie) ?? '—'}</TableCell>
+      <TableCell>
+        <ImdbRatingLink rating={ratingLabel(movie)} imdbId={movie.imdbId} />
+      </TableCell>
       <TableCell align="center"><WatchLinkCell href={movie.watchLink} /></TableCell>
     </TableRow>
   )
@@ -976,7 +977,6 @@ const EpisodeRow = memo(function EpisodeRow({
         >
           {label}
         </Link>
-        {episode.imdbId && <ImdbLink imdbId={episode.imdbId} />}
         {error && (
           <Typography variant="caption" color="error" sx={{ display: 'block' }}>
             {error}
@@ -1028,13 +1028,35 @@ const EpisodeRow = memo(function EpisodeRow({
       <TableCell>
         <CountryFlags codes={series?.originCountry} />
       </TableCell>
-      <TableCell>{rating ?? '—'}</TableCell>
+      <TableCell>
+        <ImdbRatingLink rating={rating} imdbId={episode.imdbId} />
+      </TableCell>
       <TableCell align="center">—</TableCell>
     </TableRow>
   )
 })
 
 /** Movie picks' optional "where to watch" link -- episodes have no equivalent field. */
+function ImdbRatingLink({ rating, imdbId }: { rating: string | null; imdbId: string | null }) {
+  if (!rating) return <>—</>
+  if (!imdbId) return <>{rating}</>
+  return (
+    <Tooltip title="Open on IMDb">
+      <Link
+        href={`https://www.imdb.com/title/${imdbId}/`}
+        target="_blank"
+        rel="noreferrer"
+        underline="hover"
+        color="inherit"
+        onClick={(e) => e.stopPropagation()}
+        sx={{ whiteSpace: 'nowrap' }}
+      >
+        {rating} <OpenInNewIcon sx={{ fontSize: '0.875em', verticalAlign: 'middle' }} />
+      </Link>
+    </Tooltip>
+  )
+}
+
 function WatchLinkCell({ href }: { href: string | null }) {
   if (!href) return <>—</>
   return (

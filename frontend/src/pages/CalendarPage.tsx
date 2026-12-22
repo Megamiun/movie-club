@@ -9,19 +9,16 @@ import { meetingsApi } from '../api/meetings'
 import type { MeetingEpisodePick, MeetingMoviePick, MeetingWithPicks, RatingScale } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { AsyncState } from '../components/AsyncState'
+import { CountryFlags } from '../components/CountryFlags'
 import { MediaTypeFilterButtons, type MediaTypeFilters } from '../components/MediaTypeFilterButtons'
 import { useAsync } from '../hooks/useAsync'
 import { useContainerWidth } from '../hooks/useContainerWidth'
 import { useMeetingYears } from '../hooks/useMeetingYears'
-import { useSeasonNumbers } from '../hooks/useSeasonNumbers'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
-import { episodeCode } from '../utils/episode'
 import { groupMeetingsByMonth } from '../utils/meetings'
 import { generateMonthShareImage } from '../utils/monthShareImage'
 import { balancedColumns, chunkRows } from '../utils/posterGrid'
-import { needsTranslations, resolveTitle } from '../utils/title'
-import { cachedTranslations, fetchTranslations } from '../utils/translationsCache'
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' })
 
@@ -42,8 +39,8 @@ interface PosterCardInfo {
   key: string
   meetingId: string
   date: string
-  title: string
   posterUrl: string | null
+  countries: string[] | null
   isEpisode: boolean
   /** The viewer's own quality/sentiment emoji for this pick -- only drawn into the exported share image, not
    * shown on the on-screen `PosterCard`. */
@@ -76,26 +73,6 @@ export function CalendarPage() {
   useEffect(() => {
     localStorage.setItem(CALENDAR_MEDIA_FILTERS_KEY, JSON.stringify(mediaFilters))
   }, [mediaFilters])
-
-  // cardsFor runs outside any component render, so it can't call useTranslations -- this bumps a tick once a
-  // background fetch resolves so the next render's cardsFor call picks the newly cached value up.
-  const [, bumpTranslations] = useState(0)
-  useEffect(() => {
-    if (!meetings) return
-    for (const meeting of meetings) {
-      for (const pick of meeting.movies) {
-        if (needsTranslations(pick.movie, club) && pick.movie.translations.length === 0 && !cachedTranslations('movie', pick.movie.id)) {
-          fetchTranslations('movie', pick.movie.id).then(() => bumpTranslations((n) => n + 1))
-        }
-      }
-      for (const pick of meeting.episodes) {
-        const series = pick.series
-        if (series && needsTranslations(series, club) && series.translations.length === 0 && !cachedTranslations('series', series.globalSeriesId)) {
-          fetchTranslations('series', series.globalSeriesId).then(() => bumpTranslations((n) => n + 1))
-        }
-      }
-    }
-  }, [meetings, club])
 
   /** Renders that month's poster grid as a 1080x1920 PNG client-side, then hands it to the OS share sheet (phones)
    * or falls back to a plain download. */
@@ -134,10 +111,6 @@ export function CalendarPage() {
     }
   }
 
-  const seasonNumbers = useSeasonNumbers(
-    (meetings ?? []).flatMap((meeting) => meeting.episodes.map((pick) => pick.episode.seasonId)),
-  )
-
   const meetingsForYear = meetings ?? []
 
   const months = groupMeetingsByMonth(meetingsForYear)
@@ -171,7 +144,7 @@ export function CalendarPage() {
             <Box ref={gridRef}>
               {months.map(({ month, meetings: monthMeetings }) => {
                 const cards = monthMeetings.flatMap((meeting) =>
-                  cardsFor(meeting, club, seasonNumbers, mediaFilters, scales ?? [], member?.id),
+                  cardsFor(meeting, mediaFilters, scales ?? [], member?.id),
                 )
                 if (cards.length === 0) return null
                 const columns = balancedColumns(cards.length, gridWidth, gridGap)
@@ -235,8 +208,6 @@ function emojisFor(
 
 function cardsFor(
   meeting: MeetingWithPicks,
-  club: ClubOutletContext['club'],
-  seasonNumbers: Map<string, { number: number; seasonDigits: number; episodeDigits: number }> | null,
   mediaFilters: MediaTypeFilters,
   scales: RatingScale[],
   memberId: string | undefined,
@@ -246,8 +217,8 @@ function cardsFor(
         key: pick.movie.id,
         meetingId: meeting.id,
         date: meeting.date,
-        title: resolveTitle({ ...pick.movie, translations: cachedTranslations('movie', pick.movie.id) ?? pick.movie.translations }, club),
         posterUrl: pick.movie.posterUrl,
+        countries: pick.movie.originCountry,
         isEpisode: false,
         emojis: emojisFor(pick.reviews, scales, memberId),
       }))
@@ -255,18 +226,12 @@ function cardsFor(
 
   const episodeCards = mediaFilters.showEpisodes
     ? meeting.episodes.map((pick: MeetingEpisodePick) => {
-        const seasonCode = seasonNumbers?.get(pick.episode.seasonId)
-        const code = episodeCode(seasonCode?.number, pick.episode.number, seasonCode?.seasonDigits, seasonCode?.episodeDigits)
-        const seriesTitle = pick.series
-          ? resolveTitle({ ...pick.series, translations: cachedTranslations('series', pick.series.globalSeriesId) ?? pick.series.translations }, club)
-          : null
-        const codeAndName = `${code}${pick.episode.title ? ` - ${pick.episode.title}` : ''}`
         return {
           key: pick.episode.id,
           meetingId: meeting.id,
           date: meeting.date,
-          title: seriesTitle ? `${seriesTitle} ${codeAndName}` : codeAndName,
           posterUrl: pick.series?.posterUrl ?? null,
+          countries: pick.series?.originCountry ?? null,
           isEpisode: true,
           emojis: emojisFor(pick.reviews, scales, memberId),
         }
@@ -307,12 +272,16 @@ function PosterCard({ card }: { card: PosterCardInfo }) {
           {card.isEpisode ? <LiveTvIcon /> : <MovieIcon />}
         </Box>
       )}
-      <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
-        {card.date}
-      </Typography>
-      <Typography variant="body2" sx={{ lineHeight: 1.2 }}>
-        {card.title}
-      </Typography>
+      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'space-between', mt: 0.5 }}>
+        <Typography variant="caption" color="text.secondary" component="div" sx={{ minWidth: 0 }}>
+          {card.date}
+        </Typography>
+        {card.countries && card.countries.length > 0 && (
+          <Box sx={{ flexShrink: 0, fontSize: '0.875rem', lineHeight: 1.2 }}>
+            <CountryFlags codes={card.countries} />
+          </Box>
+        )}
+      </Stack>
     </Box>
   )
 }

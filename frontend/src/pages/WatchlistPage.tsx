@@ -36,6 +36,7 @@ import { watchlistApi } from '../api/watchlist'
 import { ApiError } from '../api/client'
 import type { ClubMember, Meeting, TmdbSearchResult, WatchlistEntry } from '../api/types'
 import { AsyncState } from '../components/AsyncState'
+import { CountryFlags } from '../components/CountryFlags'
 import { ImdbLink } from '../components/ImdbLink'
 import { MemberAutocomplete } from '../components/MemberAutocomplete'
 import { MemberBadge } from '../components/MemberBadge'
@@ -108,6 +109,10 @@ export function WatchlistPage() {
 
 const CARD_WIDTH = 150
 
+type WatchlistTypeFilter = 'ALL' | 'MOVIE' | 'SERIES'
+
+const TYPE_FILTER_LABELS: Record<WatchlistTypeFilter, string> = { ALL: 'All', MOVIE: 'Movies', SERIES: 'Series' }
+
 function WatchlistMemberSection({
   member,
   entries,
@@ -126,7 +131,11 @@ function WatchlistMemberSection({
   onReorder: (reordered: WatchlistEntry[]) => void
 }) {
   const [dragError, setDragError] = useState<string | null>(null)
+  const [typeFilter, setTypeFilter] = useState<WatchlistTypeFilter>('ALL')
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+  const movieCount = entries.filter((entry) => entry.type === 'MOVIE').length
+  const seriesCount = entries.filter((entry) => entry.type === 'SERIES').length
+  const visibleEntries = typeFilter === 'ALL' ? entries : entries.filter((entry) => entry.type === typeFilter)
 
   /** `WatchlistService.moveEntry` shifts every sibling in between server-side, so one call moves the entry
    * straight to its dropped index. Each section has its own `DndContext`, so a card can't be dropped into
@@ -155,14 +164,33 @@ function WatchlistMemberSection({
 
   return (
     <Box>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1, flexWrap: 'wrap' }}>
         <MemberBadge member={member} size={28} />
         <Typography variant="h6">{member.name}</Typography>
+        {entries.length > 0 && (
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={typeFilter}
+            onChange={(_, value: WatchlistTypeFilter | null) => value && setTypeFilter(value)}
+            sx={{ ml: 'auto' }}
+          >
+            <ToggleButton value="ALL">{`${TYPE_FILTER_LABELS.ALL} (${entries.length})`}</ToggleButton>
+            <ToggleButton value="MOVIE">{`${TYPE_FILTER_LABELS.MOVIE} (${movieCount})`}</ToggleButton>
+            <ToggleButton value="SERIES">{`${TYPE_FILTER_LABELS.SERIES} (${seriesCount})`}</ToggleButton>
+          </ToggleButtonGroup>
+        )}
       </Stack>
 
       {entries.length === 0 && (
         <Typography variant="body2" color="text.secondary">
           Nothing here yet.
+        </Typography>
+      )}
+
+      {entries.length > 0 && visibleEntries.length === 0 && (
+        <Typography variant="body2" color="text.secondary">
+          No {TYPE_FILTER_LABELS[typeFilter].toLowerCase()} in this watchlist.
         </Typography>
       )}
 
@@ -174,9 +202,9 @@ function WatchlistMemberSection({
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         {/* rectSortingStrategy, not verticalListSortingStrategy -- cards wrap into a grid, not a single column. */}
-        <SortableContext items={entries.map((entry) => entry.id)} strategy={rectSortingStrategy}>
+        <SortableContext items={visibleEntries.map((entry) => entry.id)} strategy={rectSortingStrategy}>
           <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${CARD_WIDTH}px, 1fr))`, gap: 1.5 }}>
-            {entries.map((entry) => (
+            {visibleEntries.map((entry) => (
               <WatchlistCard
                 key={entry.id}
                 entry={entry}
@@ -184,6 +212,7 @@ function WatchlistMemberSection({
                 isOwner={isOwnSection}
                 languagePrefs={languagePrefs}
                 onChange={onChange}
+                showType={typeFilter === 'ALL'}
               />
             ))}
           </Box>
@@ -269,12 +298,14 @@ function WatchlistCard({
   isOwner,
   languagePrefs,
   onChange,
+  showType = false,
 }: {
   entry: WatchlistEntry
   meetings: Meeting[]
   isOwner: boolean
   languagePrefs: LanguagePreferences
   onChange: () => void
+  showType?: boolean
 }) {
   const [targetMeetingId, setTargetMeetingId] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -365,10 +396,18 @@ function WatchlistCard({
         </Box>
       )}
 
-      <Typography variant="body2" sx={{ fontWeight: 500, mt: 0.5, lineHeight: 1.2 }}>
-        {title}
-      </Typography>
+      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'flex-start', justifyContent: 'space-between', mt: 0.5 }}>
+        <Typography variant="body2" sx={{ fontWeight: 500, lineHeight: 1.2, minWidth: 0, overflowWrap: 'anywhere' }}>
+          {title}
+        </Typography>
+        {entry.originCountry && entry.originCountry.length > 0 && (
+          <Box sx={{ flexShrink: 0, fontSize: '0.875rem', lineHeight: 1.2 }}>
+            <CountryFlags codes={entry.originCountry} />
+          </Box>
+        )}
+      </Stack>
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', flexWrap: 'wrap', mt: 0.25 }}>
+        {showType && <Chip size="small" variant="outlined" label={entry.type === 'SERIES' ? 'Series' : 'Movie'} />}
         {entry.year && <Chip size="small" label={entry.year} />}
         {rating && <Chip size="small" label={rating} />}
         <ImdbLink imdbId={entry.imdbId} />

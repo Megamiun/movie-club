@@ -1,4 +1,4 @@
-import { MenuItem, Select, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { FormControlLabel, MenuItem, Select, Stack, Switch, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import type { DashboardPeriod, DashboardPeriodMode } from '../../hooks/useDashboardPeriod'
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => ({
@@ -17,6 +17,8 @@ const MODES: { value: DashboardPeriodMode; label: string }[] = [
 interface Props {
   period: DashboardPeriod
   availableYears: number[]
+  includeUnrated: boolean
+  onIncludeUnratedChange: (includeUnrated: boolean) => void
 }
 
 function YearSelect({ value, onChange, years }: { value: number; onChange: (year: number) => void; years: number[] }) {
@@ -44,7 +46,7 @@ function MonthSelect({ value, onChange }: { value: number; onChange: (month: num
   )
 }
 
-export function DashboardPeriodControls({ period, availableYears }: Props) {
+export function DashboardPeriodControls({ period, availableYears, includeUnrated, onIncludeUnratedChange }: Props) {
   const years = availableYears.length > 0 ? availableYears : [new Date().getFullYear()]
 
   return (
@@ -87,6 +89,11 @@ export function DashboardPeriodControls({ period, availableYears }: Props) {
       <Typography variant="body2" color="text.secondary">
         {period.label}
       </Typography>
+
+      <FormControlLabel
+        control={<Switch size="small" checked={includeUnrated} onChange={(_, checked) => onIncludeUnratedChange(checked)} />}
+        label="Include unrated & planned"
+      />
     </Stack>
   )
 }
