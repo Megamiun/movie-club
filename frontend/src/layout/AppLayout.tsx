@@ -1,4 +1,5 @@
 import LogoutIcon from '@mui/icons-material/Logout'
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
 import SettingsIcon from '@mui/icons-material/Settings'
 import TuneIcon from '@mui/icons-material/Tune'
 import {
@@ -13,6 +14,10 @@ import {
   DialogTitle,
   FormControlLabel,
   IconButton,
+  Divider,
+  List,
+  ListItemButton,
+  ListItemText,
   Snackbar,
   Stack,
   Switch,
@@ -21,9 +26,13 @@ import {
 } from '@mui/material'
 import { useColorScheme } from '@mui/material/styles'
 import { useRef, useState } from 'react'
-import { Link as RouterLink, Outlet, useMatch, useNavigate } from 'react-router-dom'
+import { Link as RouterLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import { clubsApi } from '../api/clubs'
+import type { Club } from '../api/types'
+import { CreateClubForm } from '../components/CreateClubForm'
 import { membersApi } from '../api/members'
 import { ApiError } from '../api/client'
+import { useAsync } from '../hooks/useAsync'
 import { useAuth } from '../auth/AuthContext'
 import { useDateDisplay } from '../settings/DateDisplayContext'
 import { useMemberPhotos } from '../settings/MemberPhotoContext'
@@ -118,6 +127,77 @@ function OwnPhotoUploader() {
   )
 }
 
+/** Club name in the header while inside a club, with a swap icon that opens the club switcher. */
+function ClubSwitcher({ clubId }: { clubId: string }) {
+  const { data: clubs } = useAsync(() => clubsApi.list(), [clubId])
+  const [switchOpen, setSwitchOpen] = useState(false)
+
+  if (!clubs) return <Box sx={{ flexGrow: 1 }} />
+
+  return (
+    <>
+      <Stack direction="row" spacing={0.5} sx={{ flexGrow: 1, alignItems: 'center', minWidth: 0 }}>
+        <Typography
+          variant="h6"
+          noWrap
+          component={RouterLink}
+          to={`/clubs/${clubId}`}
+          sx={{ color: 'inherit', textDecoration: 'none' }}
+        >
+          {clubs.find((club) => club.id === clubId)?.name}
+        </Typography>
+        <IconButton color="inherit" size="small" onClick={() => setSwitchOpen(true)} title="Switch club">
+          <SwapHorizIcon fontSize="small" />
+        </IconButton>
+      </Stack>
+      {switchOpen && <ClubSwitchDialog clubs={clubs} currentClubId={clubId} onClose={() => setSwitchOpen(false)} />}
+    </>
+  )
+}
+
+function ClubSwitchDialog({
+  clubs,
+  currentClubId,
+  onClose,
+}: {
+  clubs: Club[]
+  currentClubId: string
+  onClose: () => void
+}) {
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+
+  const switchTo = (clubId: string) => {
+    onClose()
+    if (clubId !== currentClubId) navigate(pathname.replace(`/clubs/${currentClubId}`, `/clubs/${clubId}`))
+  }
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+      <DialogTitle>Clubs</DialogTitle>
+      <DialogContent>
+        <List dense>
+          {clubs.map((club) => (
+            <ListItemButton key={club.id} selected={club.id === currentClubId} onClick={() => switchTo(club.id)}>
+              <ListItemText primary={club.name} />
+            </ListItemButton>
+          ))}
+        </List>
+        <Divider sx={{ my: 2 }} />
+        <Typography variant="subtitle2" gutterBottom>
+          New club
+        </Typography>
+        <CreateClubForm
+          onCreated={(club) => {
+            onClose()
+            navigate(`/clubs/${club.id}`)
+          }}
+        />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function AppLayout() {
   const { member, logout } = useAuth()
   const navigate = useNavigate()
@@ -132,14 +212,18 @@ export function AppLayout() {
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <AppBar position="static">
         <Toolbar>
-          <Typography
-            variant="h6"
-            component={RouterLink}
-            to="/clubs"
-            sx={{ flexGrow: 1, color: 'inherit', textDecoration: 'none' }}
-          >
-            Movie Club
-          </Typography>
+          {member && clubMatch?.params.clubId ? (
+            <ClubSwitcher clubId={clubMatch.params.clubId} />
+          ) : (
+            <Typography
+              variant="h6"
+              component={RouterLink}
+              to="/"
+              sx={{ flexGrow: 1, color: 'inherit', textDecoration: 'none' }}
+            >
+              Movie Club
+            </Typography>
+          )}
           <SettingsDialog />
           {member && (
             <>

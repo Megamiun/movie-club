@@ -11,7 +11,7 @@ import { ClubLayout } from './layout/ClubLayout'
 import { AdminPage } from './pages/AdminPage'
 import { CalendarPage } from './pages/CalendarPage'
 import { ClubSettingsPage } from './pages/ClubSettingsPage'
-import { ClubsPage } from './pages/ClubsPage'
+import { NoClubPage } from './pages/NoClubPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { InvitePage } from './pages/InvitePage'
 import { LoginPage } from './pages/LoginPage'
@@ -24,15 +24,20 @@ import { SeriesListPage } from './pages/SeriesListPage'
 import { WatchlistPage } from './pages/WatchlistPage'
 import { theme } from './theme'
 import { getLastVisitedClubId } from './utils/lastVisitedClub'
+import { clubsApi } from './api/clubs'
+import { AsyncState } from './components/AsyncState'
+import { useAsync } from './hooks/useAsync'
 
-/** Sends a returning member straight into their last-visited club instead of always landing on the bare club
- * list -- "last visited" doubles as "home", updated automatically by `ClubLayout` on every club-scoped page visit
- * (no separate "set as home" control needed). Falls back to the club list when nothing's stored yet, or if the
- * remembered club turns out to be stale (left/deleted) -- same as any other broken deep link, not specially
- * handled here. */
+/** Lands on the last-visited club ("last visited" doubles as "home", updated by `ClubLayout` on every club-scoped
+ * visit). On a device with nothing stored yet, or if the remembered club is no longer one the member belongs to,
+ * falls back to their first club; a member with no clubs is asked to create one. */
 function HomeRedirect() {
+  const { data: clubs, loading, error } = useAsync(() => clubsApi.list(), [])
+  if (!clubs) return <AsyncState loading={loading} error={error}>{null}</AsyncState>
+  if (clubs.length === 0) return <NoClubPage />
   const lastClubId = getLastVisitedClubId()
-  return <Navigate to={lastClubId ? `/clubs/${lastClubId}` : '/clubs'} replace />
+  const target = clubs.find((club) => club.id === lastClubId) ?? clubs[0]
+  return <Navigate to={`/clubs/${target.id}`} replace />
 }
 
 function clubPathForPublic(pathname: string): string {
@@ -96,12 +101,11 @@ function App() {
                     }
                   >
                     <Route index element={<HomeRedirect />} />
-                    <Route path="/clubs" element={<ClubsPage />} />
                     <Route path="/invite" element={<InvitePage />} />
                     <Route path="/admin" element={<AdminPage />} />
                   </Route>
 
-                  <Route path="*" element={<Navigate to="/clubs" replace />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </DateDisplayProvider>
             </RatingDisplayProvider>

@@ -15,7 +15,7 @@ export function RegisterPage() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  if (member) return <Navigate to="/clubs" replace />
+  if (member) return <Navigate to="/" replace />
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -23,7 +23,7 @@ export function RegisterPage() {
     setError(null)
     try {
       await register(inviteToken, name, username, password)
-      navigate('/clubs', { replace: true })
+      navigate('/', { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong')
     } finally {

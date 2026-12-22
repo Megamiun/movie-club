@@ -1,4 +1,4 @@
-import { Box, Tab, Tabs, Typography } from '@mui/material'
+import { Box, Tab, Tabs } from '@mui/material'
 import { useEffect, useMemo } from 'react'
 import { Link as RouterLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { AsyncState } from '../components/AsyncState'
@@ -35,9 +35,6 @@ export function ClubLayout() {
   return (
     <Box>
       <AsyncState loading={loading} error={error}>
-        <Typography variant="h4" gutterBottom>
-          {club?.name}
-        </Typography>
         <Tabs value={activeTab} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile sx={{ mb: 3 }}>
           {TABS.map((tab) => (
             <Tab
