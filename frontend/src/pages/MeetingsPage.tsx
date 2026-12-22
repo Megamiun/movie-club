@@ -294,7 +294,7 @@ export function MeetingsPage() {
               onDragEnd={handleDragEnd}
             >
               <TableContainer component={Paper} variant="outlined">
-                <Table size="small" sx={{ '& .MuiTableCell-root': { py: 0.35, px: 1, fontSize: '0.8125rem' } }}>
+                <Table size="small" sx={{ '& .MuiTableCell-root': { py: 0.35, px: 1, fontSize: '0.8125rem', borderBottom: 0 } }}>
                   <TableHead>
                     <TableRow sx={{ '& .MuiTableCell-root': { py: 0.5, fontWeight: 600, fontSize: '0.75rem', color: 'text.secondary', bgcolor: 'action.hover' } }}>
                       <TableCell width={28} />
@@ -475,7 +475,13 @@ function MeetingDropRow({
   return (
     <TableRow
       ref={rowRef}
-      sx={{ '& td': { bgcolor: currentWeekBg(isCurrentWeek(meeting.date), isHovered) ?? 'action.hover', fontWeight: 600 } }}
+      sx={{
+        '& td': {
+          bgcolor: currentWeekBg(isCurrentWeek(meeting.date), isHovered) ?? 'action.hover',
+          fontWeight: 600,
+          borderTop: '1px solid rgba(0, 0, 0, 0.2)',
+        },
+      }}
     >
       <TableCell width={28} />
       <TableCell sx={{ whiteSpace: 'nowrap' }}>
@@ -545,7 +551,7 @@ const MeetingRows = memo(function MeetingRows({
         firstGroupHasLabelRow && (
           <TableRow
             ref={(el: HTMLTableRowElement | null) => registerRow(meeting.id, el)}
-            sx={{ borderTop: '2px solid', borderTopColor: 'divider', bgcolor: currentWeekBg(thisWeek, isHovered) }}
+            sx={{ borderTop: '1px solid rgba(0, 0, 0, 0.2)', bgcolor: currentWeekBg(thisWeek, isHovered) }}
           >
             <TableCell width={28} sx={{ border: 0, pb: 0 }} />
             <TableCell sx={{ fontWeight: 600, color: 'text.secondary', border: 0, pb: 0, whiteSpace: 'nowrap' }}>
@@ -773,7 +779,7 @@ const MovieRow = memo(function MovieRow({
       sx={{
         opacity: isDragging ? 0.4 : 1,
         ...(blockHeader && {
-          '& td': { borderTop: '2px solid', borderTopColor: 'divider' },
+          '& td': { borderTop: '1px solid rgba(0, 0, 0, 0.2)' },
           bgcolor: currentWeekBg(blockHeader.isThisWeek, blockHeader.isHovered),
         }),
       }}
@@ -935,7 +941,7 @@ const EpisodeRow = memo(function EpisodeRow({
       sx={{
         opacity: isDragging ? 0.4 : 1,
         ...(blockHeader && {
-          '& td': { borderTop: '2px solid', borderTopColor: 'divider' },
+          '& td': { borderTop: '1px solid rgba(0, 0, 0, 0.2)' },
           bgcolor: currentWeekBg(blockHeader.isThisWeek, blockHeader.isHovered),
         }),
       }}
