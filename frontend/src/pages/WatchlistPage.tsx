@@ -61,7 +61,7 @@ export function WatchlistPage() {
   const { data: entries, loading, error, silentReload, setData } = useAsync(() => watchlistApi.list(club.id), [club.id])
   const { data: meetings } = useAsync(() => meetingsApi.list(club.id), [club.id])
   const [addOpen, setAddOpen] = useState(false)
-  const [showAddedNotice, setShowAddedNotice] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
 
   useSmartPolling(silentReload, 7500)
   const sortedMeetings = [...(meetings ?? [])].sort((a, b) => a.date.localeCompare(b.date))
@@ -92,16 +92,16 @@ export function WatchlistPage() {
           onClose={() => setAddOpen(false)}
           onAdded={() => {
             setAddOpen(false)
-            setShowAddedNotice(true)
+            setNotice('Added to watchlist')
             silentReload()
           }}
         />
       )}
       <Snackbar
-        open={showAddedNotice}
+        open={notice !== null}
         autoHideDuration={3000}
-        onClose={() => setShowAddedNotice(false)}
-        message="Added to watchlist"
+        onClose={() => setNotice(null)}
+        message={notice ?? ''}
       />
 
       <AsyncState loading={loading} error={error}>
@@ -117,6 +117,7 @@ export function WatchlistPage() {
               meetings={sortedMeetings}
               languagePrefs={languagePrefs}
               onChange={silentReload}
+              onMovedToMeeting={() => setNotice('Moved to meeting')}
               onReorder={(reordered) =>
                 setData((prev) =>
                   prev == null
@@ -145,6 +146,7 @@ function WatchlistMemberSection({
   meetings,
   languagePrefs,
   onChange,
+  onMovedToMeeting,
   onReorder,
 }: {
   member: ClubMember
@@ -153,6 +155,7 @@ function WatchlistMemberSection({
   meetings: Meeting[]
   languagePrefs: LanguagePreferences
   onChange: () => void
+  onMovedToMeeting: () => void
   onReorder: (reordered: WatchlistEntry[]) => void
 }) {
   const [dragError, setDragError] = useState<string | null>(null)
@@ -237,6 +240,7 @@ function WatchlistMemberSection({
                 isOwner={isOwnSection}
                 languagePrefs={languagePrefs}
                 onChange={onChange}
+                onMovedToMeeting={onMovedToMeeting}
                 showType={typeFilter === 'ALL'}
               />
             ))}
@@ -332,6 +336,7 @@ function WatchlistCard({
   isOwner,
   languagePrefs,
   onChange,
+  onMovedToMeeting,
   showType = false,
 }: {
   entry: WatchlistEntry
@@ -339,6 +344,7 @@ function WatchlistCard({
   isOwner: boolean
   languagePrefs: LanguagePreferences
   onChange: () => void
+  onMovedToMeeting: () => void
   showType?: boolean
 }) {
   const [moveOpen, setMoveOpen] = useState(false)
@@ -463,7 +469,10 @@ function WatchlistCard({
               entryId={entry.id}
               meetings={meetings}
               onClose={() => setMoveOpen(false)}
-              onMoved={onChange}
+              onMoved={() => {
+                onChange()
+                onMovedToMeeting()
+              }}
             />
           )}
         </>

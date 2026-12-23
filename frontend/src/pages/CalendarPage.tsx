@@ -1,12 +1,13 @@
+import EmojiEmotionsIcon from '@mui/icons-material/EmojiEmotions'
 import IosShareIcon from '@mui/icons-material/IosShare'
 import LiveTvIcon from '@mui/icons-material/LiveTv'
 import MovieIcon from '@mui/icons-material/Movie'
-import { Alert, Box, CircularProgress, IconButton, Stack, Tab, Tabs, Typography } from '@mui/material'
+import { Alert, Box, CircularProgress, IconButton, Stack, Tab, Tabs, Tooltip, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { Link as RouterLink, useOutletContext } from 'react-router-dom'
 import { clubsApi } from '../api/clubs'
 import { meetingsApi } from '../api/meetings'
-import type { MeetingEpisodePick, MeetingMoviePick, MeetingWithPicks, RatingScale } from '../api/types'
+import type { ClubMember, MeetingEpisodePick, MeetingMoviePick, MeetingWithPicks, RatingScale } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { AsyncState } from '../components/AsyncState'
 import { CountryFlags } from '../components/CountryFlags'
@@ -19,6 +20,7 @@ import type { ClubOutletContext } from '../layout/ClubOutletContext'
 import { useDateDisplay } from '../settings/DateDisplayContext'
 import { formatMeetingDate } from '../utils/date'
 import { groupMeetingsByMonth } from '../utils/meetings'
+import { visibleRatingMembers } from '../utils/members'
 import { generateMonthShareImage } from '../utils/monthShareImage'
 import { balancedColumns, chunkRows } from '../utils/posterGrid'
 
@@ -27,6 +29,11 @@ const MONTH_FORMATTER = new Intl.DateTimeFormat('en', { month: 'long', year: 'nu
 const POSTER_GRID_GAP = 24
 
 const CALENDAR_MEDIA_FILTERS_KEY = 'movieclub.calendarMediaFilters'
+const CALENDAR_SHOW_RATINGS_KEY = 'movieclub.calendarShowRatings'
+
+function loadCalendarShowRatings(): boolean {
+  return localStorage.getItem(CALENDAR_SHOW_RATINGS_KEY) !== 'false'
+}
 
 function loadCalendarMediaFilters(): MediaTypeFilters {
   try {
@@ -44,9 +51,20 @@ interface PosterCardInfo {
   posterUrl: string | null
   countries: string[] | null
   isEpisode: boolean
-  /** The viewer's own quality/sentiment emoji for this pick -- only drawn into the exported share image, not
-   * shown on the on-screen `PosterCard`. */
+  /** The viewer's own quality/sentiment emoji for this pick, used by the share image. */
   emojis: string[]
+  /** Every visible member's rating for this pick, one emoji each. */
+  ratings: RatingBadge[]
+}
+
+interface RatingBadge {
+  /** The rating option's id, so two options sharing an emoji still get their own badge. */
+  key: string
+  scale: RatingScale['type']
+  emoji: string
+  label: string
+  names: string[]
+  count: number
 }
 
 /** A visual, poster-first alternative to the Meetings table, grouped by calendar month. Episode cards fall back
@@ -67,6 +85,7 @@ export function CalendarPage() {
     silentReloadYears()
   }, 5_000)
   const [mediaFilters, setMediaFilters] = useState(loadCalendarMediaFilters)
+  const [showRatings, setShowRatings] = useState(loadCalendarShowRatings)
   const [sharingMonth, setSharingMonth] = useState<string | null>(null)
   const [shareError, setShareError] = useState<string | null>(null)
   const [gridRef, gridWidth] = useContainerWidth<HTMLDivElement>()
@@ -75,6 +94,10 @@ export function CalendarPage() {
   useEffect(() => {
     localStorage.setItem(CALENDAR_MEDIA_FILTERS_KEY, JSON.stringify(mediaFilters))
   }, [mediaFilters])
+
+  useEffect(() => {
+    localStorage.setItem(CALENDAR_SHOW_RATINGS_KEY, String(showRatings))
+  }, [showRatings])
 
   /** Renders that month's poster grid as a 1080x1920 PNG client-side, then hands it to the OS share sheet (phones)
    * or falls back to a plain download. */
@@ -124,6 +147,14 @@ export function CalendarPage() {
           Calendar
         </Typography>
         <MediaTypeFilterButtons filters={mediaFilters} onChange={setMediaFilters} />
+        <IconButton
+          size="small"
+          color={showRatings ? 'primary' : 'default'}
+          onClick={() => setShowRatings((shown) => !shown)}
+          title={showRatings ? 'Hide rating emojis' : 'Show rating emojis'}
+        >
+          <EmojiEmotionsIcon fontSize="small" />
+        </IconButton>
       </Stack>
 
       {shareError && (
@@ -146,7 +177,7 @@ export function CalendarPage() {
             <Box ref={gridRef}>
               {months.map(({ month, meetings: monthMeetings }) => {
                 const cards = monthMeetings.flatMap((meeting) =>
-                  cardsFor(meeting, mediaFilters, scales ?? [], member?.id),
+                  cardsFor(meeting, mediaFilters, scales ?? [], visibleRatingMembers(club.members, member !== null), member?.id),
                 )
                 if (cards.length === 0) return null
                 const columns = balancedColumns(cards.length, gridWidth, gridGap)
@@ -175,7 +206,7 @@ export function CalendarPage() {
                           sx={{ display: 'flex', flexWrap: 'wrap', gap: `${gridGap}px`, justifyContent: 'center' }}
                         >
                           {row.map((card) => (
-                            <PosterCard key={card.key} card={card} />
+                            <PosterCard key={card.key} card={card} showRatings={showRatings} />
                           ))}
                         </Box>
                       ))}
@@ -208,10 +239,33 @@ function emojisFor(
   return [qualityEmoji, sentimentEmoji].filter((emoji): emoji is string => Boolean(emoji))
 }
 
+/** One badge per rating option with an emoji that at least one visible member gave this pick: quality options first,
+ * then sentiment, each counting its members. */
+function ratingsFor(
+  reviews: { memberId: string; qualityOptionId: string | null; sentimentOptionId: string | null }[],
+  scales: RatingScale[],
+  members: ClubMember[],
+): RatingBadge[] {
+  return (['QUALITY', 'SENTIMENT'] as const).flatMap((type) => {
+    const scale = scales.find((s) => s.type === type)
+    return [...(scale?.options ?? [])].sort((a, b) => a.position - b.position).flatMap((option) => {
+      if (!option.emoji) return []
+      const names = members.flatMap((clubMember) => {
+        const review = reviews.find((r) => r.memberId === clubMember.memberId)
+        const optionId = type === 'QUALITY' ? review?.qualityOptionId : review?.sentimentOptionId
+        return optionId === option.id ? [clubMember.name] : []
+      })
+      if (names.length === 0) return []
+      return [{ key: option.id, scale: type, emoji: option.emoji, label: option.label, names, count: names.length }]
+    })
+  })
+}
+
 function cardsFor(
   meeting: MeetingWithPicks,
   mediaFilters: MediaTypeFilters,
   scales: RatingScale[],
+  visibleMembers: ClubMember[],
   memberId: string | undefined,
 ): PosterCardInfo[] {
   const movieCards = mediaFilters.showMovies
@@ -223,6 +277,7 @@ function cardsFor(
         countries: pick.movie.originCountry,
         isEpisode: false,
         emojis: emojisFor(pick.reviews, scales, memberId),
+        ratings: ratingsFor(pick.reviews, scales, visibleMembers),
       }))
     : []
 
@@ -236,6 +291,7 @@ function cardsFor(
           countries: pick.series?.originCountry ?? null,
           isEpisode: true,
           emojis: emojisFor(pick.reviews, scales, memberId),
+          ratings: ratingsFor(pick.reviews, scales, visibleMembers),
         }
       })
     : []
@@ -243,8 +299,70 @@ function cardsFor(
   return [...movieCards, ...episodeCards]
 }
 
-function PosterCard({ card }: { card: PosterCardInfo }) {
+const POSTER_WIDTH = 120
+const POSTER_HEIGHT = 180
+const BADGE_SIZE = 24
+const BADGE_SPACING = 28.8
+const COUNTER_SIZE = 14
+
+const badgeSx = {
+  position: 'absolute',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderRadius: '50%',
+  bgcolor: 'rgba(10, 10, 10, 0.85)',
+  lineHeight: 1,
+} as const
+
+/** `centerY` is the badge's vertical centre on the poster's right edge. */
+function renderRatingBadge(rating: RatingBadge, centerY: number) {
+  return (
+    <Tooltip
+      key={rating.key}
+      title={
+        <>
+          <Box sx={{ fontWeight: 600 }}>{rating.label}</Box>
+          {rating.names.map((name) => (
+            <Box key={name}>{name}</Box>
+          ))}
+        </>
+      }
+    >
+      <Box
+        onClick={(e) => e.preventDefault()}
+        sx={{
+          ...badgeSx,
+          width: BADGE_SIZE,
+          height: BADGE_SIZE,
+          left: POSTER_WIDTH - BADGE_SIZE / 2,
+          top: centerY - BADGE_SIZE / 2,
+          fontSize: 12.6,
+        }}
+      >
+        {rating.emoji}
+        <Box
+          sx={{
+            ...badgeSx,
+            width: COUNTER_SIZE,
+            height: COUNTER_SIZE,
+            left: BADGE_SIZE - COUNTER_SIZE / 2,
+            top: -COUNTER_SIZE / 2 - 2,
+            fontSize: 10,
+            color: 'common.white',
+          }}
+        >
+          {rating.count}
+        </Box>
+      </Box>
+    </Tooltip>
+  )
+}
+
+function PosterCard({ card, showRatings }: { card: PosterCardInfo; showRatings: boolean }) {
   const { dateStyle } = useDateDisplay()
+  const qualityRatings = showRatings ? card.ratings.filter((rating) => rating.scale === 'QUALITY') : []
+  const sentimentRatings = showRatings ? card.ratings.filter((rating) => rating.scale === 'SENTIMENT') : []
   return (
     <Box
       component={RouterLink}
@@ -257,24 +375,30 @@ function PosterCard({ card }: { card: PosterCardInfo }) {
         '&:hover': { opacity: 0.85 },
       }}
     >
-      {card.posterUrl ? (
-        <Box component="img" src={card.posterUrl} alt="" sx={{ width: '100%', aspectRatio: '2 / 3', objectFit: 'cover', borderRadius: 1 }} />
-      ) : (
-        <Box
-          sx={{
-            width: '100%',
-            aspectRatio: '2 / 3',
-            borderRadius: 1,
-            bgcolor: 'action.hover',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'text.disabled',
-          }}
-        >
-          {card.isEpisode ? <LiveTvIcon /> : <MovieIcon />}
-        </Box>
-      )}
+      <Box sx={{ position: 'relative' }}>
+        {card.posterUrl ? (
+          <Box component="img" src={card.posterUrl} alt="" sx={{ width: '100%', aspectRatio: '2 / 3', objectFit: 'cover', borderRadius: 1, display: 'block' }} />
+        ) : (
+          <Box
+            sx={{
+              width: '100%',
+              aspectRatio: '2 / 3',
+              borderRadius: 1,
+              bgcolor: 'action.hover',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'text.disabled',
+            }}
+          >
+            {card.isEpisode ? <LiveTvIcon /> : <MovieIcon />}
+          </Box>
+        )}
+        {qualityRatings.map((rating, index) => renderRatingBadge(rating, BADGE_SPACING / 2 + index * BADGE_SPACING))}
+        {[...sentimentRatings].reverse().map((rating, index) =>
+          renderRatingBadge(rating, POSTER_HEIGHT - BADGE_SPACING / 2 - index * BADGE_SPACING),
+        )}
+      </Box>
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'space-between', mt: 0.5 }}>
         <Typography variant="caption" color="text.secondary" component="div" sx={{ minWidth: 0 }}>
           {formatMeetingDate(card.date, dateStyle)}
