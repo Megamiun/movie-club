@@ -26,6 +26,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material'
+import type { Theme } from '@mui/material/styles'
 import {
   DndContext,
   DragOverlay,
@@ -441,6 +442,10 @@ function RatingDisplaySettingsButton() {
 }
 
 
+/** Meeting-boundary line: a dark line on light mode, a light one on dark mode. */
+const meetingSeparator = (theme: Theme) =>
+  `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.25)' : 'rgba(0, 0, 0, 0.2)'}`
+
 /** Whole-row tint for the current calendar week, rather than a separate icon badge. `action.focus` is MUI's
  * token for this kind of subtle emphasis, distinct from `action.selected`/`action.hover` (which still win when
  * both apply). Purely a client-side date comparison -- there's no server-side "current meeting" concept. */
@@ -479,7 +484,7 @@ function MeetingDropRow({
         '& td': {
           bgcolor: currentWeekBg(isCurrentWeek(meeting.date), isHovered) ?? 'action.hover',
           fontWeight: 600,
-          borderTop: '1px solid rgba(0, 0, 0, 0.2)',
+          borderTop: meetingSeparator,
         },
       }}
     >
@@ -551,7 +556,7 @@ const MeetingRows = memo(function MeetingRows({
         firstGroupHasLabelRow && (
           <TableRow
             ref={(el: HTMLTableRowElement | null) => registerRow(meeting.id, el)}
-            sx={{ borderTop: '1px solid rgba(0, 0, 0, 0.2)', bgcolor: currentWeekBg(thisWeek, isHovered) }}
+            sx={{ borderTop: meetingSeparator, bgcolor: currentWeekBg(thisWeek, isHovered) }}
           >
             <TableCell width={28} sx={{ border: 0, pb: 0 }} />
             <TableCell sx={{ fontWeight: 600, color: 'text.secondary', border: 0, pb: 0, whiteSpace: 'nowrap' }}>
@@ -779,7 +784,7 @@ const MovieRow = memo(function MovieRow({
       sx={{
         opacity: isDragging ? 0.4 : 1,
         ...(blockHeader && {
-          '& td': { borderTop: '1px solid rgba(0, 0, 0, 0.2)' },
+          '& td': { borderTop: meetingSeparator },
           bgcolor: currentWeekBg(blockHeader.isThisWeek, blockHeader.isHovered),
         }),
       }}
@@ -941,7 +946,7 @@ const EpisodeRow = memo(function EpisodeRow({
       sx={{
         opacity: isDragging ? 0.4 : 1,
         ...(blockHeader && {
-          '& td': { borderTop: '1px solid rgba(0, 0, 0, 0.2)' },
+          '& td': { borderTop: meetingSeparator },
           bgcolor: currentWeekBg(blockHeader.isThisWeek, blockHeader.isHovered),
         }),
       }}

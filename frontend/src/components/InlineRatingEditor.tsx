@@ -16,6 +16,7 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import { useState } from 'react'
+import { useColorScheme } from '@mui/material/styles'
 import type { RatingOption, RatingScale } from '../api/types'
 import { useRatingDisplay } from '../settings/RatingDisplayContext'
 import { strongPastelHex } from '../utils/pastelColor'
@@ -96,12 +97,19 @@ export function InlineRatingEditor({
   const maxContentLength = Math.max(1, maxOptionContentLength(quality), maxOptionContentLength(sentiment))
   const boxWidth = `calc(${maxContentLength * 2}ch + 20px)`
 
+  const { mode } = useColorScheme()
+  const resolvedMode = mode === 'dark' ? 'dark' : 'light'
+
   const textColorFor = (option: RatingOption | undefined) => {
     if (!option) return undefined
     return strongPastelHex(option.color)
   }
 
-  const memberBorderColor = memberColor ? strongPastelHex(memberColor) : 'rgba(0, 0, 0, 0.18)'
+  const memberBorderColor = memberColor
+    ? strongPastelHex(memberColor)
+    : resolvedMode === 'dark'
+      ? 'rgba(255, 255, 255, 0.3)'
+      : 'rgba(0, 0, 0, 0.18)'
   // An unrated half is transparent, so the dashed outline stays until both are set -- otherwise it'd have neither
   // fill nor border, leaving no visible click target.
   const border = bothSet ? 'none' : `1.75px dashed ${memberBorderColor}`
