@@ -72,22 +72,12 @@ export function WorldMapCard({ buckets, emptyMessage }: { buckets: Bucket[]; emp
     return map
   }, [buckets])
 
-  if (buckets.length === 0) {
-    return (
-      <Paper variant="outlined" sx={{ p: 2, height: '100%' }}>
-        <Typography variant="h6" gutterBottom>
-          Countries of origin
-        </Typography>
-        <EmptyState message={emptyMessage} />
-      </Paper>
-    )
-  }
-
   return (
     <Paper variant="outlined" sx={{ p: 2, height: '100%' }}>
       <Typography variant="h6" gutterBottom>
         Countries of origin ({buckets.length} explored · {totalMovies} movies)
       </Typography>
+      {buckets.length === 0 && <EmptyState message={emptyMessage} />}
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ mt: 2 }}>
         <Box
           ref={mapRef}

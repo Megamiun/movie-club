@@ -29,8 +29,10 @@ import br.com.gabryel.movieclub.service.tmdb.TmdbExternalIds
 import br.com.gabryel.movieclub.service.tmdb.TmdbSeasonDetails
 import br.com.gabryel.movieclub.service.tmdb.TmdbSeasonSummary
 import br.com.gabryel.movieclub.service.tmdb.TmdbTvDetails
+import br.com.gabryel.movieclub.service.tmdb.TmdbTvSearchItem
 import br.com.gabryel.movieclub.service.tmdb.TmdbTvSummary
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -864,4 +866,43 @@ class SeriesServiceTest {
         title = "Breaking Bad",
         createdAt = Clock.System.now(),
     )
+
+    private fun searchItem(id: Int, name: String) = TmdbTvSearchItem(id = id, name = name, originalName = name)
+
+    @Test
+    fun `searchSeries resolves an imdb link to its exact series and skips the title search`(): Unit = runBlocking {
+        coEvery { tmdbClient.findTvByImdbId("tt0903747") } returns TmdbTvSummary(id = 1396)
+        coEvery { tmdbClient.findTvById(1396) } returns searchItem(1396, "Breaking Bad")
+
+        val results = seriesService.searchSeries("https://www.imdb.com/title/tt0903747/")
+
+        assertEquals(listOf(1396), results.map { it.id })
+        coVerify(exactly = 0) { tmdbClient.searchTv(any()) }
+    }
+
+    @Test
+    fun `searchSeries returns nothing for an imdb id TMDB does not know, without a title search`(): Unit = runBlocking {
+        coEvery { tmdbClient.findTvByImdbId("tt0000001") } returns null
+
+        assertEquals(emptyList(), seriesService.searchSeries("tt0000001"))
+        coVerify(exactly = 0) { tmdbClient.searchTv(any()) }
+    }
+
+    @Test
+    fun `searchSeries puts an exact tmdb id match first and does not repeat it among the title results`(): Unit = runBlocking {
+        coEvery { tmdbClient.findTvById(1917) } returns searchItem(1917, "Fire Beadman")
+        coEvery { tmdbClient.searchTv("1917") } returns listOf(
+            searchItem(237108, "Davos 1917"),
+            searchItem(1917, "Fire Beadman"),
+        )
+
+        assertEquals(listOf(1917, 237108), seriesService.searchSeries("1917").map { it.id })
+    }
+
+    @Test
+    fun `searchSeries returns nothing for a blank query without calling TMDB`(): Unit = runBlocking {
+        assertEquals(emptyList(), seriesService.searchSeries("   "))
+        coVerify(exactly = 0) { tmdbClient.searchTv(any()) }
+        coVerify(exactly = 0) { tmdbClient.findTvById(any()) }
+    }
 }

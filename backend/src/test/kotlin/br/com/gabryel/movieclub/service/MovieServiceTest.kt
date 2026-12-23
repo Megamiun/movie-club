@@ -28,8 +28,10 @@ import br.com.gabryel.movieclub.service.tmdb.TmdbCredits
 import br.com.gabryel.movieclub.service.tmdb.TmdbCrewMember
 import br.com.gabryel.movieclub.service.tmdb.TmdbExternalIds
 import br.com.gabryel.movieclub.service.tmdb.TmdbMovieDetails
+import br.com.gabryel.movieclub.service.tmdb.TmdbMovieSearchItem
 import br.com.gabryel.movieclub.service.tmdb.TmdbMovieSummary
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -587,4 +589,54 @@ class MovieServiceTest {
         title = "Contratiempo",
         createdAt = Clock.System.now(),
     )
+
+    private fun searchItem(id: Int, title: String) = TmdbMovieSearchItem(id = id, title = title, originalTitle = title)
+
+    @Test
+    fun `searchMovies resolves an imdb link to its exact movie and skips the title search`(): Unit = runBlocking {
+        coEvery { tmdbClient.findByImdbId("tt6751668") } returns TmdbMovieSummary(id = 496243)
+        coEvery { tmdbClient.findMovieById(496243) } returns searchItem(496243, "Parasite")
+
+        val results = movieService.searchMovies("https://www.imdb.com/title/tt6751668/")
+
+        assertEquals(listOf(496243), results.map { it.id })
+        coVerify(exactly = 0) { tmdbClient.searchMovies(any()) }
+    }
+
+    @Test
+    fun `searchMovies returns nothing for an imdb id TMDB does not know, without a title search`(): Unit = runBlocking {
+        coEvery { tmdbClient.findByImdbId("tt0000001") } returns null
+
+        assertEquals(emptyList(), movieService.searchMovies("tt0000001"))
+        coVerify(exactly = 0) { tmdbClient.searchMovies(any()) }
+    }
+
+    @Test
+    fun `searchMovies puts an exact tmdb id match first and does not repeat it among the title results`(): Unit = runBlocking {
+        coEvery { tmdbClient.findMovieById(1917) } returns searchItem(1917, "Who Killed Bambi?")
+        coEvery { tmdbClient.searchMovies("1917") } returns listOf(
+            searchItem(530915, "1917"),
+            searchItem(1917, "Who Killed Bambi?"),
+            searchItem(547729, "1917"),
+        )
+
+        val results = movieService.searchMovies("1917")
+
+        assertEquals(listOf(1917, 530915, 547729), results.map { it.id })
+    }
+
+    @Test
+    fun `searchMovies falls back to title results when a numeric query is not a tmdb id`(): Unit = runBlocking {
+        coEvery { tmdbClient.findMovieById(999999999) } returns null
+        coEvery { tmdbClient.searchMovies("999999999") } returns listOf(searchItem(1035281, "999.999.999"))
+
+        assertEquals(listOf(1035281), movieService.searchMovies("999999999").map { it.id })
+    }
+
+    @Test
+    fun `searchMovies returns nothing for a blank query without calling TMDB`(): Unit = runBlocking {
+        assertEquals(emptyList(), movieService.searchMovies("   "))
+        coVerify(exactly = 0) { tmdbClient.searchMovies(any()) }
+        coVerify(exactly = 0) { tmdbClient.findMovieById(any()) }
+    }
 }

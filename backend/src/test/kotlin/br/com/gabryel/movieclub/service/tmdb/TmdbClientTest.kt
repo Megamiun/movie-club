@@ -236,4 +236,55 @@ class TmdbClientTest {
         assertEquals(1, seasonParsed.seasonNumber)
         assertEquals(1, seasonParsed.episodes.single().episodeNumber)
     }
+
+    @Test
+    fun `findMovieById returns the movie for a known tmdb id`() {
+        val engine = MockEngine {
+            respond(
+                """{"id":496243,"title":"Parasite","original_title":"기생충","release_date":"2019-05-30"}""",
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+        val client = TmdbClient(accessToken = "token", engine = engine)
+
+        val result = runBlocking { client.findMovieById(496243) }
+
+        assertEquals(496243, result?.id)
+        assertEquals(2019, result?.year)
+    }
+
+    @Test
+    fun `findMovieById returns null, not an error, when TMDB has no such id`() {
+        val engine = MockEngine { respond("", HttpStatusCode.NotFound) }
+        val client = TmdbClient(accessToken = "token", engine = engine)
+
+        assertNull(runBlocking { client.findMovieById(999999999) })
+    }
+
+    @Test
+    fun `findTvById returns null when TMDB has no such id`() {
+        val engine = MockEngine { respond("", HttpStatusCode.NotFound) }
+        val client = TmdbClient(accessToken = "token", engine = engine)
+
+        assertNull(runBlocking { client.findTvById(999999999) })
+    }
+
+    @Test
+    fun `findMovieById still surfaces a real upstream failure instead of treating it as not found`() {
+        val engine = MockEngine { respond("", HttpStatusCode.TooManyRequests) }
+        val client = TmdbClient(accessToken = "token", engine = engine)
+
+        assertFailsWith<UpstreamServiceException> {
+            runBlocking { client.findMovieById(496243) }
+        }
+    }
+
+    @Test
+    fun `imdbIdIn finds the id in a bare id or inside a full url, and nothing in plain text`() {
+        assertEquals("tt6751668", imdbIdIn("tt6751668"))
+        assertEquals("tt6751668", imdbIdIn("https://www.imdb.com/title/tt6751668/?ref_=nv_sr"))
+        assertNull(imdbIdIn("Parasite"))
+        assertNull(imdbIdIn("tt12"))
+    }
 }
