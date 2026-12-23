@@ -49,7 +49,7 @@ Content-Type: application/json
 { "memberId": "{{personBId}}" }
 
 ### 2. Import the 2025 Movies CSV. `mappings` is a JSON-encoded array; substitute the real member ids from steps
-### above. `file` is the CSV bytes from samples/. Requires the club admin's JWT (set in step 0).
+### above. `file` is the CSV bytes from your own export. Requires the club admin's JWT (set in step 0).
 POST http://localhost:8080/clubs/{{clubId}}/import
 Authorization: Bearer {{jwt}}
 Content-Type: multipart/form-data; boundary=WebAppBoundary
@@ -66,7 +66,7 @@ Content-Disposition: form-data; name="mappings"
 Content-Disposition: form-data; name="file"; filename="movies-2025.csv"
 Content-Type: text/csv
 
-< ../samples/Movie Club - Movies 2025.csv
+< ./movies-2025.csv
 --WebAppBoundary--
 
 ### 3. Re-running the same import is idempotent -- expect created:0, every row skipped as "already imported"
@@ -86,7 +86,7 @@ Content-Disposition: form-data; name="mappings"
 Content-Disposition: form-data; name="file"; filename="movies-2025.csv"
 Content-Type: text/csv
 
-< ../samples/Movie Club - Movies 2025.csv
+< ./movies-2025.csv
 --WebAppBoundary--
 
 ### 4. Import Series.csv -- expect every series skipped-and-warned until an "IMDB Id" column is added to the file
@@ -106,7 +106,7 @@ Content-Disposition: form-data; name="mappings"
 Content-Disposition: form-data; name="file"; filename="series.csv"
 Content-Type: text/csv
 
-< ../samples/Movie Club - Series.csv
+< ./series.csv
 --WebAppBoundary--
 
 ### 5. Import Reserve.csv (watchlist backlog)
@@ -126,5 +126,5 @@ Content-Disposition: form-data; name="mappings"
 Content-Disposition: form-data; name="file"; filename="reserve.csv"
 Content-Type: text/csv
 
-< ../samples/Movie Club - Reserve.csv
+< ./reserve.csv
 --WebAppBoundary--

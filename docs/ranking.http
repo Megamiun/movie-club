@@ -1,0 +1,32 @@
+### Personal ranking. The member must belong to the club and have rated the movies being ranked.
+### Replace the placeholder values below with real ones before running.
+@clubId = replace-with-club-id
+@memberId = replace-with-member-id
+@movieId = replace-with-a-rated-movie-id
+@email = replace-with-the-member-email
+@password = replace-with-the-member-password
+
+### 0. Login as the member whose ranking you want to read or change
+POST http://localhost:8080/auth/login
+Content-Type: application/json
+
+{ "email": "{{email}}", "password": "{{password}}" }
+
+> {%
+  client.global.set("jwt", response.body.token);
+%}
+
+### 1. List a member's ranked and unplaced movies. Placed movies come first, with position 0..k-1.
+GET http://localhost:8080/clubs/{{clubId}}/members/{{memberId}}/ranking/movies
+Authorization: Bearer {{jwt}}
+
+### 2. Place a movie at the top (0-based). Unplaced movies are added at the target, clamped to the list's bounds.
+PATCH http://localhost:8080/clubs/{{clubId}}/ranking/movies/{{movieId}}
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{ "position": 0 }
+
+### 3. Member profile: the top four placed movies
+GET http://localhost:8080/members/{{memberId}}/profile
+Authorization: Bearer {{jwt}}

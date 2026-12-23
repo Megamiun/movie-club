@@ -17,7 +17,7 @@ model, feature list, and coding conventions — this file is just about getting 
 ## Prerequisites
 
 - **Docker** + Docker Compose (easiest way to run everything)
-- For local (non-Docker) dev: **JDK 21**, **Node 22+**, and a local **PostgreSQL** instance
+- For local (non-Docker) dev: **JDK 25** (matches the backend's Docker image), **Node 22+**, and a local **PostgreSQL 17** instance
 - A [TMDB](https://www.themoviedb.org/settings/api) account for an API key + read access token (movie/series
   metadata lookups won't work without one, but everything else does)
 
@@ -30,11 +30,12 @@ cp .env.example .env
 docker compose up --build
 ```
 
-This brings up three services:
+This brings up four services:
 
 - `db` — Postgres 17 on `:5432`
 - `backend` — Ktor API on `:8080`, runs Flyway migrations on startup
 - `frontend` — the built React app served by nginx on `:5173`
+- `minio` — local S3-compatible store for member photo uploads (API on `:9000`, console on `:9001`)
 
 Open **http://localhost:5173**. There's no seeded user by default — see [Seeding a dev user](#seeding-a-dev-user)
 below to create one, or register through an invite token (see [docs/flows.md](docs/flows.md)).
@@ -176,10 +177,8 @@ npm run lint     # oxlint
 ## API reference & sample data
 
 - [docs/flows.md](docs/flows.md) — auth flow (invite → register → login) with example requests/responses
-- `docs/*.http` files (`auth.http`, `club.http`, `meetings.http`, `series.http`, `watchlist.http`, `import.http`) —
+- `docs/*.http` files (`auth.http`, `admin.http`, `club.http`, `meetings.http`, `series.http`, `watchlist.http`, `ranking.http`, `import.http`) —
   runnable request collections for IntelliJ's or VS Code's REST Client
-- `samples/*.csv` — real-shaped data for the CSV importer (movies by year, series, watchlist backlog); see
-  CLAUDE.md's "Existing Data" section for the column conventions
 
 ## Project structure
 
@@ -187,7 +186,6 @@ npm run lint     # oxlint
 backend/            Ktor API — routing/, service/, db/ (Exposed repositories + Flyway migrations)
 frontend/           Vite + React + MUI SPA
 docs/               Auth flow write-up + .http request collections + dev-user seed SQL
-samples/            Real CSV data for the importer
 infra/              Terraform for the AWS deployment (see infra/README.md)
 .github/workflows/  CI: test + deploy (backend/frontend) + Terraform plan/apply
 ```

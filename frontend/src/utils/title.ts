@@ -34,11 +34,6 @@ function isIgnoredLanguage(languageCode: string, ignoredLanguages: string[]): bo
 }
 
 /**
- * CUSTOM wins outright when set. Otherwise the original title wins unless its language is ignored by the club;
- * only then does LANGUAGE (if set) or the club's preferred languages (first match, in rank order) take over --
- * falling back to the original rather than an unrequested translation if nothing matches.
- */
-/**
  * Whether resolving [media]'s title would actually need its `translations` list -- mirrors `resolveTitle`'s own
  * short-circuit without duplicating the full resolution. Used to decide whether a pick from the meetings/calendar
  * response (which ships an empty `translations` placeholder, see MeetingDtos.kt's includeTranslations) needs its
@@ -49,6 +44,11 @@ export function needsTranslations(media: TitledMedia, club: LanguagePreferences)
   return Boolean(media.originalLanguage) && isIgnoredLanguage(media.originalLanguage!, club.ignoredLanguages)
 }
 
+/**
+ * CUSTOM wins outright when set. Otherwise the original title wins unless its language is ignored by the club;
+ * only then does LANGUAGE (if set) or the club's preferred languages (first match, in rank order) take over --
+ * falling back to the original rather than an unrequested translation if nothing matches.
+ */
 export function resolveTitle(media: TitledMedia, club: LanguagePreferences): string {
   if (media.displayTitlePreference === 'CUSTOM' && media.customTitle) {
     return media.customTitle

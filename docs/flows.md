@@ -88,14 +88,12 @@ Content-Type: application/json
 ```
 *Language codes can be bare ISO 639-1 (`pt`, `en`) or region-qualified (`pt-BR`, `pt-PT`).*
 
-#### Title Resolution Logic (`resolveTitle`):
+#### Title Resolution Logic (`resolveTitle`, runs in the frontend):
 1. **Custom Title**: If `displayTitlePreference` is `CUSTOM` and `customTitle` exists, use it.
-2. **Selected Preference**: If `displayTitlePreference` is `LANGUAGE` and a valid language code is specified, find matching translation.
-3. **Preferred Languages**: Iterate over `preferredLanguages` in order:
-   - Skip if covered by `ignoredLanguages`.
-   - Match against title `translations` (matching language code & region if specified).
-4. **Original Title**: Return `originalTitle` unless its `originalLanguage` is in `ignoredLanguages`.
-5. **Fallback**: Pick first translation not in `ignoredLanguages`, or fall back to `originalTitle`.
+2. **Original Title**: If the original's `originalLanguage` is not in `ignoredLanguages` (or is unknown), use `originalTitle`.
+3. **Selected Language**: If `displayTitlePreference` is `LANGUAGE` and a translation matches `displayLanguageCode`, use it.
+4. **Preferred Languages**: Try `preferredLanguages` in rank order. The first matching translation wins. A region-qualified entry (`pt-BR`) matches only that region.
+5. **Fallback**: Use `originalTitle`.
 
 ---
 
@@ -105,7 +103,7 @@ Clubs have customizable rating scales (e.g. Quality and Sentiment).
 
 1. **Get Rating Scales**: `GET /clubs/{clubId}/rating-scales`
 2. **Update Option**: `PATCH /clubs/{clubId}/rating-options/{optionId}` with `{ "label": "Masterpiece", "color": "#81C784" }`
-3. **Add Option**: `POST /clubs/{clubId}/rating-scales/{scaleId}/options` with `{ "label": "Okay", "color": "#FFF176" }`
+3. **Add Option**: `POST /clubs/{clubId}/rating-scales/{scaleId}/options` with `{ "label": "Okay", "color": "#FFF176" }` (an optional `emoji` is accepted too).
 4. **Reorder Options**: `PUT /clubs/{clubId}/rating-scales/{scaleId}/order` with `{ "optionIds": ["id1", "id2"] }`
 5. **Delete Option (with Re-assignment)**:
    ```http
@@ -120,7 +118,7 @@ Clubs have customizable rating scales (e.g. Quality and Sentiment).
 Meetings anchor movies and series episode picks.
 
 1. **Create Meeting**: `POST /clubs/{clubId}/meetings` with `{ "date": "2026-04-15", "assignedMemberId": "<id>" }`.
-2. **Pick Movie**: `POST /meetings/{meetingId}/movies` with `{ "imdbUrlOrId": "tt4857264" }` or `{ "tmdbId": 324857 }`.
+2. **Pick Movie**: `POST /meetings/{meetingId}/movies` with `{ "imdbUrlOrId": "tt4857264" }`, `{ "tmdbId": "324857" }`, or `{ "fromWatchlistEntryId": "<id>" }` to schedule a Watchlist entry (any club member may do this, even from someone else's list).
 3. **Pick Episode**: `POST /seasons/{seasonId}/episodes` with `{ "number": 1, "title": "Pilot", "meetingId": "<id>" }` or assign existing via `POST /episodes/{episodeId}/meetings/{meetingId}`.
 4. **Move Pick**:
    - Move Movie: `PATCH /movies/{movieId}` with `{ "meetingId": "<targetId>" }` (same PATCH used for custom
@@ -141,7 +139,7 @@ Meetings anchor movies and series episode picks.
 2. **Bulk TV Season Import**:
    - `POST /series/{seriesId}/import-seasons` (fetches all seasons and episode metadata from TMDB in bulk).
 3. **CSV Imports**:
-   - `POST /clubs/{clubId}/import` (`multipart/form-data`) supporting `movies`, `series`, and `reserve` (watchlist) CSV files.
+   - `POST /clubs/{clubId}/import` (`multipart/form-data`) with `type` set to `movies`, `series`, `reserve` (watchlist), or `comments`. Several `file` parts can be sent in one request.
 
 ---
 
@@ -149,8 +147,7 @@ Meetings anchor movies and series episode picks.
 
 Each club maintains a shared backlog/watchlist for suggestions.
 
-1. **Add Entry**: `POST /clubs/{clubId}/watchlist` with `{ "type": "MOVIE", "tmdbId": 324857 }` — added by TMDB
-   search only, no freeform/manual title entry.
+1. **Add Entry**: `POST /clubs/{clubId}/watchlist` with `{ "type": "MOVIE", "tmdbId": "324857" }`, optionally with `"memberId"` to add to another member's list. Added by TMDB search only, no freeform/manual title entry.
 2. **List Entries**: `GET /clubs/{clubId}/watchlist`
 3. **Reorder Entry**: `PATCH /watchlist/{entryId}` with `{ "position": 2 }` (a target index; every sibling between
    the old and new position shifts in the same call).
@@ -165,3 +162,29 @@ System-wide administrative endpoints (accessible to site admins):
 1. **List Users**: `GET /admin/users`
 2. **List Media Items**: `GET /admin/media-items`
 3. **Trigger Metadata Refresh**: `POST /admin/metadata-refresh` (runs the same sweep as the nightly job on demand).
+
+---
+
+## 8. Personal Ranking
+
+Each member can order the movies they have rated, per club. Only placed movies are stored. Rated but unplaced movies are
+listed after them, ordered by estimate (quality × sentiment). Unrated movies never appear.
+
+1. **Get Ranking**: `GET /clubs/{clubId}/members/{memberId}/ranking/movies` (anonymous viewers only see members who opted into public reviews).
+2. **Place or Move**: `PATCH /clubs/{clubId}/ranking/movies/{movieId}` with `{ "position": 0 }` (0-based, clamped to the list). Rejected for an unrated movie. Returns `204`.
+
+## 9. Member Profile
+
+`GET /members/{memberId}/profile` returns the member's top four placed movies, visible to the member or to anyone who
+shares a club with them. The dashboard's member cards show the same data.
+
+## 10. Club Dashboard
+
+`GET /clubs/{clubId}/dashboard` returns the stats behind the club's dashboard page, including a per-member filter.
+
+## 11. Public Visibility
+
+1. **Club**: `PATCH /clubs/{clubId}/public-visibility` (admin only) with `isPubliclyViewable`.
+2. **Member opt-ins**: `PATCH /clubs/{clubId}/members/{memberId}/reviews-public` and `.../watchlist-public`.
+
+Anonymous readers see only what these settings expose. See CLAUDE.md's `ReadScope` for the rule.

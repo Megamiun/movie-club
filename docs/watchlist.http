@@ -24,7 +24,7 @@ POST http://localhost:8080/clubs/{{clubId}}/watchlist
 Authorization: Bearer {{jwt}}
 Content-Type: application/json
 
-{ "type": "MOVIE", "tmdbId": 324857 }
+{ "type": "MOVIE", "tmdbId": "324857" }
 
 > {%
   client.global.set("entryId", response.body.id);
