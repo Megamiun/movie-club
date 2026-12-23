@@ -1,9 +1,11 @@
 package br.com.gabryel.movieclub.routing.dashboard
 
 import br.com.gabryel.movieclub.routing.toLocalDateOrBadRequest
+import br.com.gabryel.movieclub.routing.toUuidOrBadRequest
 import br.com.gabryel.movieclub.routing.uuidPathParam
 import br.com.gabryel.movieclub.routing.viewerMemberId
 import br.com.gabryel.movieclub.service.Bucket
+import br.com.gabryel.movieclub.service.ChooserCount
 import br.com.gabryel.movieclub.service.DashboardService
 import br.com.gabryel.movieclub.service.DashboardStats
 import br.com.gabryel.movieclub.service.MemberProfile
@@ -20,7 +22,15 @@ fun Route.dashboardRoutes(dashboardService: DashboardService) {
             val from = call.request.queryParameters["from"]?.toLocalDateOrBadRequest()
             val to = call.request.queryParameters["to"]?.toLocalDateOrBadRequest()
             val includeUnrated = call.request.queryParameters["includeUnrated"] == "true"
-            val stats = dashboardService.getDashboard(call.uuidPathParam("clubId"), call.viewerMemberId(), from, to, includeUnrated)
+            val memberId = call.request.queryParameters["memberId"]?.toUuidOrBadRequest()
+            val stats = dashboardService.getDashboard(
+                call.uuidPathParam("clubId"),
+                call.viewerMemberId(),
+                from,
+                to,
+                includeUnrated,
+                memberId,
+            )
             call.respond(stats.toResponse())
         }
     }
@@ -28,6 +38,8 @@ fun Route.dashboardRoutes(dashboardService: DashboardService) {
 
 private fun DashboardStats.toResponse() = DashboardResponse(
     movieCount = movieCount,
+    chosenMovieCount = chosenMovieCount,
+    chosenRuntimeMinutes = chosenRuntimeMinutes,
     totalRuntimeMinutes = totalRuntimeMinutes,
     averageRuntimeMinutes = averageRuntimeMinutes,
     longestMovies = longestMovies.map { it.toResponse() },
@@ -55,7 +67,14 @@ private fun MovieHighlight.toResponse() = MovieHighlightResponse(
     detail = detail,
 )
 
-private fun Bucket.toResponse() = BucketResponse(label, count, movies.map { it.toResponse() })
+private fun Bucket.toResponse() = BucketResponse(
+    label = label,
+    count = count,
+    chooserCounts = chooserCounts.map { it.toResponse() },
+    movies = movies.map { it.toResponse() },
+)
+
+private fun ChooserCount.toResponse() = ChooserCountResponse(memberId.toString(), count)
 
 private fun MemberProfile.toResponse() = MemberProfileResponse(
     memberId = memberId.toString(),

@@ -47,6 +47,21 @@ export function DashboardPage() {
       { replace: true },
     )
   }
+  const requestedMemberId = searchParams.get('member')
+  const memberId = club.members.some((member) => member.memberId === requestedMemberId) ? requestedMemberId : null
+  const memberName = club.members.find((member) => member.memberId === memberId)?.name
+  const selectedChooser = club.members.find((member) => member.memberId === memberId)
+  const setMemberId = (next: string | null) => {
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev)
+        if (next) params.set('member', next)
+        else params.delete('member')
+        return params
+      },
+      { replace: true },
+    )
+  }
 
   const { data: years } = useAsync(() => meetingsApi.listYears(club.id), [club.id])
   const {
@@ -55,8 +70,8 @@ export function DashboardPage() {
     error,
     silentReload,
   } = useAsync(
-    () => dashboardApi.get(club.id, period.from ?? undefined, period.to ?? undefined, includeUnrated),
-    [club.id, period.from, period.to, includeUnrated],
+    () => dashboardApi.get(club.id, period.from ?? undefined, period.to ?? undefined, includeUnrated, memberId),
+    [club.id, period.from, period.to, includeUnrated, memberId],
   )
   const { data: scales, silentReload: silentReloadScales } = useAsync(() => clubsApi.getRatingScales(club.id), [club.id])
   useSmartPolling(() => {
@@ -77,10 +92,16 @@ export function DashboardPage() {
         availableYears={years ?? []}
         includeUnrated={includeUnrated}
         onIncludeUnratedChange={setIncludeUnrated}
+        members={club.members}
+        memberId={memberId}
+        onMemberChange={setMemberId}
       />
       <AsyncState loading={loading} error={error}>
         {stats && (
           <Stack spacing={3}>
+            {memberId && stats.movieCount === 0 && (
+              <Typography color="text.secondary">No rated movies for {memberName} in this period.</Typography>
+            )}
             <DurationStatsCard
               movieCount={stats.movieCount}
               totalRuntimeMinutes={stats.totalRuntimeMinutes}
@@ -88,27 +109,43 @@ export function DashboardPage() {
               longestMovies={stats.longestMovies}
               shortestMovies={stats.shortestMovies}
               club={club}
+              chosenBy={memberName}
+              chosenRuntimeMinutes={stats.chosenRuntimeMinutes}
             />
 
-            <GenreComparisonView clubId={club.id} currentLabel={period.label} currentBuckets={stats.genreCounts} availableYears={years ?? []} />
+            <GenreComparisonView
+              clubId={club.id}
+              currentLabel={period.label}
+              currentBuckets={stats.genreCounts}
+              availableYears={years ?? []}
+              memberId={memberId}
+              selectedChooser={selectedChooser}
+            />
 
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr' }, gap: 3 }}>
-              <WorldMapCard buckets={stats.countryCounts} emptyMessage="No countries to show for this period." />
+              <WorldMapCard buckets={stats.countryCounts} emptyMessage="No countries to show for this period." selectedChooser={selectedChooser} />
             </Box>
 
-            <TimelineCard buckets={stats.releaseYearBuckets} emptyMessage="No release years to show for this period." club={club} />
+            <TimelineCard
+              buckets={stats.releaseYearBuckets}
+              emptyMessage="No release years to show for this period."
+              club={club}
+              selectedChooser={selectedChooser}
+            />
 
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' }, gap: 3 }}>
               <CategoryDistributionCard
                 title="Quality ratings"
                 buckets={stats.qualityDistribution}
                 emojiByLabel={emojisOf('QUALITY')}
+                memberFiltered={memberId !== null}
                 emptyMessage="No quality ratings for this period."
               />
               <CategoryDistributionCard
                 title="Reactions"
                 buckets={stats.sentimentDistribution}
                 emojiByLabel={emojisOf('SENTIMENT')}
+                memberFiltered={memberId !== null}
                 emptyMessage="No reactions for this period."
               />
             </Box>
@@ -117,11 +154,12 @@ export function DashboardPage() {
               title="IMDb ratings"
               buckets={stats.imdbBuckets}
               mutedLabels={['No IMDb rating']}
+              memberFiltered={memberId !== null}
               emptyMessage="No IMDb ratings for this period."
             />
             <ImdbSummaryLine stats={stats} club={club} />
 
-            <UnanimousPicksBanner picks={stats.unanimousTopPicks} club={club} />
+            {!memberId && <UnanimousPicksBanner picks={stats.unanimousTopPicks} club={club} />}
 
             <Box>
               <Typography variant="h6" gutterBottom>

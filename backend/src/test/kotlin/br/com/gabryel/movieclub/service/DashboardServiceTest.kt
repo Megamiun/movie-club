@@ -236,4 +236,119 @@ class DashboardServiceTest {
         imdbRating = imdbRating,
         createdAt = Clock.System.now(),
     )
+
+    @Test
+    fun `getDashboard for one member counts only movies they rated, using only their own ratings`() {
+        val ratedByMe = movieRow()
+        val ratedByOtherOnly = movieRow()
+        stub(
+            picks = listOf(
+                MeetingMoviePick(
+                    ratedByMe,
+                    listOf(
+                        MovieReviewRow(ratedByMe.globalMovieId, memberId, qualityOptionId = bestOption.id),
+                        MovieReviewRow(ratedByMe.globalMovieId, otherMemberId, qualityOptionId = worstOption.id),
+                    ),
+                ),
+                MeetingMoviePick(
+                    ratedByOtherOnly,
+                    listOf(MovieReviewRow(ratedByOtherOnly.globalMovieId, otherMemberId, qualityOptionId = bestOption.id)),
+                ),
+            ),
+        )
+
+        val result = dashboardService.getDashboard(clubId, memberId, memberId = memberId)
+
+        assertEquals(1, result.movieCount)
+        assertEquals(1, result.qualityDistribution.first { it.label == bestOption.label }.count)
+        assertEquals(0, result.qualityDistribution.first { it.label == worstOption.label }.count)
+    }
+
+    @Test
+    fun `getDashboard for one member drops the unanimous picks, which only make sense across members`() {
+        val movie = movieRow()
+        val reviews = listOf(
+            MovieReviewRow(movie.globalMovieId, memberId, qualityOptionId = bestOption.id),
+            MovieReviewRow(movie.globalMovieId, otherMemberId, qualityOptionId = bestOption.id),
+        )
+        stub(picks = listOf(MeetingMoviePick(movie, reviews)))
+
+        assertEquals(1, dashboardService.getDashboard(clubId, memberId).unanimousTopPicks.size)
+        assertEquals(emptyList(), dashboardService.getDashboard(clubId, memberId, memberId = memberId).unanimousTopPicks)
+    }
+
+    @Test
+    fun `getDashboard for one member returns only that member's profile`() {
+        val movie = movieRow()
+        stub(
+            picks = listOf(MeetingMoviePick(movie, listOf(MovieReviewRow(movie.globalMovieId, memberId, qualityOptionId = bestOption.id)))),
+        )
+
+        val profiles = dashboardService.getDashboard(clubId, memberId, memberId = otherMemberId).memberProfiles
+
+        assertEquals(listOf(otherMemberId), profiles.map { it.memberId })
+    }
+
+    @Test
+    fun `getDashboard splits each bucket's count by the member who chose the movie`() {
+        val byMe = movieRow(genre = listOf("Drama"), year = 2001, chosenById = memberId)
+        val byOther = movieRow(genre = listOf("Drama"), year = 2001, chosenById = otherMemberId)
+        val review = { movie: MovieRow -> listOf(MovieReviewRow(movie.globalMovieId, memberId, qualityOptionId = bestOption.id)) }
+        stub(picks = listOf(MeetingMoviePick(byMe, review(byMe)), MeetingMoviePick(byOther, review(byOther))))
+
+        val result = dashboardService.getDashboard(clubId, memberId)
+
+        val drama = result.genreCounts.single { it.label == "Drama" }
+        assertEquals(2, drama.count)
+        assertEquals(setOf(memberId to 1, otherMemberId to 1), drama.chooserCounts.map { it.memberId to it.count }.toSet())
+        assertEquals(2, result.releaseYearBuckets.single().chooserCounts.size)
+    }
+
+    @Test
+    fun `getDashboard for one member finds the longest movie among the picks they chose, even unrated ones`() {
+        val chosenUnrated = movieRow(chosenById = memberId, runtimeMinutes = 200)
+        val ratedByMe = movieRow(chosenById = otherMemberId, runtimeMinutes = 300)
+        stub(
+            picks = listOf(
+                MeetingMoviePick(chosenUnrated, emptyList()),
+                MeetingMoviePick(ratedByMe, listOf(MovieReviewRow(ratedByMe.globalMovieId, memberId, qualityOptionId = bestOption.id))),
+            ),
+        )
+
+        val result = dashboardService.getDashboard(clubId, memberId, includeUnrated = true, memberId = memberId)
+
+        assertEquals(listOf(chosenUnrated.id), result.longestMovies.map { it.movieId })
+    }
+
+    @Test
+    fun `getDashboard for one member leaves out their unrated picks from longest and shortest unless unrated is included`() {
+        val chosenUnrated = movieRow(chosenById = memberId, runtimeMinutes = 200)
+        stub(picks = listOf(MeetingMoviePick(chosenUnrated, emptyList())))
+
+        assertEquals(emptyList(), dashboardService.getDashboard(clubId, memberId, memberId = memberId).longestMovies)
+        assertEquals(
+            listOf(chosenUnrated.id),
+            dashboardService.getDashboard(clubId, memberId, includeUnrated = true, memberId = memberId).longestMovies.map { it.movieId },
+        )
+    }
+
+    @Test
+    fun `getDashboard for one member totals the runtime of the picks they chose`() {
+        val chosenA = movieRow(chosenById = memberId, runtimeMinutes = 100)
+        val chosenB = movieRow(chosenById = memberId, runtimeMinutes = 50)
+        val other = movieRow(chosenById = otherMemberId, runtimeMinutes = 300)
+        stub(
+            picks = listOf(
+                MeetingMoviePick(chosenA, emptyList()),
+                MeetingMoviePick(chosenB, emptyList()),
+                MeetingMoviePick(other, listOf(MovieReviewRow(other.globalMovieId, memberId, qualityOptionId = bestOption.id))),
+            ),
+        )
+
+        val result = dashboardService.getDashboard(clubId, memberId, includeUnrated = true, memberId = memberId)
+
+        assertEquals(2, result.chosenMovieCount)
+        assertEquals(150, result.chosenRuntimeMinutes)
+        assertEquals(null, dashboardService.getDashboard(clubId, memberId).chosenRuntimeMinutes)
+    }
 }

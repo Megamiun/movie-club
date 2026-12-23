@@ -5,7 +5,9 @@ import { ComposableMap, Geographies, Geography } from 'react-simple-maps'
 import type { Bucket } from '../../api/types'
 import { useContainerHeight } from '../../hooks/useContainerHeight'
 import { countryFlag, countryName } from '../../utils/country'
+import { mergeChooserCounts } from '../../utils/chooserCounts'
 import { sequentialColor } from '../../utils/vibrantPalette'
+import type { ChooserSeries } from './BucketBarChart'
 import { EmptyState } from './EmptyState'
 
 const WORLD_ATLAS_URL = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json'
@@ -29,7 +31,15 @@ const NAME_ALIASES: Record<string, string> = {
   'Hong Kong SAR China': 'Hong Kong',
 }
 
-export function WorldMapCard({ buckets, emptyMessage }: { buckets: Bucket[]; emptyMessage: string }) {
+export function WorldMapCard({
+  buckets,
+  emptyMessage,
+  selectedChooser,
+}: {
+  buckets: Bucket[]
+  emptyMessage: string
+  selectedChooser?: ChooserSeries
+}) {
   const theme = useTheme()
   const { mode } = useColorScheme()
   const resolvedMode = mode === 'dark' ? 'dark' : 'light'
@@ -49,6 +59,7 @@ export function WorldMapCard({ buckets, emptyMessage }: { buckets: Bucket[]; emp
       flag: countryFlag(bucket.label),
       name: countryName(bucket.label),
       count: bucket.count,
+      chooserCounts: bucket.chooserCounts,
     }))
     if (!overflow) return rows
     const rest = sorted.slice(listRows - 1)
@@ -59,6 +70,7 @@ export function WorldMapCard({ buckets, emptyMessage }: { buckets: Bucket[]; emp
         flag: '🌍',
         name: `Other (${rest.length})`,
         count: rest.reduce((sum, bucket) => sum + bucket.count, 0),
+        chooserCounts: mergeChooserCounts(rest.map((bucket) => bucket.chooserCounts)),
       },
     ]
   }, [buckets, listRows])
@@ -162,8 +174,10 @@ export function WorldMapCard({ buckets, emptyMessage }: { buckets: Bucket[]; emp
               <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }}>
                 {row.name}
               </Typography>
-              <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                {row.count}
+              <Typography variant="body2" sx={{ width: 64, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                {selectedChooser
+                  ? `${row.chooserCounts.find((c) => c.memberId === selectedChooser.memberId)?.count ?? 0}/${row.count}`
+                  : row.count}
               </Typography>
               <Typography
                 variant="body2"

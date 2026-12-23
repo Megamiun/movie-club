@@ -1,8 +1,9 @@
 import { Paper, Stack, Typography } from '@mui/material'
 import { useColorScheme } from '@mui/material/styles'
 import type { Bucket } from '../../api/types'
+import { mergeChooserCounts } from '../../utils/chooserCounts'
 import { categoricalColor, MAX_CATEGORICAL_SERIES, OTHER_COLOR } from '../../utils/vibrantPalette'
-import { BucketBarChart } from './BucketBarChart'
+import { BucketBarChart, type ChooserSeries } from './BucketBarChart'
 import { EmptyState } from './EmptyState'
 
 interface Props {
@@ -14,6 +15,8 @@ interface Props {
   /** Club-configured emoji per bucket label, appended to the label in the bars and tooltip. Labels without one render as-is. */
   emojiByLabel?: Record<string, string | null | undefined>
   emptyMessage: string
+  selectedChooser?: ChooserSeries
+  memberFiltered?: boolean
 }
 
 /** Folds anything past the palette's size into one "Other" bucket (merged counts and movie lists) rather than
@@ -22,12 +25,17 @@ function foldToOther(buckets: Bucket[], max: number): Bucket[] {
   if (buckets.length <= max) return buckets
   const kept = buckets.slice(0, max - 1)
   const rest = buckets.slice(max - 1)
-  const other: Bucket = { label: 'Other', count: rest.reduce((sum, b) => sum + b.count, 0), movies: rest.flatMap((b) => b.movies) }
+  const other: Bucket = {
+    label: 'Other',
+    count: rest.reduce((sum, b) => sum + b.count, 0),
+    movies: rest.flatMap((b) => b.movies),
+    chooserCounts: mergeChooserCounts(rest.map((b) => b.chooserCounts)),
+  }
   return [...kept, other]
 }
 
 /** Shared across genre, IMDb-band, and quality/sentiment distributions -- just fed that case's own buckets. */
-export function CategoryDistributionCard({ title, buckets, mutedLabels = [], emojiByLabel = {}, emptyMessage }: Props) {
+export function CategoryDistributionCard({ title, buckets, mutedLabels = [], emojiByLabel = {}, emptyMessage, selectedChooser, memberFiltered = false }: Props) {
   const { mode } = useColorScheme()
   const resolvedMode = mode === 'dark' ? 'dark' : 'light'
 
@@ -45,7 +53,6 @@ export function CategoryDistributionCard({ title, buckets, mutedLabels = [], emo
   const real = buckets.filter((bucket) => !mutedLabels.includes(bucket.label))
   const muted = buckets.filter((bucket) => mutedLabels.includes(bucket.label))
   const folded = foldToOther(real, MAX_CATEGORICAL_SERIES)
-  const ratedTotal = real.reduce((sum, bucket) => sum + bucket.count, 0)
   const displayBuckets = [...folded, ...muted]
   const neutralLabels = new Set([...mutedLabels, 'Other'])
 
@@ -64,7 +71,7 @@ export function CategoryDistributionCard({ title, buckets, mutedLabels = [], emo
       <Typography variant="h6" gutterBottom>
         {title}
       </Typography>
-      <BucketBarChart buckets={chartBuckets} colorOf={(_, index) => colors[index]} totalForPercent={ratedTotal} />
+      <BucketBarChart buckets={chartBuckets} colorOf={(_, index) => colors[index]} selectedChooser={selectedChooser} showRatio={memberFiltered} />
       {muted.length > 0 && (
         <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
           {muted.map((bucket) => (

@@ -14,9 +14,16 @@ data class MovieHighlightResponse(
 )
 
 @Serializable
+data class ChooserCountResponse(
+    val memberId: String,
+    val count: Int,
+)
+
+@Serializable
 data class BucketResponse(
     val label: String,
     val count: Int,
+    val chooserCounts: List<ChooserCountResponse>,
     val movies: List<MovieHighlightResponse>,
 )
 
@@ -41,6 +48,8 @@ data class UnanimousPickResponse(
 data class DashboardResponse(
     val movieCount: Int,
     val totalRuntimeMinutes: Int,
+    val chosenMovieCount: Int?,
+    val chosenRuntimeMinutes: Int?,
     val averageRuntimeMinutes: Double?,
     val longestMovies: List<MovieHighlightResponse>,
     val shortestMovies: List<MovieHighlightResponse>,

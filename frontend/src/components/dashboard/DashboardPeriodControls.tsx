@@ -1,4 +1,5 @@
 import { FormControlLabel, MenuItem, Select, Stack, Switch, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import type { ClubMember } from '../../api/types'
 import type { DashboardPeriod, DashboardPeriodMode } from '../../hooks/useDashboardPeriod'
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => ({
@@ -19,6 +20,9 @@ interface Props {
   availableYears: number[]
   includeUnrated: boolean
   onIncludeUnratedChange: (includeUnrated: boolean) => void
+  members: ClubMember[]
+  memberId: string | null
+  onMemberChange: (memberId: string | null) => void
 }
 
 function YearSelect({ value, onChange, years }: { value: number; onChange: (year: number) => void; years: number[] }) {
@@ -46,7 +50,15 @@ function MonthSelect({ value, onChange }: { value: number; onChange: (month: num
   )
 }
 
-export function DashboardPeriodControls({ period, availableYears, includeUnrated, onIncludeUnratedChange }: Props) {
+export function DashboardPeriodControls({
+  period,
+  availableYears,
+  includeUnrated,
+  onIncludeUnratedChange,
+  members,
+  memberId,
+  onMemberChange,
+}: Props) {
   const years = availableYears.length > 0 ? availableYears : [new Date().getFullYear()]
 
   return (
@@ -89,6 +101,15 @@ export function DashboardPeriodControls({ period, availableYears, includeUnrated
       <Typography variant="body2" color="text.secondary">
         {period.label}
       </Typography>
+
+      <Select size="small" value={memberId ?? ''} onChange={(e) => onMemberChange(e.target.value || null)} displayEmpty>
+        <MenuItem value="">Club</MenuItem>
+        {members.map((member) => (
+          <MenuItem key={member.memberId} value={member.memberId}>
+            {member.name}
+          </MenuItem>
+        ))}
+      </Select>
 
       <FormControlLabel
         control={<Switch size="small" checked={includeUnrated} onChange={(_, checked) => onIncludeUnratedChange(checked)} />}

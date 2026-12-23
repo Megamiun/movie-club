@@ -9,7 +9,7 @@ interface Props {
 
 export function StatCard({ label, value, subtitle }: Props) {
   return (
-    <Paper variant="outlined" sx={{ p: 2, textAlign: 'center', flex: '1 1 160px', minWidth: 160 }}>
+    <Paper variant="outlined" sx={{ p: 2, textAlign: 'center', height: '100%', minWidth: 0 }}>
       <Typography variant="overline" color="text.secondary" sx={{ display: 'block' }}>
         {label}
       </Typography>

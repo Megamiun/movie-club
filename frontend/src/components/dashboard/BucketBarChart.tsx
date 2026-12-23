@@ -3,13 +3,20 @@ import { useMemo } from 'react'
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Bucket } from '../../api/types'
 
+export interface ChooserSeries {
+  memberId: string
+  name: string
+  color: string | null
+}
+
 interface Props {
   buckets: Bucket[]
   colorOf: (bucket: Bucket, index: number) => string
   height?: number
-  /** Percentage denominator -- defaults to the sum of every bucket shown, but a caller may want percentages
-   * computed against a different base (e.g. rated-only, excluding a muted "Not rated" bucket). */
-  totalForPercent?: number
+  /** When set, bars show only movies this member chose, labelled `{theirs}/{total}`. */
+  selectedChooser?: ChooserSeries
+  /** Tooltip shows `{value}/{sum of all buckets}` -- for member-filtered rating cards, where the bucket values are the member's own. */
+  showRatio?: boolean
 }
 
 const MIN_Y_AXIS_WIDTH = 110
@@ -35,17 +42,27 @@ function yAxisWidthFor(labels: string[]): number {
 /** The one chart primitive every distribution-shaped dashboard card renders through (genres, countries, release
  * years, rating options, IMDb bands) -- a single horizontal bar chart shared instead of separate bar/donut/treemap
  * components per card. */
-export function BucketBarChart({ buckets, colorOf, height = 280, totalForPercent }: Props) {
+export function BucketBarChart({ buckets, colorOf, height = 280, selectedChooser, showRatio = false }: Props) {
   const theme = useTheme()
   const { primary, secondary } = theme.palette.text
   const { divider } = theme.palette
-  const total = totalForPercent ?? buckets.reduce((sum, bucket) => sum + bucket.count, 0)
+  const bucketsTotal = buckets.reduce((sum, bucket) => sum + bucket.count, 0)
   const yAxisWidth = useMemo(() => yAxisWidthFor(buckets.map((bucket) => bucket.label)), [buckets])
+  const chartData = useMemo(
+    () =>
+      selectedChooser
+        ? buckets.map((bucket) => {
+            const chosen = bucket.chooserCounts.find((c) => c.memberId === selectedChooser.memberId)?.count ?? 0
+            return { ...bucket, count: chosen, chooserLabel: `${chosen}/${bucket.count}` }
+          })
+        : buckets,
+    [buckets, selectedChooser],
+  )
 
   return (
     <Box sx={{ width: '100%', height }}>
       <ResponsiveContainer>
-        <BarChart data={buckets} layout="vertical" margin={{ top: 4, right: 24, bottom: 4, left: 8 }}>
+        <BarChart data={chartData} layout="vertical" margin={{ top: 4, right: 24, bottom: 4, left: 8 }}>
           <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: secondary }} stroke={divider} />
           <YAxis
             type="category"
@@ -56,10 +73,11 @@ export function BucketBarChart({ buckets, colorOf, height = 280, totalForPercent
           />
           <Tooltip
             formatter={(value, _name, item) => {
-              const count = Array.isArray(value) ? Number(value[0]) : Number(value)
-              const percent = total > 0 ? Math.round((count / total) * 100) : 0
-              const label = (item?.payload as Bucket | undefined)?.label ?? ''
-              return [`${count} (${percent}%)`, label]
+              const payload = item?.payload as (Bucket & { chooserLabel?: string }) | undefined
+              const label = payload?.label ?? ''
+              if (selectedChooser) return [payload?.chooserLabel ?? '', label]
+              const count = Array.isArray(value) ? value[0] : value
+              return [showRatio ? `${count}/${bucketsTotal}` : count, label]
             }}
             contentStyle={{
               backgroundColor: theme.palette.background.paper,
@@ -67,7 +85,8 @@ export function BucketBarChart({ buckets, colorOf, height = 280, totalForPercent
               borderRadius: 8,
               color: primary,
             }}
-            labelStyle={{ color: primary }}
+            labelStyle={{ display: 'none' }}
+            separator=": "
             itemStyle={{ color: primary }}
             wrapperStyle={{ outline: 'none' }}
           />

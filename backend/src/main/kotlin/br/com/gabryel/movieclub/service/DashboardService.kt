@@ -25,7 +25,9 @@ data class MovieHighlight(
 )
 
 /** One category's slice of a distribution (a genre, a country, a release year, a rating option, an IMDb band). */
-data class Bucket(val label: String, val count: Int, val movies: List<MovieHighlight>)
+data class Bucket(val label: String, val count: Int, val movies: List<MovieHighlight>, val chooserCounts: List<ChooserCount> = emptyList())
+
+data class ChooserCount(val memberId: Uuid, val count: Int)
 
 data class MemberProfile(
     val memberId: Uuid,
@@ -43,6 +45,8 @@ data class DashboardStats(
     val movieCount: Int,
     val totalRuntimeMinutes: Int,
     val averageRuntimeMinutes: Double? = null,
+    val chosenMovieCount: Int? = null,
+    val chosenRuntimeMinutes: Int? = null,
     val longestMovies: List<MovieHighlight>,
     val shortestMovies: List<MovieHighlight>,
     val genreCounts: List<Bucket>,
@@ -58,6 +62,8 @@ data class DashboardStats(
     val unanimousTopPicks: List<UnanimousPick>,
 )
 
+private fun MovieReviewRow.hasRating() = qualityOptionId != null || sentimentOptionId != null
+
 private const val NO_IMDB_RATING_LABEL = "No IMDb rating"
 private val IMDB_BANDS = listOf("8.0+" to BigDecimal("8.0"), "7.0-7.9" to BigDecimal("7.0"), "6.0-6.9" to BigDecimal("6.0"))
 
@@ -72,28 +78,53 @@ class DashboardService(
         from: LocalDate? = null,
         to: LocalDate? = null,
         includeUnrated: Boolean = false,
+        memberId: Uuid? = null,
     ): DashboardStats {
         val scope = clubService.readScope(clubId, viewerMemberId)
 
         // Movies only -- series/episodes have a different, per-global-entity review model and no series-level runtime/genre.
         // A movie counts as watched only once someone has rated it; `includeUnrated` lifts that to include scheduled-but-unwatched picks.
         // Reviews the viewer can't see are dropped up front, so every rating-derived figure below only counts visible opinions.
-        val picks = meetingService.loadPicks(meetingRepository.listByClubInRange(clubId, from, to))
-            .flatMap { it.movies }
-            .filter { includeUnrated || it.reviews.any { review -> review.qualityOptionId != null || review.sentimentOptionId != null } }
-            .map { pick -> pick.copy(reviews = pick.reviews.filter { scope.canSeeReviewsOf(it.memberId) }) }
+        // A member's own view keeps only the movies they rated and only their own reviews, so every figure reads as "theirs".
+        val periodPicks = meetingService.loadPicks(meetingRepository.listByClubInRange(clubId, from, to)).flatMap { it.movies }
+        val picks = periodPicks
+            .filter { includeUnrated || it.reviews.any { review -> review.hasRating() } }
+            .filter { memberId == null || it.reviews.any { review -> review.memberId == memberId && review.hasRating() } }
+            .map { pick ->
+                pick.copy(
+                    reviews = pick.reviews.filter {
+                        scope.canSeeReviewsOf(it.memberId) &&
+                            (memberId == null || it.memberId == memberId)
+                    },
+                )
+            }
         val movies = picks.map { it.movie }
         val scales = clubService.getRatingScales(clubId, viewerMemberId)
         val qualityOptions = scales.find { it.type == QUALITY }?.options.orEmpty().sortedBy { it.position }
         val sentimentOptions = scales.find { it.type == SENTIMENT }?.options.orEmpty().sortedBy { it.position }
-        val roster = clubService.getClub(clubId, viewerMemberId).members
+        val roster = clubService.getClub(clubId, viewerMemberId).members.filter { memberId == null || it.memberId == memberId }
 
-        val (longest, shortest) = runtimeExtremes(movies)
+        val durationMovies = if (memberId == null) {
+            movies
+        } else {
+            periodPicks.filter {
+                it.movie.chosenById == memberId &&
+                    (
+                        includeUnrated ||
+                            it.reviews.any { review ->
+                                review.hasRating()
+                            }
+                    )
+            }.map { it.movie }
+        }
+        val (longest, shortest) = runtimeExtremes(durationMovies)
         val (highestImdb, lowestImdb) = imdbExtremes(movies)
 
         return DashboardStats(
             movieCount = movies.size,
             totalRuntimeMinutes = movies.sumOf { it.runtimeMinutes ?: 0 },
+            chosenMovieCount = if (memberId == null) null else durationMovies.size,
+            chosenRuntimeMinutes = if (memberId == null) null else durationMovies.sumOf { it.runtimeMinutes ?: 0 },
             averageRuntimeMinutes = average(movies.mapNotNull { it.runtimeMinutes?.toDouble() }),
             longestMovies = longest,
             shortestMovies = shortest,
@@ -108,7 +139,7 @@ class DashboardService(
             highestImdbMovies = highestImdb,
             lowestImdbMovies = lowestImdb,
             memberProfiles = roster.map { member -> buildMemberProfile(member, picks, qualityOptions) },
-            unanimousTopPicks = unanimousTopPicks(picks, qualityOptions),
+            unanimousTopPicks = if (memberId == null) unanimousTopPicks(picks, qualityOptions) else emptyList(),
         )
     }
 
@@ -208,14 +239,20 @@ class DashboardService(
                 moviesByLabel.getOrPut(label) { mutableListOf() }.add(movie)
             }
         }
-        return moviesByLabel.map { (label, bucketMovies) -> Bucket(label, bucketMovies.size, bucketMovies.map { it.toHighlight() }) }
-            .sortedByDescending { it.count }
+        return moviesByLabel.map { (label, bucketMovies) -> bucketOf(label, bucketMovies) }.sortedByDescending { it.count }
     }
 
     private fun bucketsBySingleValue(movies: List<MovieRow>, value: (MovieRow) -> String?): List<Bucket> =
         movies.mapNotNull { movie -> value(movie)?.let { it to movie } }
             .groupBy({ it.first }) { it.second }
-            .map { (label, bucketMovies) -> Bucket(label, bucketMovies.size, bucketMovies.map { it.toHighlight() }) }
+            .map { (label, bucketMovies) -> bucketOf(label, bucketMovies) }
+
+    private fun bucketOf(label: String, bucketMovies: List<MovieRow>) = Bucket(
+        label,
+        bucketMovies.size,
+        bucketMovies.map { it.toHighlight() },
+        bucketMovies.groupingBy { it.chosenById }.eachCount().map { (memberId, count) -> ChooserCount(memberId, count) },
+    )
 
     private fun topLabelsByMultiValue(movies: List<MovieRow>, values: (MovieRow) -> List<String>?): List<String> {
         val counts = mutableMapOf<String, Int>()

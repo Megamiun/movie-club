@@ -3,9 +3,10 @@ import { Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/
 import { useColorScheme } from '@mui/material/styles'
 import type { Bucket } from '../../api/types'
 import { useMovieHighlightTitle } from '../../hooks/useMovieHighlightTitle'
+import { mergeChooserCounts } from '../../utils/chooserCounts'
 import type { LanguagePreferences } from '../../utils/title'
 import { sequentialColor } from '../../utils/vibrantPalette'
-import { BucketBarChart } from './BucketBarChart'
+import { BucketBarChart, type ChooserSeries } from './BucketBarChart'
 import { EmptyState } from './EmptyState'
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
   buckets: Bucket[]
   emptyMessage: string
   club: LanguagePreferences
+  selectedChooser?: ChooserSeries
 }
 
 function groupByDecade(buckets: Bucket[]): Bucket[] {
@@ -25,21 +27,21 @@ function groupByDecade(buckets: Bucket[]): Bucket[] {
     if (existing) {
       existing.count += bucket.count
       existing.movies.push(...bucket.movies)
+      existing.chooserCounts = mergeChooserCounts([existing.chooserCounts, bucket.chooserCounts])
     } else {
-      byDecade.set(decade, { label: decade, count: bucket.count, movies: [...bucket.movies] })
+      byDecade.set(decade, { label: decade, count: bucket.count, movies: [...bucket.movies], chooserCounts: bucket.chooserCounts })
     }
   }
   return [...byDecade.values()].sort((a, b) => a.label.localeCompare(b.label))
 }
 
-export function TimelineCard({ buckets, emptyMessage, club }: Props) {
+export function TimelineCard({ buckets, emptyMessage, club, selectedChooser }: Props) {
   const { mode } = useColorScheme()
   const resolvedMode = mode === 'dark' ? 'dark' : 'light'
   const [grouping, setGrouping] = useState<'year' | 'decade'>('decade')
 
   const grouped = useMemo(() => (grouping === 'decade' ? groupByDecade(buckets) : buckets), [buckets, grouping])
   const maxCount = Math.max(1, ...grouped.map((bucket) => bucket.count))
-  const total = grouped.reduce((sum, bucket) => sum + bucket.count, 0)
 
   const oldest = buckets.at(0)
   const newest = buckets.at(-1)
@@ -65,7 +67,11 @@ export function TimelineCard({ buckets, emptyMessage, club }: Props) {
         <EmptyState message={emptyMessage} />
       ) : (
         <>
-          <BucketBarChart buckets={grouped} colorOf={(bucket) => sequentialColor(bucket.count / maxCount, resolvedMode)} totalForPercent={total} />
+          <BucketBarChart
+            buckets={grouped}
+            colorOf={(bucket) => sequentialColor(bucket.count / maxCount, resolvedMode)}
+            selectedChooser={selectedChooser}
+          />
           <Stack direction="row" spacing={3} sx={{ mt: 1, flexWrap: 'wrap' }}>
             {oldest && (
               <Typography variant="body2">

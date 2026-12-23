@@ -325,10 +325,16 @@ export interface MovieHighlight {
 
 /** One category's slice of a dashboard distribution (a genre, a country, a release year, a rating option, an
  * IMDb band) -- [movies] backs each chart's optional drill-down, see `DashboardStats` on the backend. */
+export interface ChooserCount {
+  memberId: string
+  count: number
+}
+
 export interface Bucket {
   label: string
   count: number
   movies: MovieHighlight[]
+  chooserCounts: ChooserCount[]
 }
 
 export interface MemberProfile {
@@ -349,6 +355,8 @@ export interface UnanimousPick {
 export interface DashboardStats {
   movieCount: number
   totalRuntimeMinutes: number
+  chosenMovieCount: number | null
+  chosenRuntimeMinutes: number | null
   averageRuntimeMinutes: number | null
   longestMovies: MovieHighlight[]
   shortestMovies: MovieHighlight[]
