@@ -32,9 +32,11 @@ export function categoricalColor(index: number, mode: 'light' | 'dark'): string 
 }
 
 /** [fraction] is this value's position between the period's own min and max -- relative to the data, not a
- * fixed absolute scale. */
-export function sequentialColor(fraction: number): string {
+ * fixed absolute scale. The ramp runs dark-to-light in dark mode so the highest values stay the brightest against
+ * the background. */
+export function sequentialColor(fraction: number, mode: 'light' | 'dark'): string {
   const clamped = Math.min(1, Math.max(0, fraction))
-  const index = Math.round(clamped * (SEQUENTIAL_BLUE_STEPS.length - 1))
-  return SEQUENTIAL_BLUE_STEPS[index]
+  const steps = mode === 'dark' ? [...SEQUENTIAL_BLUE_STEPS].reverse() : SEQUENTIAL_BLUE_STEPS
+  const index = Math.round(clamped * (steps.length - 1))
+  return steps[index]
 }

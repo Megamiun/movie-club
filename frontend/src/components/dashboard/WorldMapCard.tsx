@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Box, Paper, Stack, Typography } from '@mui/material'
+import { Box, Paper, Stack, Typography, useTheme } from '@mui/material'
+import { useColorScheme } from '@mui/material/styles'
 import { ComposableMap, Geographies, Geography } from 'react-simple-maps'
 import type { Bucket } from '../../api/types'
 import { countryName } from '../../utils/country'
@@ -24,6 +25,9 @@ const NAME_ALIASES: Record<string, string> = {
 }
 
 export function WorldMapCard({ buckets, emptyMessage }: { buckets: Bucket[]; emptyMessage: string }) {
+  const theme = useTheme()
+  const { mode } = useColorScheme()
+  const resolvedMode = mode === 'dark' ? 'dark' : 'light'
   const [hovered, setHovered] = useState<{ name: string; count: number } | null>(null)
 
   const totalMovies = useMemo(() => buckets.reduce((sum, bucket) => sum + bucket.count, 0), [buckets])
@@ -61,14 +65,18 @@ export function WorldMapCard({ buckets, emptyMessage }: { buckets: Bucket[]; emp
               geographies.map((geo) => {
                 const geoName = (geo.properties?.name as string | undefined) ?? ''
                 const bucket = bucketByMapName.get(geoName)
-                const fill = bucket ? sequentialColor(bucket.count / maxCount) : 'var(--mui-palette-action-hover)'
+                const fill = bucket
+                  ? sequentialColor(bucket.count / maxCount, resolvedMode)
+                  : resolvedMode === 'dark'
+                    ? theme.palette.grey[800]
+                    : theme.palette.grey[300]
                 return (
                   <Geography
                     key={geo.rsmKey}
                     geography={geo}
                     onMouseEnter={() => bucket && setHovered({ name: geoName, count: bucket.count })}
                     onMouseLeave={() => setHovered(null)}
-                    style={{ fill, stroke: 'var(--mui-palette-background-paper)', strokeWidth: 0.5, outline: 'none' }}
+                    style={{ fill, stroke: theme.palette.background.paper, strokeWidth: 0.5, outline: 'none' }}
                   />
                 )
               })

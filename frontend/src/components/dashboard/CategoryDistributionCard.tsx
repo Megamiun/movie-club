@@ -11,7 +11,7 @@ interface Props {
   /** Labels rendered in a neutral color and excluded from the percentage base -- e.g. "Not rated"/"No reaction"/
    * "No IMDb rating", which represent an absence of data rather than a real category. */
   mutedLabels?: string[]
-  /** Club-configured emoji per bucket label, prefixed onto the label in the bars and tooltip. Labels without one render as-is. */
+  /** Club-configured emoji per bucket label, appended to the label in the bars and tooltip. Labels without one render as-is. */
   emojiByLabel?: Record<string, string | null | undefined>
   emptyMessage: string
 }
@@ -56,7 +56,7 @@ export function CategoryDistributionCard({ title, buckets, mutedLabels = [], emo
   }
   const chartBuckets = displayBuckets.map((bucket) => {
     const emoji = emojiByLabel[bucket.label]
-    return emoji ? { ...bucket, label: `${emoji} ${bucket.label}` } : bucket
+    return emoji ? { ...bucket, label: `${bucket.label} ${emoji}` } : bucket
   })
 
   return (

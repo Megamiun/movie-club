@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { useColorScheme } from '@mui/material/styles'
 import type { Bucket } from '../../api/types'
 import { useMovieHighlightTitle } from '../../hooks/useMovieHighlightTitle'
 import type { LanguagePreferences } from '../../utils/title'
@@ -32,6 +33,8 @@ function groupByDecade(buckets: Bucket[]): Bucket[] {
 }
 
 export function TimelineCard({ buckets, emptyMessage, club }: Props) {
+  const { mode } = useColorScheme()
+  const resolvedMode = mode === 'dark' ? 'dark' : 'light'
   const [grouping, setGrouping] = useState<'year' | 'decade'>('decade')
 
   const grouped = useMemo(() => (grouping === 'decade' ? groupByDecade(buckets) : buckets), [buckets, grouping])
@@ -62,7 +65,7 @@ export function TimelineCard({ buckets, emptyMessage, club }: Props) {
         <EmptyState message={emptyMessage} />
       ) : (
         <>
-          <BucketBarChart buckets={grouped} colorOf={(bucket) => sequentialColor(bucket.count / maxCount)} totalForPercent={total} />
+          <BucketBarChart buckets={grouped} colorOf={(bucket) => sequentialColor(bucket.count / maxCount, resolvedMode)} totalForPercent={total} />
           <Stack direction="row" spacing={3} sx={{ mt: 1, flexWrap: 'wrap' }}>
             {oldest && (
               <Typography variant="body2">
