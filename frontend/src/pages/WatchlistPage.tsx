@@ -308,7 +308,7 @@ function AddToWatchlistDialog({
               search={type === 'MOVIE' ? moviesApi.search : seriesApi.search}
               value={selectedResult}
               onChange={setSelectedResult}
-              label={`Search ${type === 'MOVIE' ? 'movies' : 'series'}`}
+              label={`Search ${type === 'MOVIE' ? 'movies' : 'series'} by title, TMDb ID or IMDb link`}
             />
             <MemberAutocomplete
               members={members}

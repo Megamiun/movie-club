@@ -5,6 +5,7 @@ import br.com.gabryel.movieclub.db.repositories.dto.TmdbMovieMetadata
 import br.com.gabryel.movieclub.db.repositories.dto.TmdbSeriesMetadata
 import br.com.gabryel.movieclub.db.repositories.dto.Translation
 import br.com.gabryel.movieclub.exception.BadRequestException
+import br.com.gabryel.movieclub.exception.NotFoundException
 import br.com.gabryel.movieclub.exception.UpstreamServiceException
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -17,6 +18,7 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerialName
@@ -28,8 +30,10 @@ import kotlin.time.Instant
 private val IMDB_ID_REGEX = Regex("tt\\d{7,9}")
 
 /** Tolerant of a bare `tt1234567` id or a full IMDB URL; used by every service that adds a movie/series by id. */
+fun imdbIdIn(input: String): String? = IMDB_ID_REGEX.find(input)?.value
+
 fun parseImdbId(input: String): String =
-    IMDB_ID_REGEX.find(input)?.value ?: throw BadRequestException("Invalid IMDB id or URL: $input")
+    imdbIdIn(input) ?: throw BadRequestException("Invalid IMDB id or URL: $input")
 
 /** Expands a TMDB `poster_path` into a full, directly-loadable image URL -- `w780` rather than the full-size
  * original or a visibly-soft smaller tier like `w154`. Computed once and persisted at add/refresh time, not
@@ -277,6 +281,7 @@ class TmdbClient(private val accessToken: String, engine: HttpClientEngine = CIO
             handleResponseExceptionWithRequest { cause, _ ->
                 if (cause is ResponseException) {
                     val status = cause.response.status
+                    if (status == HttpStatusCode.NotFound) throw NotFoundException("TMDB has no such resource")
                     throw UpstreamServiceException("TMDB request failed: ${status.value} ${status.description}")
                 }
             }
@@ -323,6 +328,19 @@ class TmdbClient(private val accessToken: String, engine: HttpClientEngine = CIO
      * the TMDB id. */
     suspend fun getPersonExternalIds(personId: Int): TmdbExternalIds =
         http.get("$BASE_URL/person/$personId/external_ids") { authorized() }.body()
+
+    suspend fun findMovieById(tmdbId: Int): TmdbMovieSearchItem? =
+        getOrNullWhenNotFound { http.get("$BASE_URL/movie/$tmdbId") { authorized() }.body<TmdbMovieSearchItem>() }
+
+    suspend fun findTvById(tmdbId: Int): TmdbTvSearchItem? =
+        getOrNullWhenNotFound { http.get("$BASE_URL/tv/$tmdbId") { authorized() }.body<TmdbTvSearchItem>() }
+
+    private suspend fun <T : Any> getOrNullWhenNotFound(request: suspend () -> T): T? =
+        try {
+            request()
+        } catch (e: NotFoundException) {
+            null
+        }
 
     suspend fun searchMovies(query: String): List<TmdbMovieSearchItem> =
         http.get("$BASE_URL/search/movie") {

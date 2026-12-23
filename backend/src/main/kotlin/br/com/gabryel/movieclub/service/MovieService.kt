@@ -23,6 +23,7 @@ import br.com.gabryel.movieclub.service.omdb.OmdbClient
 import br.com.gabryel.movieclub.service.tmdb.TmdbClient
 import br.com.gabryel.movieclub.service.tmdb.TmdbMovieDetails
 import br.com.gabryel.movieclub.service.tmdb.TmdbMovieSearchItem
+import br.com.gabryel.movieclub.service.tmdb.imdbIdIn
 import br.com.gabryel.movieclub.service.tmdb.parseImdbId
 import br.com.gabryel.movieclub.service.tmdb.toTmdbPosterUrl
 import java.math.BigDecimal
@@ -40,7 +41,15 @@ class MovieService(
 ) {
     suspend fun searchMovies(query: String): List<TmdbMovieSearchItem> {
         if (query.isBlank()) return emptyList()
-        return tmdbClient.searchMovies(query.trim())
+        val trimmed = query.trim()
+        val imdbId = imdbIdIn(trimmed)
+        if (imdbId != null) {
+            val tmdbId = tmdbClient.findByImdbId(imdbId)?.id ?: return emptyList()
+            return listOfNotNull(tmdbClient.findMovieById(tmdbId))
+        }
+        val byId = trimmed.toIntOrNull()?.let { tmdbClient.findMovieById(it) }
+        val byTitle = tmdbClient.searchMovies(trimmed).filterNot { it.id == byId?.id }
+        return listOfNotNull(byId) + byTitle
     }
 
     suspend fun addMovie(

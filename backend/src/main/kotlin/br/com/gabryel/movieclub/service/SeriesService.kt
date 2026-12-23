@@ -26,6 +26,7 @@ import br.com.gabryel.movieclub.service.tmdb.TmdbClient
 import br.com.gabryel.movieclub.service.tmdb.TmdbEpisodeDetails
 import br.com.gabryel.movieclub.service.tmdb.TmdbTvDetails
 import br.com.gabryel.movieclub.service.tmdb.TmdbTvSearchItem
+import br.com.gabryel.movieclub.service.tmdb.imdbIdIn
 import br.com.gabryel.movieclub.service.tmdb.parseImdbId
 import br.com.gabryel.movieclub.service.tmdb.toTmdbPosterUrl
 import java.math.BigDecimal
@@ -44,7 +45,15 @@ class SeriesService(
 ) {
     suspend fun searchSeries(query: String): List<TmdbTvSearchItem> {
         if (query.isBlank()) return emptyList()
-        return tmdbClient.searchTv(query.trim())
+        val trimmed = query.trim()
+        val imdbId = imdbIdIn(trimmed)
+        if (imdbId != null) {
+            val tmdbId = tmdbClient.findTvByImdbId(imdbId)?.id ?: return emptyList()
+            return listOfNotNull(tmdbClient.findTvById(tmdbId))
+        }
+        val byId = trimmed.toIntOrNull()?.let { tmdbClient.findTvById(it) }
+        val byTitle = tmdbClient.searchTv(trimmed).filterNot { it.id == byId?.id }
+        return listOfNotNull(byId) + byTitle
     }
 
     suspend fun addSeries(clubId: Uuid, actingMemberId: Uuid, imdbUrlOrId: String): SeriesRow {
