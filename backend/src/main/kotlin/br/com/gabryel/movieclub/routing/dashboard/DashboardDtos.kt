@@ -32,6 +32,7 @@ data class MemberProfileResponse(
     val memberId: String,
     val displayName: String,
     val color: String?,
+    val photoUrl: String?,
     val topQualityMovies: List<MovieHighlightResponse>,
     val bottomQualityMovies: List<MovieHighlightResponse>,
     val mostPickedGenres: List<String>,

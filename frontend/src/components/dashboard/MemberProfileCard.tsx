@@ -4,6 +4,7 @@ import type { MemberProfile, RankedMovie } from '../../api/types'
 import { contrastTextColor } from '../../utils/color'
 import { resolveTitle, type LanguagePreferences } from '../../utils/title'
 import { useAsync } from '../../hooks/useAsync'
+import { useMemberPhotos } from '../../settings/MemberPhotoContext'
 
 function initials(name: string) {
   return name
@@ -73,6 +74,7 @@ export function MemberProfileCard({
   clubId: string
 }) {
   const color = profile.color ?? '#9e9e9e'
+  const { showPhotos } = useMemberPhotos()
   const { data: ranked, error: rankedError } = useAsync(
     () => rankingApi.listMovies(clubId, profile.memberId),
     [clubId, profile.memberId],
@@ -84,7 +86,12 @@ export function MemberProfileCard({
   return (
     <Paper variant="outlined" sx={{ p: 2, height: '100%' }}>
       <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 1.5 }}>
-        <Avatar sx={{ bgcolor: color, color: contrastTextColor(color) }}>{initials(profile.displayName)}</Avatar>
+        <Avatar
+          src={showPhotos ? (profile.photoUrl ?? undefined) : undefined}
+          sx={{ bgcolor: color, color: contrastTextColor(color) }}
+        >
+          {initials(profile.displayName)}
+        </Avatar>
         <Typography variant="h6">{profile.displayName}</Typography>
       </Stack>
       <Stack spacing={1}>

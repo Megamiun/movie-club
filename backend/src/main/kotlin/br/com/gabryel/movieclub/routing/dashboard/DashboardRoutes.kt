@@ -80,6 +80,7 @@ private fun MemberProfile.toResponse() = MemberProfileResponse(
     memberId = memberId.toString(),
     displayName = displayName,
     color = color,
+    photoUrl = photoUrl,
     topQualityMovies = topQualityMovies.map { it.toResponse() },
     bottomQualityMovies = bottomQualityMovies.map { it.toResponse() },
     mostPickedGenres = mostPickedGenres,

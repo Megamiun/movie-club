@@ -341,6 +341,7 @@ export interface MemberProfile {
   memberId: string
   displayName: string
   color: string | null
+  photoUrl: string | null
   topQualityMovies: MovieHighlight[]
   bottomQualityMovies: MovieHighlight[]
   mostPickedGenres: string[]
