@@ -8,6 +8,7 @@ import br.com.gabryel.movieclub.db.repositories.exposed.ExposedMeetingRepository
 import br.com.gabryel.movieclub.db.repositories.exposed.ExposedMemberRepository
 import br.com.gabryel.movieclub.db.repositories.exposed.ExposedMovieRepository
 import br.com.gabryel.movieclub.db.repositories.exposed.ExposedPersonRepository
+import br.com.gabryel.movieclub.db.repositories.exposed.ExposedPersonalRankRepository
 import br.com.gabryel.movieclub.db.repositories.exposed.ExposedRatingScaleRepository
 import br.com.gabryel.movieclub.db.repositories.exposed.ExposedSeasonRepository
 import br.com.gabryel.movieclub.db.repositories.exposed.ExposedSeriesRepository
@@ -31,6 +32,8 @@ import br.com.gabryel.movieclub.service.MeetingService
 import br.com.gabryel.movieclub.service.MemberService
 import br.com.gabryel.movieclub.service.MetadataRefreshJob
 import br.com.gabryel.movieclub.service.MovieService
+import br.com.gabryel.movieclub.service.ProfileService
+import br.com.gabryel.movieclub.service.RankingService
 import br.com.gabryel.movieclub.service.SeasonService
 import br.com.gabryel.movieclub.service.SeriesService
 import br.com.gabryel.movieclub.service.WatchlistService
@@ -173,6 +176,9 @@ fun Application.module() {
         MetadataRefreshJob(movieRepository, seriesRepository, episodeRepository, movieService, seriesService, episodeService)
     val adminService = AdminService(memberRepository, mediaItemRepository, metadataRefreshJob)
     val dashboardService = DashboardService(meetingRepository, meetingService, clubService)
+    val rankingService =
+        RankingService(ExposedPersonalRankRepository(), movieRepository, meetingRepository, ratingScaleRepository, clubService)
+    val profileService = ProfileService(memberRepository, clubRepository, rankingService)
     val meterRegistry = PrometheusMeterRegistry(PrometheusConfig.DEFAULT)
     scheduleNightlyMetadataRefresh(metadataRefreshJob)
 
@@ -200,6 +206,8 @@ fun Application.module() {
         mediaItemService,
         meterRegistry,
         dashboardService,
+        rankingService,
+        profileService,
     )
 }
 

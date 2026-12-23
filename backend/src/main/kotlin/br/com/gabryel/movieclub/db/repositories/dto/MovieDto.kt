@@ -48,7 +48,9 @@ data class MovieReviewRow(
     val qualityOptionId: Uuid? = null,
     val sentimentOptionId: Uuid? = null,
     val comment: String? = null,
-)
+) {
+    fun hasRating(): Boolean = qualityOptionId != null || sentimentOptionId != null
+}
 
 /** Non-user-entered fields the global `movies` catalog row stores. See
  * [br.com.gabryel.movieclub.service.tmdb.TmdbMovieDetails.toMetadata]. [imdbRating] is the one field NOT sourced

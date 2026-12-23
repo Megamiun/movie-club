@@ -372,3 +372,16 @@ export interface DashboardStats {
   memberProfiles: MemberProfile[]
   unanimousTopPicks: UnanimousPick[]
 }
+
+export interface RankedMovie {
+  movieId: string
+  position: number | null
+  originalTitle: string
+  originalLanguage: string | null
+  year: number | null
+  imdbId: string
+  posterUrl: string | null
+  translations: Translation[]
+  qualityOptionId: string | null
+  sentimentOptionId: string | null
+}

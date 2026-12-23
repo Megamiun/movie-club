@@ -22,6 +22,7 @@ import { SeasonDetailPage } from './pages/SeasonDetailPage'
 import { SeriesDetailPage } from './pages/SeriesDetailPage'
 import { SeriesListPage } from './pages/SeriesListPage'
 import { WatchlistPage } from './pages/WatchlistPage'
+import { RankingPage } from './pages/RankingPage'
 import { theme } from './theme'
 import { getLastVisitedClubId } from './utils/lastVisitedClub'
 import { clubsApi } from './api/clubs'
@@ -47,7 +48,7 @@ function clubPathForPublic(pathname: string): string {
   if (section === 'series' && !id) return `${clubBase}/series`
   if (section === 'series' && id && sub === 'seasons' && subId) return `/seasons/${subId}?clubId=${clubId}`
   if (section === 'series' && id) return `/series/${id}?clubId=${clubId}`
-  if (section === 'watchlist' || section === 'calendar') return `${clubBase}/${section}`
+  if (section === 'watchlist' || section === 'calendar' || section === 'ranking') return `${clubBase}/${section}`
   return clubBase
 }
 
@@ -76,6 +77,7 @@ function App() {
                       <Route index element={<MeetingsPage />} />
                       <Route path="series" element={<SeriesListPage />} />
                       <Route path="watchlist" element={<WatchlistPage />} />
+                      <Route path="ranking" element={<RankingPage />} />
                       <Route path="calendar" element={<CalendarPage />} />
                       <Route path="dashboard" element={<DashboardPage />} />
                       <Route

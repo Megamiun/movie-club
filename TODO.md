@@ -399,3 +399,8 @@
       same "inclusive" picker, or does this only need to cover Sentiment-style (pastel-family) colors, with Quality
       staying out of scope? That decides whether a single saturation-only slider is enough or the full 2D square is
       needed. Pick back up here next time.
+
+- [ ] Personal ranking for series and seasons (movies ship first)
+  - Per club, like movies: a series or season appears only when the club follows its series. Ratings stay global, so one rating shows in every club that follows the series.
+  - Seasons have no `MediaItem` row (`MediaItemType` is MOVIE/SERIES/EPISODE), but series do. So use two tables, `personal_rank_series` referencing `Series` and `personal_rank_seasons` referencing `Seasons`, each with a real foreign key and cascade delete.
+  - Episodes are out of scope.

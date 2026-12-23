@@ -167,7 +167,7 @@ export function DashboardPage() {
               </Typography>
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' }, gap: 2 }}>
                 {stats.memberProfiles.map((profile) => (
-                  <MemberProfileCard key={profile.memberId} profile={profile} club={club} />
+                  <MemberProfileCard key={profile.memberId} profile={profile} club={club} clubId={club.id} />
                 ))}
               </Box>
             </Box>

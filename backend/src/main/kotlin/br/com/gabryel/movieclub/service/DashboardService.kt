@@ -62,8 +62,6 @@ data class DashboardStats(
     val unanimousTopPicks: List<UnanimousPick>,
 )
 
-private fun MovieReviewRow.hasRating() = qualityOptionId != null || sentimentOptionId != null
-
 private const val NO_IMDB_RATING_LABEL = "No IMDb rating"
 private val IMDB_BANDS = listOf("8.0+" to BigDecimal("8.0"), "7.0-7.9" to BigDecimal("7.0"), "6.0-6.9" to BigDecimal("6.0"))
 

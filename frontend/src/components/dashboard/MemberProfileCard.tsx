@@ -1,8 +1,9 @@
-import { Avatar, Chip, Paper, Stack, Typography } from '@mui/material'
-import type { MemberProfile, MovieHighlight } from '../../api/types'
+import { Avatar, Box, Chip, Paper, Stack, Typography } from '@mui/material'
+import { rankingApi } from '../../api/ranking'
+import type { MemberProfile, RankedMovie } from '../../api/types'
 import { contrastTextColor } from '../../utils/color'
-import { useMovieHighlightTitle } from '../../hooks/useMovieHighlightTitle'
-import type { LanguagePreferences } from '../../utils/title'
+import { resolveTitle, type LanguagePreferences } from '../../utils/title'
+import { useAsync } from '../../hooks/useAsync'
 
 function initials(name: string) {
   return name
@@ -14,19 +15,71 @@ function initials(name: string) {
     .toUpperCase()
 }
 
-function TitleList({ movies, club }: { movies: MovieHighlight[]; club: LanguagePreferences }) {
-  const title = useMovieHighlightTitle(movies[0], club)
-  if (movies.length === 0) return <>—</>
-  if (movies.length === 1) return <>{title}</>
-  return (
-    <>
-      {title} (+{movies.length - 1} more)
-    </>
+const TOP_PICKS_COUNT = 4
+
+function rankedTitle(movie: RankedMovie, club: LanguagePreferences) {
+  return resolveTitle(
+    {
+      originalTitle: movie.originalTitle,
+      originalLanguage: movie.originalLanguage,
+      translations: movie.translations,
+      customTitle: null,
+      displayTitlePreference: 'ORIGINAL',
+      displayLanguageCode: null,
+    },
+    club,
   )
 }
 
-export function MemberProfileCard({ profile, club }: { profile: MemberProfile; club: LanguagePreferences }) {
+function RankedPosters({
+  movies,
+  width,
+  club,
+}: {
+  movies: RankedMovie[]
+  width: number | string
+  club: LanguagePreferences
+}) {
+  return (
+    <Stack direction="row" spacing={1}>
+      {movies.map((movie, index) => (
+        <Box
+          key={movie.movieId}
+          component="img"
+          src={movie.posterUrl ?? undefined}
+          alt={rankedTitle(movie, club)}
+          title={`${index + 1}. ${rankedTitle(movie, club)}`}
+          sx={{
+            width,
+            maxWidth: 80,
+            aspectRatio: '2 / 3',
+            objectFit: 'cover',
+            borderRadius: 1,
+            bgcolor: 'action.hover',
+          }}
+        />
+      ))}
+    </Stack>
+  )
+}
+
+export function MemberProfileCard({
+  profile,
+  club,
+  clubId,
+}: {
+  profile: MemberProfile
+  club: LanguagePreferences
+  clubId: string
+}) {
   const color = profile.color ?? '#9e9e9e'
+  const { data: ranked, error: rankedError } = useAsync(
+    () => rankingApi.listMovies(clubId, profile.memberId),
+    [clubId, profile.memberId],
+  )
+  const placed = (ranked ?? []).filter((item) => item.position !== null)
+  const topPicks = placed.slice(0, TOP_PICKS_COUNT)
+  const lowestPick = placed.length > 1 ? placed.at(-1) : undefined
 
   return (
     <Paper variant="outlined" sx={{ p: 2, height: '100%' }}>
@@ -35,12 +88,27 @@ export function MemberProfileCard({ profile, club }: { profile: MemberProfile; c
         <Typography variant="h6">{profile.displayName}</Typography>
       </Stack>
       <Stack spacing={1}>
-        <Typography variant="body2">
-          <strong>Top rated:</strong> <TitleList movies={profile.topQualityMovies} club={club} />
-        </Typography>
-        <Typography variant="body2">
-          <strong>Lowest rated:</strong> <TitleList movies={profile.bottomQualityMovies} club={club} />
-        </Typography>
+        <Box>
+          <Typography variant="body2" sx={{ mb: 0.5 }}>
+            <strong>Top picks:</strong>
+          </Typography>
+          {rankedError ? (
+            <Typography variant="body2" color="text.secondary">
+              Ranking unavailable
+            </Typography>
+          ) : topPicks.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">
+              No ranked movies yet
+            </Typography>
+          ) : (
+            <RankedPosters movies={topPicks} width="24%" club={club} />
+          )}
+        </Box>
+        {lowestPick && (
+          <Typography variant="body2">
+            <strong>Lowest pick:</strong> {rankedTitle(lowestPick, club)}
+          </Typography>
+        )}
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
           <Typography variant="body2">
             <strong>Most picked genre:</strong>
@@ -62,7 +130,9 @@ export function MemberProfileCard({ profile, club }: { profile: MemberProfile; c
               —
             </Typography>
           ) : (
-            profile.bestLikedGenres.map((genre) => <Chip key={genre} label={genre} size="small" color="success" variant="outlined" />)
+            profile.bestLikedGenres.map((genre) => (
+              <Chip key={genre} label={genre} size="small" color="success" variant="outlined" />
+            ))
           )}
         </Stack>
       </Stack>

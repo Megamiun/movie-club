@@ -11,6 +11,7 @@ const TABS = [
   { path: '', label: 'Meetings' },
   { path: 'series', label: 'Series' },
   { path: 'watchlist', label: 'Watchlist' },
+  { path: 'ranking', label: 'Ranking' },
   { path: 'calendar', label: 'Calendar' },
   { path: 'dashboard', label: 'Dashboard' },
 ]
