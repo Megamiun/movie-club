@@ -1,6 +1,5 @@
 import AddIcon from '@mui/icons-material/Add'
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator'
-import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 import TuneIcon from '@mui/icons-material/Tune'
 import {
   Alert,
@@ -53,6 +52,7 @@ import type { MeetingEpisodePick, MeetingMoviePick, MeetingWithPicks, RatingScal
 import { AsyncState } from '../components/AsyncState'
 import { CountryFlags } from '../components/CountryFlags'
 import { ImdbLink } from '../components/ImdbLink'
+import { ImdbRatingLink } from '../components/ImdbRatingLink'
 import { InlineRatingEditor } from '../components/InlineRatingEditor'
 import { MemberAutocomplete } from '../components/MemberAutocomplete'
 import { MediaTypeFilterButtons } from '../components/MediaTypeFilterButtons'
@@ -1043,24 +1043,4 @@ const EpisodeRow = memo(function EpisodeRow({
     </TableRow>
   )
 })
-
-function ImdbRatingLink({ rating, imdbId }: { rating: string | null; imdbId: string | null }) {
-  if (!rating) return <>—</>
-  if (!imdbId) return <>{rating}</>
-  return (
-    <Tooltip title="Open on IMDb">
-      <Link
-        href={`https://www.imdb.com/title/${imdbId}/`}
-        target="_blank"
-        rel="noreferrer"
-        underline="hover"
-        color="inherit"
-        onClick={(e) => e.stopPropagation()}
-        sx={{ whiteSpace: 'nowrap' }}
-      >
-        {rating} <OpenInNewIcon sx={{ fontSize: '0.875em', verticalAlign: 'middle' }} />
-      </Link>
-    </Tooltip>
-  )
-}
 

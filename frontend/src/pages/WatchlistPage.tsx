@@ -8,7 +8,6 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -41,7 +40,6 @@ import { ApiError } from '../api/client'
 import type { ClubMember, Meeting, TmdbSearchResult, WatchlistEntry } from '../api/types'
 import { AsyncState } from '../components/AsyncState'
 import { CountryFlags } from '../components/CountryFlags'
-import { ImdbLink } from '../components/ImdbLink'
 import { MemberAutocomplete } from '../components/MemberAutocomplete'
 import { MemberBadge } from '../components/MemberBadge'
 import { MoveToMeetingDialog } from '../components/MoveToMeetingDialog'
@@ -50,7 +48,6 @@ import { useAuth } from '../auth/AuthContext'
 import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
-import { ratingLabel } from '../utils/rating'
 import { resolveTitle, type LanguagePreferences } from '../utils/title'
 
 /** One mixed, member-ordered list (movies and series together) per member, full-width, viewer's own section
@@ -348,11 +345,13 @@ function WatchlistCard({
   showType?: boolean
 }) {
   const [moveOpen, setMoveOpen] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { member } = useAuth()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: entry.id })
 
   const handleDelete = async () => {
+    setConfirmOpen(false)
     setError(null)
     try {
       await watchlistApi.remove(entry.id)
@@ -362,7 +361,6 @@ function WatchlistCard({
     }
   }
 
-  const rating = ratingLabel(entry)
   // Not owner-restricted, unlike editing/deleting -- any member may schedule a movie from someone else's
   // Watchlist onto a meeting, same as adding one from scratch.
   const canMoveToMeeting = entry.type === 'MOVIE' && meetings.length > 0
@@ -398,9 +396,22 @@ function WatchlistCard({
           <DragIndicatorIcon fontSize="small" />
         </Box>
         {isOwner && (
-          <IconButton size="small" onClick={handleDelete} title="Remove" sx={{ ml: 'auto', p: 0.25 }}>
+          <IconButton size="small" onClick={() => setConfirmOpen(true)} title="Remove" sx={{ p: 0.25 }}>
             <DeleteIcon fontSize="small" />
           </IconButton>
+        )}
+        <Box sx={{ flexGrow: 1 }} />
+        {entry.originCountry && entry.originCountry.length > 0 && (
+          <Box sx={{ fontSize: '0.875rem', lineHeight: 1.2 }}>
+            <CountryFlags codes={entry.originCountry} />
+          </Box>
+        )}
+        {showType && (
+          <Tooltip title={entry.type === 'SERIES' ? 'Series' : 'Movie'}>
+            <Box component="span" sx={{ display: 'inline-flex', color: 'text.secondary' }}>
+              {entry.type === 'SERIES' ? <LiveTvIcon fontSize="small" /> : <MovieIcon fontSize="small" />}
+            </Box>
+          </Tooltip>
         )}
       </Stack>
 
@@ -427,29 +438,26 @@ function WatchlistCard({
         <Typography variant="body2" sx={{ fontWeight: 500, lineHeight: 1.2, minWidth: 0, overflowWrap: 'anywhere' }}>
           {title}
         </Typography>
-        {entry.originCountry && entry.originCountry.length > 0 && (
-          <Box sx={{ flexShrink: 0, fontSize: '0.875rem', lineHeight: 1.2 }}>
-            <CountryFlags codes={entry.originCountry} />
-          </Box>
-        )}
       </Stack>
-      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', flexWrap: 'wrap', mt: 0.25 }}>
-        {showType && (
-          <Tooltip title={entry.type === 'SERIES' ? 'Series' : 'Movie'}>
-            <Box component="span" sx={{ display: 'inline-flex', color: 'text.secondary', alignSelf: 'center' }}>
-              {entry.type === 'SERIES' ? <LiveTvIcon fontSize="small" /> : <MovieIcon fontSize="small" />}
-            </Box>
-          </Tooltip>
-        )}
-        {entry.year && <Chip size="small" label={entry.year} />}
-        {rating && <Chip size="small" label={rating} />}
-        <ImdbLink imdbId={entry.imdbId} />
-      </Stack>
-
       {error && (
         <Alert severity="error" sx={{ mt: 0.5 }}>
           {error}
         </Alert>
+      )}
+
+      {confirmOpen && (
+        <Dialog open onClose={() => setConfirmOpen(false)} fullWidth maxWidth="xs">
+          <DialogTitle>Remove from watchlist?</DialogTitle>
+          <DialogContent>
+            <Typography>{title} will be removed from this watchlist.</Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setConfirmOpen(false)}>Cancel</Button>
+            <Button color="error" variant="contained" onClick={handleDelete}>
+              Remove
+            </Button>
+          </DialogActions>
+        </Dialog>
       )}
 
       {member && canMoveToMeeting && (
