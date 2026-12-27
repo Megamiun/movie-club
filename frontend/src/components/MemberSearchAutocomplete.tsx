@@ -52,7 +52,7 @@ export function MemberSearchAutocomplete({
       onInputChange={(_, newValue) => setInputValue(newValue)}
       noOptionsText={inputValue.trim().length < MIN_QUERY_LENGTH ? 'Type to search' : 'No members found'}
       renderInput={(params) => <TextField {...params} label={label} required={required} />}
-      sx={{ minWidth: 280 }}
+      sx={{ flex: 1, minWidth: 0 }}
     />
   )
 }

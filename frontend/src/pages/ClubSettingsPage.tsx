@@ -235,8 +235,9 @@ function MembersSection({
   const myMembership = club.members.find((m) => m.memberId === me?.id)
   const isAdmin = myMembership?.role === 'ADMIN'
   const [selectedMember, setSelectedMember] = useState<MemberSummary | null>(null)
-  const [role, setRole] = useState('MEMBER')
   const [inviteEmail, setInviteEmail] = useState('')
+  const [addOpen, setAddOpen] = useState(false)
+  const [addError, setAddError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const rotationIds = club.members
     .map((m) => m.memberId)
@@ -267,29 +268,40 @@ function MembersSection({
     }
   }
 
+  const openAddDialog = () => {
+    setAddError(null)
+    setAddOpen(true)
+  }
+
+  const closeAddDialog = () => {
+    setAddOpen(false)
+    setSelectedMember(null)
+    setInviteEmail('')
+  }
+
   const handleAdd = async (event: FormEvent) => {
     event.preventDefault()
     if (!selectedMember) return
-    setError(null)
+    setAddError(null)
     try {
-      await clubsApi.addMember(club.id, selectedMember.id, role)
-      setSelectedMember(null)
+      await clubsApi.addMember(club.id, selectedMember.id, 'MEMBER')
+      closeAddDialog()
       refresh()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong')
+      setAddError(err instanceof ApiError ? err.message : 'Something went wrong')
     }
   }
 
   const handleInviteAndAdd = async (event: FormEvent) => {
     event.preventDefault()
-    setError(null)
+    setAddError(null)
     try {
       const invited = await authApi.invite(inviteEmail)
-      await clubsApi.addMember(club.id, invited.memberId, role)
-      setInviteEmail('')
+      await clubsApi.addMember(club.id, invited.memberId, 'MEMBER')
+      closeAddDialog()
       refresh()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong')
+      setAddError(err instanceof ApiError ? err.message : 'Something went wrong')
     }
   }
 
@@ -395,38 +407,55 @@ function MembersSection({
           </Table>
         </DndContext>
       </Paper>
-      <Box component="form" onSubmit={handleAdd} sx={{ display: 'flex', gap: 1, mt: 2 }}>
-        <MemberSearchAutocomplete
-          value={selectedMember}
-          onChange={setSelectedMember}
-          excludeMemberIds={club.members.map((m) => m.memberId)}
-          label="Add member"
-          required
-        />
-        <Select size="small" value={role} onChange={(e) => setRole(e.target.value)}>
-          <MenuItem value="ADMIN">ADMIN</MenuItem>
-          <MenuItem value="MEMBER">MEMBER</MenuItem>
-        </Select>
-        <Button type="submit" variant="outlined">
-          Add member
-        </Button>
-      </Box>
-      <Box component="form" onSubmit={handleInviteAndAdd} sx={{ display: 'flex', gap: 1, mt: 1, alignItems: 'center' }}>
-        <Typography variant="body2" color="text.secondary">
-          Not on the platform yet?
-        </Typography>
-        <TextField
-          label="Email to invite"
-          type="email"
-          size="small"
-          value={inviteEmail}
-          onChange={(e) => setInviteEmail(e.target.value)}
-          required
-        />
-        <Button type="submit" variant="text">
-          Invite &amp; add
-        </Button>
-      </Box>
+      <Button variant="outlined" onClick={openAddDialog} sx={{ mt: 2 }}>
+        Add member
+      </Button>
+      <Dialog open={addOpen} onClose={closeAddDialog} fullWidth maxWidth="xs">
+        <DialogTitle>Add member</DialogTitle>
+        <DialogContent>
+          {addError && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {addError}
+            </Alert>
+          )}
+          <Stack spacing={3}>
+            <Box component="form" onSubmit={handleAdd} sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+              <MemberSearchAutocomplete
+                value={selectedMember}
+                onChange={setSelectedMember}
+                excludeMemberIds={club.members.map((m) => m.memberId)}
+                label="Search members"
+                required
+              />
+              <Button type="submit" variant="outlined" disabled={!selectedMember}>
+                Add
+              </Button>
+            </Box>
+            <Box component="form" onSubmit={handleInviteAndAdd}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                Not on the platform yet? Invite by email.
+              </Typography>
+              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                <TextField
+                  label="Email to invite"
+                  type="email"
+                  size="small"
+                  fullWidth
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  required
+                />
+                <Button type="submit" variant="outlined">
+                  Invite
+                </Button>
+              </Box>
+            </Box>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={closeAddDialog}>Close</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   )
 }
