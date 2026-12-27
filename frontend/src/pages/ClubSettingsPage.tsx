@@ -3,6 +3,7 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward'
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import DeleteIcon from '@mui/icons-material/Delete'
+import DragIndicatorIcon from '@mui/icons-material/DragIndicator'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
 import {
   Alert,
@@ -31,15 +32,28 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material'
-import { useEffect, useState, type FormEvent } from 'react'
+import { closestCenter, DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useOutletContext } from 'react-router-dom'
 import { authApi } from '../api/auth'
 import { clubsApi } from '../api/clubs'
 import { ApiError } from '../api/client'
 import { importApi } from '../api/importApi'
-import type { ClubDetail, ClubMember, ImportMemberMapping, ImportResult, ImportType, MemberSummary, RatingOption, RatingScale } from '../api/types'
+import type {
+  ClubDetail,
+  ClubMember,
+  ImportMemberMapping,
+  ImportResult,
+  ImportType,
+  MemberSummary,
+  RatingOption,
+  RatingScale,
+} from '../api/types'
 import { AsyncState } from '../components/AsyncState'
+import { EmojiPickerField } from '../components/EmojiPickerField'
 import { MemberAutocomplete } from '../components/MemberAutocomplete'
 import { MemberSearchAutocomplete } from '../components/MemberSearchAutocomplete'
 import { PastelColorPicker } from '../components/PastelColorPicker'
@@ -48,7 +62,6 @@ import { useAuth } from '../auth/AuthContext'
 import { useAsync } from '../hooks/useAsync'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
 import { ISO_639_1_CODES, isValidLanguageCode, languageName, normalizeLanguageCode } from '../utils/language'
-import { memberName } from '../utils/members'
 
 export function ClubSettingsPage() {
   const { club, reload, silentReload } = useOutletContext<ClubOutletContext>()
@@ -58,7 +71,6 @@ export function ClubSettingsPage() {
       <Typography variant="h5">Settings</Typography>
       <PublicVisibilitySection club={club} onChange={silentReload} />
       <MembersSection club={club} refresh={reload} refreshColor={silentReload} />
-      <RotationSection club={club} />
       <RatingScalesSection clubId={club.id} />
       <LanguagePreferencesSection club={club} onChange={silentReload} />
       <ImportSection club={club} />
@@ -117,7 +129,12 @@ function PublicVisibilitySection({ club, onChange }: { club: ClubDetail; onChang
       />
       {checked && (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 1 }}>
-          <TextField size="small" value={publicUrl} slotProps={{ input: { readOnly: true } }} sx={{ flexGrow: 1, maxWidth: 480 }} />
+          <TextField
+            size="small"
+            value={publicUrl}
+            slotProps={{ input: { readOnly: true } }}
+            sx={{ flexGrow: 1, maxWidth: 480 }}
+          />
           <IconButton size="small" onClick={handleCopy} title="Copy link">
             <ContentCopyIcon fontSize="small" />
           </IconButton>
@@ -129,10 +146,79 @@ function PublicVisibilitySection({ club, onChange }: { club: ClubDetail; onChang
         </Stack>
       )}
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-        Each member still chooses, per club, whether their own reviews and watchlist show up there -- see the
-        checkboxes in the Members table below.
+        Each member still chooses, per club, whether their own reviews and watchlist show up there -- see the checkboxes
+        in the Members table below.
       </Typography>
     </Box>
+  )
+}
+
+function rotationIdsFrom(club: ClubDetail) {
+  return [...club.members].sort((a, b) => a.rotationOrder - b.rotationOrder).map((m) => m.memberId)
+}
+
+/** A rating option row that can be dragged by its handle to reorder the scale. */
+function SortableOptionRow({ optionId, children }: { optionId: string; children: ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: optionId })
+  return (
+    <Stack
+      ref={setNodeRef}
+      direction="row"
+      spacing={1}
+      sx={{
+        alignItems: 'center',
+        opacity: isDragging ? 0.5 : 1,
+        transform: CSS.Transform.toString(transform),
+        transition,
+      }}
+    >
+      <IconButton
+        size="small"
+        aria-label="Drag to reorder"
+        sx={{ touchAction: 'none', cursor: 'grab' }}
+        {...attributes}
+        {...listeners}
+      >
+        <DragIndicatorIcon fontSize="small" />
+      </IconButton>
+      {children}
+    </Stack>
+  )
+}
+
+/** A members-table row that can be dragged by its handle to set the rotation order. */
+function SortableMemberRow({
+  memberId,
+  editable,
+  children,
+}: {
+  memberId: string
+  editable: boolean
+  children: ReactNode
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: memberId,
+    disabled: !editable,
+  })
+  return (
+    <TableRow
+      ref={setNodeRef}
+      sx={{ opacity: isDragging ? 0.5 : 1, transform: CSS.Transform.toString(transform), transition }}
+    >
+      <TableCell sx={{ width: 40, p: 0, pl: 1 }}>
+        <IconButton
+          size="small"
+          disabled={!editable}
+          aria-label="Drag to reorder"
+          sx={{ touchAction: 'none', cursor: editable ? 'grab' : 'default' }}
+          {...attributes}
+          {...listeners}
+        >
+          <DragIndicatorIcon fontSize="small" />
+        </IconButton>
+      </TableCell>
+      {children}
+    </TableRow>
   )
 }
 
@@ -152,6 +238,34 @@ function MembersSection({
   const [role, setRole] = useState('MEMBER')
   const [inviteEmail, setInviteEmail] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const rotationIds = club.members
+    .map((m) => m.memberId)
+    .sort()
+    .join(',')
+  const [order, setOrder] = useState(() => rotationIdsFrom(club))
+  const orderedMembers = order.flatMap((id) => club.members.filter((m) => m.memberId === id))
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+
+  useEffect(() => {
+    setOrder(rotationIdsFrom(club))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rotationIds])
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    const previous = order
+    const next = arrayMove(order, order.indexOf(String(active.id)), order.indexOf(String(over.id)))
+    setOrder(next)
+    setError(null)
+    try {
+      await clubsApi.updateRotation(club.id, next)
+      refreshColor()
+    } catch (err) {
+      setOrder((current) => (current === next ? previous : current))
+      setError(err instanceof ApiError ? err.message : 'Something went wrong')
+    }
+  }
 
   const handleAdd = async (event: FormEvent) => {
     event.preventDefault()
@@ -208,67 +322,78 @@ function MembersSection({
         </Alert>
       )}
       <Paper>
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>Color</TableCell>
-              <TableCell>Name</TableCell>
-              <TableCell>Role</TableCell>
-              <TableCell>Rotation position</TableCell>
-              <TableCell align="center">Reviews public</TableCell>
-              <TableCell align="center">Watchlist public</TableCell>
-              <TableCell align="right" />
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {club.members.map((m) => (
-              <TableRow key={m.memberId}>
-                <TableCell>
-                  <MemberColorEditor
-                    clubId={club.id}
-                    member={m}
-                    editable={isAdmin || m.memberId === me?.id}
-                    onChange={refreshColor}
-                    onError={setError}
-                  />
-                </TableCell>
-                <TableCell>{m.name}</TableCell>
-                <TableCell>
-                  <Select size="small" value={m.role} onChange={(e) => handleRoleChange(m.memberId, e.target.value)}>
-                    <MenuItem value="ADMIN">ADMIN</MenuItem>
-                    <MenuItem value="MEMBER">MEMBER</MenuItem>
-                  </Select>
-                </TableCell>
-                <TableCell>{m.rotationOrder}</TableCell>
-                <TableCell align="center">
-                  <MemberVisibilityCheckbox
-                    clubId={club.id}
-                    member={m}
-                    field="reviewsPublic"
-                    editable={isAdmin || m.memberId === me?.id}
-                    onChange={refreshColor}
-                    onError={setError}
-                  />
-                </TableCell>
-                <TableCell align="center">
-                  <MemberVisibilityCheckbox
-                    clubId={club.id}
-                    member={m}
-                    field="watchlistPublic"
-                    editable={isAdmin || m.memberId === me?.id}
-                    onChange={refreshColor}
-                    onError={setError}
-                  />
-                </TableCell>
-                <TableCell align="right">
-                  <IconButton size="small" onClick={() => handleRemove(m.memberId)} title="Remove member">
-                    <DeleteIcon fontSize="small" />
-                  </IconButton>
-                </TableCell>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={isAdmin ? handleDragEnd : undefined}
+        >
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell />
+                <TableCell>Color</TableCell>
+                <TableCell>Name</TableCell>
+                <TableCell>Role</TableCell>
+                <TableCell align="center">Reviews public</TableCell>
+                <TableCell align="center">Watchlist public</TableCell>
+                <TableCell align="right" />
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHead>
+            <SortableContext items={order} strategy={verticalListSortingStrategy}>
+              <TableBody>
+                {orderedMembers.map((m) => (
+                  <SortableMemberRow key={m.memberId} memberId={m.memberId} editable={isAdmin}>
+                    <TableCell>
+                      <MemberColorEditor
+                        clubId={club.id}
+                        member={m}
+                        editable={isAdmin || m.memberId === me?.id}
+                        onChange={refreshColor}
+                        onError={setError}
+                      />
+                    </TableCell>
+                    <TableCell>{m.name}</TableCell>
+                    <TableCell>
+                      <Select
+                        size="small"
+                        value={m.role}
+                        onChange={(e) => handleRoleChange(m.memberId, e.target.value)}
+                      >
+                        <MenuItem value="ADMIN">ADMIN</MenuItem>
+                        <MenuItem value="MEMBER">MEMBER</MenuItem>
+                      </Select>
+                    </TableCell>
+                    <TableCell align="center">
+                      <MemberVisibilityCheckbox
+                        clubId={club.id}
+                        member={m}
+                        field="reviewsPublic"
+                        editable={isAdmin || m.memberId === me?.id}
+                        onChange={refreshColor}
+                        onError={setError}
+                      />
+                    </TableCell>
+                    <TableCell align="center">
+                      <MemberVisibilityCheckbox
+                        clubId={club.id}
+                        member={m}
+                        field="watchlistPublic"
+                        editable={isAdmin || m.memberId === me?.id}
+                        onChange={refreshColor}
+                        onError={setError}
+                      />
+                    </TableCell>
+                    <TableCell align="right">
+                      <IconButton size="small" onClick={() => handleRemove(m.memberId)} title="Remove member">
+                        <DeleteIcon fontSize="small" />
+                      </IconButton>
+                    </TableCell>
+                  </SortableMemberRow>
+                ))}
+              </TableBody>
+            </SortableContext>
+          </Table>
+        </DndContext>
       </Paper>
       <Box component="form" onSubmit={handleAdd} sx={{ display: 'flex', gap: 1, mt: 2 }}>
         <MemberSearchAutocomplete
@@ -371,81 +496,7 @@ function MemberVisibilityCheckbox({
   }
 
   return (
-    <Checkbox
-      size="small"
-      checked={checked}
-      disabled={!editable}
-      onChange={(e) => handleChange(e.target.checked)}
-    />
-  )
-}
-
-function RotationSection({ club }: { club: ClubDetail }) {
-  const memberIds = club.members.map((m) => m.memberId).sort().join(',')
-  const [order, setOrder] = useState(() => [...club.members].sort((a, b) => a.rotationOrder - b.rotationOrder).map((m) => m.memberId))
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    setOrder([...club.members].sort((a, b) => a.rotationOrder - b.rotationOrder).map((m) => m.memberId))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [memberIds])
-
-  const move = async (index: number, direction: -1 | 1) => {
-    // Functional setOrder + flushSync, not a closed-over `order` read: two rapid clicks can fire from the same
-    // render, and without this a stale array/unflushed update would silently drop one move. See
-    // `LanguagePreferencesSection.persist` below for the fuller writeup.
-    let previous: string[] = []
-    let next: string[] = []
-    flushSync(() => {
-      setOrder((current) => {
-        previous = current
-        const target = index + direction
-        if (target < 0 || target >= current.length) {
-          next = current
-          return current
-        }
-        next = [...current]
-        ;[next[index], next[target]] = [next[target], next[index]]
-        return next
-      })
-    })
-    if (next === previous) return
-    setError(null)
-    try {
-      await clubsApi.updateRotation(club.id, next)
-    } catch (err) {
-      setOrder(previous)
-      setError(err instanceof ApiError ? err.message : 'Something went wrong')
-    }
-  }
-
-  return (
-    <Box>
-      <Typography variant="h6" gutterBottom>
-        Rotation order
-      </Typography>
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {error}
-        </Alert>
-      )}
-      <Paper sx={{ p: 2 }}>
-        <Stack spacing={1}>
-          {order.map((memberId, index) => (
-            <Stack key={memberId} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              <Chip label={index + 1} size="small" />
-              <Typography sx={{ flexGrow: 1 }}>{memberName(club.members, memberId)}</Typography>
-              <IconButton size="small" onClick={() => move(index, -1)} disabled={index === 0}>
-                <ArrowUpwardIcon fontSize="small" />
-              </IconButton>
-              <IconButton size="small" onClick={() => move(index, 1)} disabled={index === order.length - 1}>
-                <ArrowDownwardIcon fontSize="small" />
-              </IconButton>
-            </Stack>
-          ))}
-        </Stack>
-      </Paper>
-    </Box>
+    <Checkbox size="small" checked={checked} disabled={!editable} onChange={(e) => handleChange(e.target.checked)} />
   )
 }
 
@@ -468,35 +519,34 @@ function RatingScalesSection({ clubId }: { clubId: string }) {
   )
 }
 
-function RatingScaleCard({
-  clubId,
-  scale,
-  onChange,
-}: {
-  clubId: string
-  scale: RatingScale
-  onChange: () => void
-}) {
+function RatingScaleCard({ clubId, scale, onChange }: { clubId: string; scale: RatingScale; onChange: () => void }) {
   const sortedOptions = [...scale.options].sort((a, b) => a.position - b.position)
+  const optionIds = sortedOptions.map((o) => o.id).join(',')
+  const [order, setOrder] = useState(() => sortedOptions.map((o) => o.id))
+  const orderedOptions = order.flatMap((id) => sortedOptions.filter((o) => o.id === id))
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
   const [error, setError] = useState<string | null>(null)
   const [newLabel, setNewLabel] = useState('')
   const [newColor, setNewColor] = useState(hueToPastelHex(0))
   const [newEmoji, setNewEmoji] = useState('')
 
-  const handleMove = async (index: number, direction: -1 | 1) => {
-    const target = index + direction
-    if (target < 0 || target >= sortedOptions.length) return
-    const reordered = [...sortedOptions]
-    ;[reordered[index], reordered[target]] = [reordered[target], reordered[index]]
+  useEffect(() => {
+    setOrder(sortedOptions.map((o) => o.id))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [optionIds])
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    const previous = order
+    const next = arrayMove(order, order.indexOf(String(active.id)), order.indexOf(String(over.id)))
+    setOrder(next)
     setError(null)
     try {
-      await clubsApi.updateRatingOptionOrder(
-        clubId,
-        scale.id,
-        reordered.map((o) => o.id),
-      )
+      await clubsApi.updateRatingOptionOrder(clubId, scale.id, next)
       onChange()
     } catch (err) {
+      setOrder((current) => (current === next ? previous : current))
       setError(err instanceof ApiError ? err.message : 'Something went wrong')
     }
   }
@@ -524,33 +574,28 @@ function RatingScaleCard({
           {error}
         </Alert>
       )}
-      <Stack spacing={1}>
-        {sortedOptions.map((option, index) => (
-          <RatingOptionEditor
-            key={option.id}
-            clubId={clubId}
-            option={option}
-            otherOptions={sortedOptions.filter((o) => o.id !== option.id)}
-            canMoveUp={index > 0}
-            canMoveDown={index < sortedOptions.length - 1}
-            canDelete={sortedOptions.length > 1}
-            onMove={(direction) => handleMove(index, direction)}
-            onChange={onChange}
-          />
-        ))}
-      </Stack>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext items={order} strategy={verticalListSortingStrategy}>
+          <Stack spacing={1}>
+            {orderedOptions.map((option) => (
+              <SortableOptionRow key={option.id} optionId={option.id}>
+                <RatingOptionEditor
+                  clubId={clubId}
+                  option={option}
+                  otherOptions={sortedOptions.filter((o) => o.id !== option.id)}
+                  canDelete={sortedOptions.length > 1}
+                  onChange={onChange}
+                />
+              </SortableOptionRow>
+            ))}
+          </Stack>
+        </SortableContext>
+      </DndContext>
       <Box component="form" onSubmit={handleAdd} sx={{ mt: 1.5 }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <PastelColorPicker value={newColor} onChange={setNewColor} width={80} height={24} />
-          <TextField
-            size="small"
-            variant="standard"
-            placeholder="🙂"
-            value={newEmoji}
-            onChange={(e) => setNewEmoji(e.target.value)}
-            slotProps={{ htmlInput: { maxLength: 8, 'aria-label': 'Emoji' } }}
-            sx={{ width: 48 }}
-          />
+          <Box sx={{ width: 34, flexShrink: 0 }} />
+          <PastelColorPicker value={newColor} onChange={setNewColor} width={100} height={24} />
+          <EmojiPickerField value={newEmoji} onChange={setNewEmoji} />
           <TextField
             size="small"
             variant="standard"
@@ -586,7 +631,10 @@ function LanguagePreferencesSection({ club, onChange }: { club: ClubDetail; onCh
   // without it, two rapid actions in the same render could race on a stale list, and the updaters here weren't
   // guaranteed to run before `nextPreferred`/`nextIgnored` were read below, so the API call was firing `[]`/`[]`
   // and silently wiping both lists on every edit.
-  const persist = async (updatePreferred: (current: string[]) => string[], updateIgnored: (current: string[]) => string[]) => {
+  const persist = async (
+    updatePreferred: (current: string[]) => string[],
+    updateIgnored: (current: string[]) => string[],
+  ) => {
     let previousPreferred: string[] = []
     let nextPreferred: string[] = []
     let previousIgnored: string[] = []
@@ -615,13 +663,16 @@ function LanguagePreferencesSection({ club, onChange }: { club: ClubDetail; onCh
   }
 
   const movePreferred = (index: number, direction: -1 | 1) => {
-    persist((current) => {
-      const target = index + direction
-      if (target < 0 || target >= current.length) return current
-      const next = [...current]
-      ;[next[index], next[target]] = [next[target], next[index]]
-      return next
-    }, (current) => current)
+    persist(
+      (current) => {
+        const target = index + direction
+        if (target < 0 || target >= current.length) return current
+        const next = [...current]
+        ;[next[index], next[target]] = [next[target], next[index]]
+        return next
+      },
+      (current) => current,
+    )
   }
 
   const addPreferred = (event: FormEvent) => {
@@ -634,11 +685,17 @@ function LanguagePreferencesSection({ club, onChange }: { club: ClubDetail; onCh
     const code = normalizeLanguageCode(newPreferred)!
     if (preferred.includes(code)) return
     setNewPreferred('')
-    persist((current) => (current.includes(code) ? current : [...current, code]), (current) => current)
+    persist(
+      (current) => (current.includes(code) ? current : [...current, code]),
+      (current) => current,
+    )
   }
 
   const removePreferred = (code: string) => {
-    persist((current) => current.filter((c) => c !== code), (current) => current)
+    persist(
+      (current) => current.filter((c) => c !== code),
+      (current) => current,
+    )
   }
 
   const addIgnored = (event: FormEvent) => {
@@ -651,11 +708,17 @@ function LanguagePreferencesSection({ club, onChange }: { club: ClubDetail; onCh
     const code = normalizeLanguageCode(newIgnored)!
     if (ignored.includes(code)) return
     setNewIgnored('')
-    persist((current) => current, (current) => (current.includes(code) ? current : [...current, code]))
+    persist(
+      (current) => current,
+      (current) => (current.includes(code) ? current : [...current, code]),
+    )
   }
 
   const removeIgnored = (code: string) => {
-    persist((current) => current, (current) => current.filter((c) => c !== code))
+    persist(
+      (current) => current,
+      (current) => current.filter((c) => c !== code),
+    )
   }
 
   return (
@@ -664,8 +727,8 @@ function LanguagePreferencesSection({ club, onChange }: { club: ClubDetail; onCh
         Language preferences
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        ISO 639-1 codes (e.g. "en", "pt"), optionally region-qualified (e.g. "pt-BR" vs "pt-PT"), used to pick a
-        display title for movies/series that don't have a custom title or a specific language chosen.
+        ISO 639-1 codes (e.g. "en", "pt"), optionally region-qualified (e.g. "pt-BR" vs "pt-PT"), used to pick a display
+        title for movies/series that don't have a custom title or a specific language chosen.
       </Typography>
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -752,7 +815,9 @@ function LanguageCodeAutocomplete({ value, onChange }: { value: string; onChange
       filterOptions={(options, state) => {
         const query = state.inputValue.trim().toLowerCase()
         if (!query) return []
-        return options.filter((code) => code.startsWith(query) || languageName(code).toLowerCase().includes(query)).slice(0, 8)
+        return options
+          .filter((code) => code.startsWith(query) || languageName(code).toLowerCase().includes(query))
+          .slice(0, 8)
       }}
       renderOption={(props, code) => (
         <li {...props} key={code}>
@@ -770,19 +835,13 @@ function RatingOptionEditor({
   clubId,
   option,
   otherOptions,
-  canMoveUp,
-  canMoveDown,
   canDelete,
-  onMove,
   onChange,
 }: {
   clubId: string
   option: RatingOption
   otherOptions: RatingOption[]
-  canMoveUp: boolean
-  canMoveDown: boolean
   canDelete: boolean
-  onMove: (direction: -1 | 1) => void
   onChange: () => void
 }) {
   const [label, setLabel] = useState(option.label)
@@ -791,12 +850,13 @@ function RatingOptionEditor({
   const [error, setError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
 
-  const handleBlurSave = async (colorOverride?: string) => {
-    const savedColor = colorOverride ?? color
-    if (label === option.label && savedColor === option.color && emoji === (option.emoji ?? '')) return
+  const handleBlurSave = async (overrides: { color?: string; emoji?: string } = {}) => {
+    const savedColor = overrides.color ?? color
+    const savedEmoji = overrides.emoji ?? emoji
+    if (label === option.label && savedColor === option.color && savedEmoji === (option.emoji ?? '')) return
     setError(null)
     try {
-      await clubsApi.updateRatingOption(clubId, option.id, { label, color: savedColor, emoji })
+      await clubsApi.updateRatingOption(clubId, option.id, { label, color: savedColor, emoji: savedEmoji })
       onChange()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong')
@@ -804,18 +864,15 @@ function RatingOptionEditor({
   }
 
   return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-      <PastelColorPicker value={color} onChange={setColor} onCommit={handleBlurSave} width={100} height={24} />
-      <TextField
-        size="small"
-        variant="standard"
-        value={emoji}
-        onChange={(e) => setEmoji(e.target.value)}
-        onBlur={() => handleBlurSave()}
-        placeholder="🙂"
-        slotProps={{ htmlInput: { maxLength: 8, 'aria-label': 'Emoji' } }}
-        sx={{ width: 48 }}
+    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexGrow: 1, minWidth: 0 }}>
+      <PastelColorPicker
+        value={color}
+        onChange={setColor}
+        onCommit={(hex) => handleBlurSave({ color: hex })}
+        width={100}
+        height={24}
       />
+      <EmojiPickerField value={emoji} onChange={setEmoji} onCommit={(picked) => handleBlurSave({ emoji: picked })} />
       <TextField
         size="small"
         variant="standard"
@@ -824,12 +881,6 @@ function RatingOptionEditor({
         onBlur={() => handleBlurSave()}
         sx={{ flexGrow: 1 }}
       />
-      <IconButton size="small" onClick={() => onMove(-1)} disabled={!canMoveUp}>
-        <ArrowUpwardIcon fontSize="small" />
-      </IconButton>
-      <IconButton size="small" onClick={() => onMove(1)} disabled={!canMoveDown}>
-        <ArrowDownwardIcon fontSize="small" />
-      </IconButton>
       <IconButton size="small" onClick={() => setDeleteOpen(true)} disabled={!canDelete} title="Delete option">
         <DeleteIcon fontSize="small" />
       </IconButton>

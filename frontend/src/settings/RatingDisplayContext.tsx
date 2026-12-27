@@ -41,7 +41,7 @@ const RatingDisplayContext = createContext<RatingDisplayContextValue | null>(nul
 
 /** Purely a personal display preference (like a theme toggle), not club data -- kept in localStorage rather than
  * on Member server-side, since it doesn't need to be shared with or visible to anyone else. `fillWith` stays null
- * until the viewer picks one, so the screen-width default applies to them: emoji on small screens, description on
+ * until the viewer picks one, so the screen-width default applies to them: no text on small screens, description on
  * roomy ones. */
 export function RatingDisplayProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<RatingDisplaySettings>(loadSettings)
@@ -54,7 +54,7 @@ export function RatingDisplayProvider({ children }: { children: ReactNode }) {
   const value = useMemo<RatingDisplayContextValue>(
     () => ({
       gradientPercent: settings.gradientPercent,
-      fillWith: settings.fillWith ?? (roomy ? 'description' : 'emoji'),
+      fillWith: settings.fillWith ?? (roomy ? 'description' : 'none'),
       setGradientPercent: (gradientPercent) => setSettings((s) => ({ ...s, gradientPercent })),
       setFillWith: (fillWith) => setSettings((s) => ({ ...s, fillWith })),
     }),
