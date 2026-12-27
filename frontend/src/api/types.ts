@@ -380,6 +380,7 @@ export interface RankedMovie {
   originalTitle: string
   originalLanguage: string | null
   year: number | null
+  director: string | null
   imdbId: string
   posterUrl: string | null
   translations: Translation[]

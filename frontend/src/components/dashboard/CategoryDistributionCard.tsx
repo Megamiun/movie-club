@@ -1,7 +1,7 @@
 import { Paper, Stack, Typography } from '@mui/material'
 import { useColorScheme } from '@mui/material/styles'
 import type { Bucket } from '../../api/types'
-import { mergeChooserCounts } from '../../utils/chooserCounts'
+import { mergeChooserCounts, rankBuckets } from '../../utils/chooserCounts'
 import { categoricalColor, MAX_CATEGORICAL_SERIES, OTHER_COLOR } from '../../utils/vibrantPalette'
 import { BucketBarChart, type ChooserSeries } from './BucketBarChart'
 import { EmptyState } from './EmptyState'
@@ -17,6 +17,9 @@ interface Props {
   emptyMessage: string
   selectedChooser?: ChooserSeries
   memberFiltered?: boolean
+  /** Re-ranks the buckets by the selected member's own count. For count-ranked distributions only; fixed-order ones
+   * (rating options, IMDb bands) keep their order. */
+  orderByChooser?: boolean
 }
 
 /** Folds anything past the palette's size into one "Other" bucket (merged counts and movie lists) rather than
@@ -35,7 +38,16 @@ function foldToOther(buckets: Bucket[], max: number): Bucket[] {
 }
 
 /** Shared across genre, IMDb-band, and quality/sentiment distributions -- just fed that case's own buckets. */
-export function CategoryDistributionCard({ title, buckets, mutedLabels = [], emojiByLabel = {}, emptyMessage, selectedChooser, memberFiltered = false }: Props) {
+export function CategoryDistributionCard({
+  title,
+  buckets,
+  mutedLabels = [],
+  emojiByLabel = {},
+  emptyMessage,
+  selectedChooser,
+  memberFiltered = false,
+  orderByChooser = false,
+}: Props) {
   const { mode } = useColorScheme()
   const resolvedMode = mode === 'dark' ? 'dark' : 'light'
 
@@ -52,7 +64,8 @@ export function CategoryDistributionCard({ title, buckets, mutedLabels = [], emo
 
   const real = buckets.filter((bucket) => !mutedLabels.includes(bucket.label))
   const muted = buckets.filter((bucket) => mutedLabels.includes(bucket.label))
-  const folded = foldToOther(real, MAX_CATEGORICAL_SERIES)
+  const ranked = orderByChooser && selectedChooser ? rankBuckets(real, selectedChooser.memberId) : real
+  const folded = foldToOther(ranked, MAX_CATEGORICAL_SERIES)
   const displayBuckets = [...folded, ...muted]
   const neutralLabels = new Set([...mutedLabels, 'Other'])
 

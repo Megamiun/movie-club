@@ -350,12 +350,17 @@ function MovieRowView({
           {item.position === null ? '' : item.position + 1}
         </Typography>
       )}
-      <Avatar variant="rounded" src={item.posterUrl ?? undefined} alt="" sx={{ width: 40, height: 60 }} />
+      <Avatar variant="rounded" src={item.posterUrl ?? undefined} alt="" sx={{ width: 48, height: 72 }} />
       <Box sx={{ minWidth: 0, flex: 1 }}>
         <Typography noWrap>{title}</Typography>
         {item.year !== null && (
           <Typography variant="caption" color="text.secondary">
             {item.year}
+          </Typography>
+        )}
+        {item.director !== null && (
+          <Typography variant="caption" color="text.secondary" component="div" noWrap>
+            {item.director}
           </Typography>
         )}
       </Box>
@@ -400,7 +405,7 @@ function DragPreview({ movie, languagePrefs }: { movie: RankedMovie; languagePre
       variant="outlined"
       sx={{ p: 1, display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 280, boxShadow: 4 }}
     >
-      <Avatar variant="rounded" src={movie.posterUrl ?? undefined} alt="" sx={{ width: 40, height: 60 }} />
+      <Avatar variant="rounded" src={movie.posterUrl ?? undefined} alt="" sx={{ width: 48, height: 72 }} />
       <Typography noWrap>{title}</Typography>
     </Paper>
   )
@@ -496,7 +501,7 @@ function PositionInput({
           onKeyDown: handleKeyDown,
         },
       }}
-      sx={{ width: 72, flexShrink: 0 }}
+      sx={{ width: `calc(${String(total).length}ch + 28px)`, flexShrink: 0 }}
     />
   )
 }

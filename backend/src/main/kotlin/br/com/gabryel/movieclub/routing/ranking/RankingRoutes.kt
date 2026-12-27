@@ -46,6 +46,7 @@ private fun RankedMovie.toResponse() = RankedMovieResponse(
     originalTitle = movie.originalTitle,
     originalLanguage = movie.originalLanguage,
     year = movie.year,
+    director = movie.director,
     imdbId = movie.imdbId,
     posterUrl = movie.posterUrl,
     translations = movie.translations.map { TranslationResponse(it.languageCode, it.countryCode, it.englishName, it.title) },

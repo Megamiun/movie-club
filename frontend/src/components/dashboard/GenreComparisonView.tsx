@@ -49,6 +49,7 @@ export function GenreComparisonView({ clubId, currentLabel, currentBuckets, avai
           buckets={currentBuckets}
           emptyMessage="No genres to show for this period."
           selectedChooser={selectedChooser}
+          orderByChooser
         />
         {enabled && !compareLoading && compareStats && (
           <CategoryDistributionCard
@@ -56,6 +57,7 @@ export function GenreComparisonView({ clubId, currentLabel, currentBuckets, avai
             buckets={compareStats.genreCounts}
             emptyMessage="No genres for this period."
             selectedChooser={selectedChooser}
+            orderByChooser
           />
         )}
       </Box>

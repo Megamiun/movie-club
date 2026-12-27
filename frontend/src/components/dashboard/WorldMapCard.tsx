@@ -5,7 +5,7 @@ import { ComposableMap, Geographies, Geography } from 'react-simple-maps'
 import type { Bucket } from '../../api/types'
 import { useContainerHeight } from '../../hooks/useContainerHeight'
 import { countryFlag, countryName } from '../../utils/country'
-import { mergeChooserCounts } from '../../utils/chooserCounts'
+import { mergeChooserCounts, rankBuckets } from '../../utils/chooserCounts'
 import { sequentialColor } from '../../utils/vibrantPalette'
 import type { ChooserSeries } from './BucketBarChart'
 import { EmptyState } from './EmptyState'
@@ -51,7 +51,7 @@ export function WorldMapCard({
   const listRows = mapHeight > 0 ? Math.max(1, Math.floor(mapHeight / LIST_ROW_HEIGHT)) : FALLBACK_LIST_ROWS
 
   const ranked = useMemo(() => {
-    const sorted = [...buckets].sort((a, b) => b.count - a.count)
+    const sorted = rankBuckets(buckets, selectedChooser?.memberId)
     const overflow = sorted.length > listRows
     const shown = overflow ? sorted.slice(0, listRows - 1) : sorted
     const rows = shown.map((bucket) => ({
@@ -73,7 +73,7 @@ export function WorldMapCard({
         chooserCounts: mergeChooserCounts(rest.map((bucket) => bucket.chooserCounts)),
       },
     ]
-  }, [buckets, listRows])
+  }, [buckets, listRows, selectedChooser])
 
   const bucketByMapName = useMemo(() => {
     const map = new Map<string, Bucket>()

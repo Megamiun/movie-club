@@ -10,6 +10,7 @@ data class RankedMovieResponse(
     val originalTitle: String,
     val originalLanguage: String?,
     val year: Int?,
+    val director: String?,
     val imdbId: String,
     val posterUrl: String?,
     val translations: List<TranslationResponse>,
