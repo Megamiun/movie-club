@@ -51,6 +51,7 @@ export function ReviewsList({
                   onSaveSentiment={(optionId) => onSaveSentiment(m.memberId, optionId)}
                   initialComment={r?.comment}
                   onSaveComment={onSaveComment}
+                  align="left"
                 />
               </Box>
               {r?.comment && (

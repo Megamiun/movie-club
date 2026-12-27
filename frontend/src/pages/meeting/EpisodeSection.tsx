@@ -30,6 +30,7 @@ import { useAuth } from '../../auth/AuthContext'
 import { useAsync } from '../../hooks/useAsync'
 import { useSmartPolling } from '../../hooks/useSmartPolling'
 import { useSeasonNumbers, type SeasonCodeInfo } from '../../hooks/useSeasonNumbers'
+import { formatDuration } from '../../utils/duration'
 import { episodeCode } from '../../utils/episode'
 import { resolveTitle, type LanguagePreferences } from '../../utils/title'
 
@@ -236,7 +237,7 @@ function EpisodeItem({
         <Stack spacing={2}>
           <Typography variant="body2" color="text.secondary">
             Director: {episode.director ?? '—'} &middot; Runtime:{' '}
-            {episode.runtimeMinutes ? `${episode.runtimeMinutes}min` : '—'}
+            {episode.runtimeMinutes ? formatDuration(episode.runtimeMinutes) : '—'}
           </Typography>
           {episode.overview && (
             <Typography variant="body2" color="text.secondary">
@@ -263,6 +264,7 @@ function EpisodeItem({
             onSaveSentiment={handleSaveSentiment}
             initialComment={myReview?.comment}
             onSaveComment={handleSaveComment}
+            align="left"
           />
         </Stack>
       </AccordionDetails>

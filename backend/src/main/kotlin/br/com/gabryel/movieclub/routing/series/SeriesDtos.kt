@@ -16,6 +16,7 @@ data class SeriesSearchResultResponse(
     val originalTitle: String,
     val year: Int?,
     val posterUrl: String?,
+    val creator: String?,
 )
 
 @Serializable

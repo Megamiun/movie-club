@@ -373,6 +373,7 @@ private fun TmdbTvSearchItem.toResponse() = SeriesSearchResultResponse(
     originalTitle = originalName,
     year = year,
     posterUrl = posterPath?.let { "https://image.tmdb.org/t/p/w92$it" },
+    creator = creator,
 )
 
 private fun EpisodeSearchRow.toResponse() = EpisodeSearchResultResponse(

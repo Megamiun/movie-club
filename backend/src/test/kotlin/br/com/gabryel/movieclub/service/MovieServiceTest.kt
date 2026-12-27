@@ -131,6 +131,43 @@ class MovieServiceTest {
     }
 
     @Test
+    fun `addMovieByTmdbId records the chosen member and logs the creation against them`(): Unit = runBlocking {
+        val chosenById = Uuid.random()
+        every { meetingRepository.findById(meetingId) } returns meeting()
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { clubService.requireMembership(clubId, chosenById) } returns membership()
+        coEvery { tmdbClient.getMovieDetails(411088) } returns TmdbMovieDetails(
+            originalTitle = "Contratiempo",
+            title = "The Invisible Guest",
+            externalIds = TmdbExternalIds(imdbId = "tt4857264"),
+        )
+        val pickId = Uuid.random()
+        every {
+            movieRepository.create(
+                meetingId = meetingId,
+                chosenById = chosenById,
+                imdbId = "tt4857264",
+                metadata = any(),
+                mediaItemId = any(),
+            )
+        } returns movie(id = pickId)
+
+        movieService.addMovieByTmdbId(meetingId, memberId, 411088, chosenById = chosenById)
+
+        verify {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = MEETING_MOVIE,
+                entityId = pickId,
+                field = "created",
+                changedBy = memberId,
+                subjectMemberId = chosenById,
+                newValue = mapOf("meetingId" to meetingId.toString(), "imdbId" to "tt4857264"),
+            )
+        }
+    }
+
+    @Test
     fun `addMovie logs the pick's creation`() = runBlocking {
         every { meetingRepository.findById(meetingId) } returns meeting()
         every { clubService.requireMembership(clubId, memberId) } returns membership()
@@ -589,6 +626,21 @@ class MovieServiceTest {
         title = "Contratiempo",
         createdAt = Clock.System.now(),
     )
+
+    @Test
+    fun `searchMovies attaches each result's director, and leaves it null when TMDB details fail`(): Unit = runBlocking {
+        coEvery { tmdbClient.searchMovies("parasite") } returns listOf(searchItem(496243, "Parasite"), searchItem(1, "Other"))
+        coEvery { tmdbClient.getMovieDetails(496243) } returns TmdbMovieDetails(
+            originalTitle = "Parasite",
+            title = "Parasite",
+            credits = TmdbCredits(crew = listOf(TmdbCrewMember(name = "Bong Joon-ho", job = "Director"))),
+        )
+        coEvery { tmdbClient.getMovieDetails(1) } throws RuntimeException("TMDB down")
+
+        val results = movieService.searchMovies("parasite")
+
+        assertEquals(listOf("Bong Joon-ho", null), results.map { it.director })
+    }
 
     private fun searchItem(id: Int, title: String) = TmdbMovieSearchItem(id = id, title = title, originalTitle = title)
 

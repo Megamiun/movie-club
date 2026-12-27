@@ -7,6 +7,7 @@ data class AddMovieRequest(
     val imdbUrlOrId: String? = null,
     val tmdbId: String? = null,
     val watchLink: String? = null,
+    val chosenByMemberId: String? = null,
     // Sources the pick from an existing Watchlist entry (WatchlistService.moveEntryToMeeting) instead of a fresh
     // TMDB/IMDB lookup -- mutually exclusive with imdbUrlOrId/tmdbId.
     val fromWatchlistEntryId: String? = null,
@@ -19,6 +20,7 @@ data class MovieSearchResultResponse(
     val originalTitle: String,
     val year: Int?,
     val posterUrl: String?,
+    val director: String?,
 )
 
 @Serializable

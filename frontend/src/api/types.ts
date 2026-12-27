@@ -60,6 +60,8 @@ export interface TmdbSearchResult {
   originalTitle: string
   year: number | null
   posterUrl: string | null
+  director?: string | null
+  creator?: string | null
 }
 
 interface EpisodeSearchSeriesTitle {

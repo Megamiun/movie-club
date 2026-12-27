@@ -17,8 +17,6 @@ export const seriesApi = {
 
   search: (query: string) => api.get<TmdbSearchResult[]>(`/series/search?q=${encodeURIComponent(query)}`),
 
-  add: (clubId: string, imdbUrlOrId: string) => api.post<Series>(`/clubs/${clubId}/series`, { imdbUrlOrId }),
-
   addByTmdbId: (clubId: string, tmdbId: string) => api.post<Series>(`/clubs/${clubId}/series`, { tmdbId }),
 
   get: (globalSeriesId: string) => api.get<SeriesCatalog>(`/series/${globalSeriesId}`),

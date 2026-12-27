@@ -1,19 +1,6 @@
 import AddIcon from '@mui/icons-material/Add'
 import { useAuth } from '../auth/AuthContext'
-import {
-  Alert,
-  Box,
-  Button,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemText,
-  Stack,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography,
-} from '@mui/material'
+import { Alert, Box, Button, List, ListItem, ListItemButton, ListItemText, Stack, Typography } from '@mui/material'
 import { useState, type FormEvent } from 'react'
 import { Link as RouterLink, useOutletContext } from 'react-router-dom'
 import { seriesApi } from '../api/series'
@@ -32,23 +19,16 @@ export function SeriesListPage() {
   const { club } = useOutletContext<ClubOutletContext>()
   const { data: series, loading, error, reload, silentReload } = useAsync(() => seriesApi.list(club.id), [club.id])
   useSmartPolling(silentReload, 7500)
-  const [addMode, setAddMode] = useState<'search' | 'imdb'>('search')
   const [selectedResult, setSelectedResult] = useState<TmdbSearchResult | null>(null)
-  const [imdbUrlOrId, setImdbUrlOrId] = useState('')
   const [submitError, setSubmitError] = useState<string | null>(null)
 
   const handleAdd = async (event: FormEvent) => {
     event.preventDefault()
+    if (!selectedResult) return
     setSubmitError(null)
     try {
-      if (addMode === 'search') {
-        if (!selectedResult) return
-        await seriesApi.addByTmdbId(club.id, selectedResult.tmdbId)
-        setSelectedResult(null)
-      } else {
-        await seriesApi.add(club.id, imdbUrlOrId)
-        setImdbUrlOrId('')
-      }
+      await seriesApi.addByTmdbId(club.id, selectedResult.tmdbId)
+      setSelectedResult(null)
       reload()
     } catch (err) {
       setSubmitError(err instanceof ApiError ? err.message : 'Something went wrong')
@@ -78,45 +58,24 @@ export function SeriesListPage() {
       </AsyncState>
 
       {member && (
-      <Box component="form" onSubmit={handleAdd} sx={{ mt: 3 }}>
-        {submitError && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {submitError}
-          </Alert>
-        )}
-        <ToggleButtonGroup
-          size="small"
-          exclusive
-          value={addMode}
-          onChange={(_, mode) => mode && setAddMode(mode)}
-          sx={{ mb: 1 }}
-        >
-          <ToggleButton value="search">Search by title</ToggleButton>
-          <ToggleButton value="imdb">IMDB URL/ID</ToggleButton>
-        </ToggleButtonGroup>
-        <Stack direction="row" spacing={1}>
-          {addMode === 'search' ? (
+        <Box component="form" onSubmit={handleAdd} sx={{ mt: 3 }}>
+          {submitError && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {submitError}
+            </Alert>
+          )}
+          <Stack direction="row" spacing={1}>
             <TmdbSearchAutocomplete
               search={seriesApi.search}
               value={selectedResult}
               onChange={setSelectedResult}
-              label="Series title"
+              label="Search series by title, TMDb ID or IMDb link"
             />
-          ) : (
-            <TextField
-              label="IMDB URL or tt id"
-              size="small"
-              value={imdbUrlOrId}
-              onChange={(e) => setImdbUrlOrId(e.target.value)}
-              required
-              fullWidth
-            />
-          )}
-          <Button type="submit" variant="contained" startIcon={<AddIcon />}>
-            Add series
-          </Button>
-        </Stack>
-      </Box>
+            <Button type="submit" variant="contained" startIcon={<AddIcon />} disabled={!selectedResult}>
+              Add series
+            </Button>
+          </Stack>
+        </Box>
       )}
     </Box>
   )

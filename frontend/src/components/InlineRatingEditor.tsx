@@ -49,6 +49,7 @@ export function InlineRatingEditor({
   onSaveSentiment,
   initialComment,
   onSaveComment,
+  align = 'center',
 }: {
   scales: RatingScale[]
   memberName: string
@@ -63,6 +64,7 @@ export function InlineRatingEditor({
   onSaveSentiment: (optionId: string | null) => void
   initialComment?: string | null
   onSaveComment?: (comment: string | null) => void | Promise<void>
+  align?: 'left' | 'center'
 }) {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
   const [comment, setComment] = useState(initialComment ?? '')
@@ -226,7 +228,7 @@ export function InlineRatingEditor({
           sx={{
             position: 'relative',
             width: boxWidth,
-            mx: 'auto',
+            mx: align === 'center' ? 'auto' : 0,
             // Safety net: a narrow phone with long Description-mode labels could make boxWidth wider than the
             // viewport, and flexShrink:0 below won't shrink it on its own -- max-width still clamps it per the
             // flexbox spec, avoiding a horizontal scrollbar.

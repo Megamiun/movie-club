@@ -1,6 +1,7 @@
 import { Box, Paper, Stack, Typography } from '@mui/material'
 import type { MovieHighlight } from '../../api/types'
 import { useMovieHighlightTitle } from '../../hooks/useMovieHighlightTitle'
+import { formatDuration } from '../../utils/duration'
 import type { LanguagePreferences } from '../../utils/title'
 import { EmptyState } from './EmptyState'
 import { StatCard } from './StatCard'
@@ -29,15 +30,13 @@ function TitleList({ movies, club }: { movies: MovieHighlight[]; club: LanguageP
 }
 
 function TimeStatRow({ minutes, chosenBy }: { minutes: number; chosenBy?: string }) {
-  const hours = Math.floor(minutes / 60)
-  const remainderMinutes = minutes % 60
   const days = minutes / 60 / 24
   const weeks = minutes / 60 / 24 / 7
   const label = (metric: string) => (chosenBy ? `${metric} chosen by ${chosenBy}` : metric)
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 2 }}>
       <StatCard label={label('Minutes')} value={minutes.toLocaleString()} />
-      <StatCard label={label('Hours')} value={`${hours}h ${remainderMinutes}min`} />
+      <StatCard label={label('Hours')} value={formatDuration(minutes)} />
       <StatCard label={label('Days')} value={days.toFixed(1)} subtitle={`${Math.floor(days)}d ${Math.round((days % 1) * 24)}h`} />
       <StatCard label={label('Weeks')} value={weeks.toFixed(2)} subtitle={weeksContext(weeks)} />
     </Box>
@@ -84,7 +83,7 @@ export function DurationStatsCard({
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
           <StatCard label={chosenBy ? `Longest movie chosen by ${chosenBy}` : 'Longest movie'} value={<TitleList movies={longestMovies} club={club} />} subtitle={longestMovies[0]?.detail} />
           <StatCard label={chosenBy ? `Shortest movie chosen by ${chosenBy}` : 'Shortest movie'} value={<TitleList movies={shortestMovies} club={club} />} subtitle={shortestMovies[0]?.detail} />
-          <StatCard label="Average" value={averageRuntimeMinutes != null ? `${Math.round(averageRuntimeMinutes)} min` : '—'} />
+          <StatCard label="Average" value={averageRuntimeMinutes != null ? formatDuration(Math.round(averageRuntimeMinutes)) : '—'} />
         </Box>
       </Stack>
     </Paper>

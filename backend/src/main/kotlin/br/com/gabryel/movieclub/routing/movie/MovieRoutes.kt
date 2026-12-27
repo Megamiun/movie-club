@@ -58,7 +58,13 @@ fun Route.movieRoutes(movieService: MovieService, watchlistService: WatchlistSer
                 body.fromWatchlistEntryId != null ->
                     watchlistService.moveEntryToMeeting(body.fromWatchlistEntryId.toUuidOrBadRequest(), meetingId, actingMemberId)
                 body.tmdbId != null ->
-                    movieService.addMovieByTmdbId(meetingId, actingMemberId, body.tmdbId.toIntOrBadRequest(), body.watchLink)
+                    movieService.addMovieByTmdbId(
+                        meetingId,
+                        actingMemberId,
+                        body.tmdbId.toIntOrBadRequest(),
+                        body.watchLink,
+                        body.chosenByMemberId?.toUuidOrBadRequest() ?: actingMemberId,
+                    )
                 body.imdbUrlOrId != null ->
                     movieService.addMovie(meetingId, actingMemberId, body.imdbUrlOrId, body.watchLink)
                 else -> throw BadRequestException("One of imdbUrlOrId, tmdbId, or fromWatchlistEntryId is required")
@@ -167,6 +173,7 @@ private fun TmdbMovieSearchItem.toResponse() = MovieSearchResultResponse(
     originalTitle = originalTitle,
     year = year,
     posterUrl = posterPath?.let { "https://image.tmdb.org/t/p/w92$it" },
+    director = director,
 )
 
 fun MovieReviewRow.toResponse() = MovieReviewResponse(

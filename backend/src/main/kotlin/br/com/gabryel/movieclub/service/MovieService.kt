@@ -26,6 +26,9 @@ import br.com.gabryel.movieclub.service.tmdb.TmdbMovieSearchItem
 import br.com.gabryel.movieclub.service.tmdb.imdbIdIn
 import br.com.gabryel.movieclub.service.tmdb.parseImdbId
 import br.com.gabryel.movieclub.service.tmdb.toTmdbPosterUrl
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import java.math.BigDecimal
 import kotlin.uuid.Uuid
 
@@ -43,13 +46,19 @@ class MovieService(
         if (query.isBlank()) return emptyList()
         val trimmed = query.trim()
         val imdbId = imdbIdIn(trimmed)
-        if (imdbId != null) {
+        val results = if (imdbId != null) {
             val tmdbId = tmdbClient.findByImdbId(imdbId)?.id ?: return emptyList()
-            return listOfNotNull(tmdbClient.findMovieById(tmdbId))
+            listOfNotNull(tmdbClient.findMovieById(tmdbId))
+        } else {
+            val byId = trimmed.toIntOrNull()?.let { tmdbClient.findMovieById(it) }
+            val byTitle = tmdbClient.searchMovies(trimmed).filterNot { it.id == byId?.id }
+            listOfNotNull(byId) + byTitle
         }
-        val byId = trimmed.toIntOrNull()?.let { tmdbClient.findMovieById(it) }
-        val byTitle = tmdbClient.searchMovies(trimmed).filterNot { it.id == byId?.id }
-        return listOfNotNull(byId) + byTitle
+        return coroutineScope {
+            results.map { item ->
+                async { item.copy(director = runCatching { tmdbClient.getMovieDetails(item.id).director }.getOrNull()) }
+            }.awaitAll()
+        }
     }
 
     suspend fun addMovie(
@@ -64,7 +73,7 @@ class MovieService(
         val summary = tmdbClient.findByImdbId(imdbId)
             ?: throw BadRequestException("Could not find TMDB metadata for $imdbId")
 
-        return createFromTmdb(meeting, actingMemberId, summary.id, watchLink)
+        return createFromTmdb(meeting, actingMemberId, actingMemberId, summary.id, watchLink)
     }
 
     suspend fun addMovieByTmdbId(
@@ -72,12 +81,20 @@ class MovieService(
         actingMemberId: Uuid,
         tmdbId: Int,
         watchLink: String? = null,
+        chosenById: Uuid = actingMemberId,
     ): MovieRow {
         val meeting = requireMeetingAccess(meetingId, actingMemberId)
-        return createFromTmdb(meeting, actingMemberId, tmdbId, watchLink)
+        clubService.requireMembership(meeting.clubId, chosenById)
+        return createFromTmdb(meeting, actingMemberId, chosenById, tmdbId, watchLink)
     }
 
-    private suspend fun createFromTmdb(meeting: MeetingRow, actingMemberId: Uuid, tmdbId: Int, watchLink: String?): MovieRow {
+    private suspend fun createFromTmdb(
+        meeting: MeetingRow,
+        actingMemberId: Uuid,
+        chosenById: Uuid,
+        tmdbId: Int,
+        watchLink: String?,
+    ): MovieRow {
         val details = tmdbClient.getMovieDetails(tmdbId)
         val imdbId = details.externalIds?.imdbId
             ?: throw BadRequestException("TMDB movie $tmdbId has no linked IMDB id")
@@ -89,14 +106,14 @@ class MovieService(
         val directorPersonId = resolveDirectorPersonId(details.director, details.directorTmdbId)
         val metadata = details.toMetadata(tmdbId).copy(imdbRating = imdbRating, directorPersonId = directorPersonId)
         val mediaItem = linkMediaItem(details, tmdbId, imdbId, metadata, imdbRating)
-        val movie = movieRepository.create(meeting.id, actingMemberId, imdbId, metadata, mediaItem.id, watchLink)
+        val movie = movieRepository.create(meeting.id, chosenById, imdbId, metadata, mediaItem.id, watchLink)
         auditLogService.record(
             clubId = meeting.clubId,
             entityType = MEETING_MOVIE,
             entityId = movie.id,
             field = "created",
             changedBy = actingMemberId,
-            subjectMemberId = actingMemberId,
+            subjectMemberId = chosenById,
             newValue = mapOf("meetingId" to meeting.id.toString(), "imdbId" to imdbId),
         )
         return movie

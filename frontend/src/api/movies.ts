@@ -8,11 +8,8 @@ export const moviesApi = {
 
   getTranslations: (movieId: string) => api.get<Translation[]>(`/movies/${movieId}/translations`),
 
-  add: (meetingId: string, imdbUrlOrId: string, watchLink?: string) =>
-    api.post<Movie>(`/meetings/${meetingId}/movies`, { imdbUrlOrId, watchLink }),
-
-  addByTmdbId: (meetingId: string, tmdbId: string, watchLink?: string) =>
-    api.post<Movie>(`/meetings/${meetingId}/movies`, { tmdbId, watchLink }),
+  addByTmdbId: (meetingId: string, tmdbId: string, chosenByMemberId: string, watchLink?: string) =>
+    api.post<Movie>(`/meetings/${meetingId}/movies`, { tmdbId, chosenByMemberId, watchLink }),
 
   update: (
     movieId: string,

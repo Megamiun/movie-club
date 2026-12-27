@@ -24,6 +24,7 @@ import br.com.gabryel.movieclub.exception.ForbiddenException
 import br.com.gabryel.movieclub.service.omdb.OmdbClient
 import br.com.gabryel.movieclub.service.omdb.OmdbSeasonEpisode
 import br.com.gabryel.movieclub.service.tmdb.TmdbClient
+import br.com.gabryel.movieclub.service.tmdb.TmdbCreator
 import br.com.gabryel.movieclub.service.tmdb.TmdbEpisodeDetails
 import br.com.gabryel.movieclub.service.tmdb.TmdbExternalIds
 import br.com.gabryel.movieclub.service.tmdb.TmdbSeasonDetails
@@ -866,6 +867,21 @@ class SeriesServiceTest {
         title = "Breaking Bad",
         createdAt = Clock.System.now(),
     )
+
+    @Test
+    fun `searchSeries attaches each result's creator, and leaves it null when TMDB details fail`(): Unit = runBlocking {
+        coEvery { tmdbClient.searchTv("dark") } returns listOf(searchItem(70523, "Dark"), searchItem(2, "Other"))
+        coEvery { tmdbClient.getTvDetails(70523) } returns TmdbTvDetails(
+            originalName = "Dark",
+            name = "Dark",
+            createdBy = listOf(TmdbCreator(name = "Baran bo Odar")),
+        )
+        coEvery { tmdbClient.getTvDetails(2) } throws RuntimeException("TMDB down")
+
+        val results = seriesService.searchSeries("dark")
+
+        assertEquals(listOf("Baran bo Odar", null), results.map { it.creator })
+    }
 
     private fun searchItem(id: Int, name: String) = TmdbTvSearchItem(id = id, name = name, originalName = name)
 

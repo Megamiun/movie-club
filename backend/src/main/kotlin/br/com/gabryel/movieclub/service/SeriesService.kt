@@ -29,6 +29,9 @@ import br.com.gabryel.movieclub.service.tmdb.TmdbTvSearchItem
 import br.com.gabryel.movieclub.service.tmdb.imdbIdIn
 import br.com.gabryel.movieclub.service.tmdb.parseImdbId
 import br.com.gabryel.movieclub.service.tmdb.toTmdbPosterUrl
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import java.math.BigDecimal
 import kotlin.uuid.Uuid
 
@@ -47,13 +50,19 @@ class SeriesService(
         if (query.isBlank()) return emptyList()
         val trimmed = query.trim()
         val imdbId = imdbIdIn(trimmed)
-        if (imdbId != null) {
+        val results = if (imdbId != null) {
             val tmdbId = tmdbClient.findTvByImdbId(imdbId)?.id ?: return emptyList()
-            return listOfNotNull(tmdbClient.findTvById(tmdbId))
+            listOfNotNull(tmdbClient.findTvById(tmdbId))
+        } else {
+            val byId = trimmed.toIntOrNull()?.let { tmdbClient.findTvById(it) }
+            val byTitle = tmdbClient.searchTv(trimmed).filterNot { it.id == byId?.id }
+            listOfNotNull(byId) + byTitle
         }
-        val byId = trimmed.toIntOrNull()?.let { tmdbClient.findTvById(it) }
-        val byTitle = tmdbClient.searchTv(trimmed).filterNot { it.id == byId?.id }
-        return listOfNotNull(byId) + byTitle
+        return coroutineScope {
+            results.map { item ->
+                async { item.copy(creator = runCatching { tmdbClient.getTvDetails(item.id).creator }.getOrNull()) }
+            }.awaitAll()
+        }
     }
 
     suspend fun addSeries(clubId: Uuid, actingMemberId: Uuid, imdbUrlOrId: String): SeriesRow {

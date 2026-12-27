@@ -229,7 +229,7 @@ export function MeetingsPage() {
   }
 
   const ratingMembers = visibleRatingMembers(club.members, member !== null)
-  const columnCount = 11 + ratingMembers.length
+  const columnCount = 10 + ratingMembers.length
   const meetingsForYear = meetings ?? []
   const seasonNumbers = useSeasonNumbers(meetingsForYear.flatMap((meeting) => meeting.episodes.map((pick) => pick.episode.seasonId)))
 
@@ -317,7 +317,6 @@ export function MeetingsPage() {
                       <TableCell>Genre</TableCell>
                       <TableCell>Country</TableCell>
                       <TableCell>IMDb</TableCell>
-                      <TableCell width={36} />
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -868,7 +867,6 @@ const MovieRow = memo(function MovieRow({
       <TableCell>
         <ImdbRatingLink rating={ratingLabel(movie)} imdbId={movie.imdbId} />
       </TableCell>
-      <TableCell align="center"><WatchLinkCell href={movie.watchLink} /></TableCell>
     </TableRow>
   )
 })
@@ -1042,12 +1040,10 @@ const EpisodeRow = memo(function EpisodeRow({
       <TableCell>
         <ImdbRatingLink rating={rating} imdbId={episode.imdbId} />
       </TableCell>
-      <TableCell align="center">—</TableCell>
     </TableRow>
   )
 })
 
-/** Movie picks' optional "where to watch" link -- episodes have no equivalent field. */
 function ImdbRatingLink({ rating, imdbId }: { rating: string | null; imdbId: string | null }) {
   if (!rating) return <>—</>
   if (!imdbId) return <>{rating}</>
@@ -1068,13 +1064,3 @@ function ImdbRatingLink({ rating, imdbId }: { rating: string | null; imdbId: str
   )
 }
 
-function WatchLinkCell({ href }: { href: string | null }) {
-  if (!href) return <>—</>
-  return (
-    <Tooltip title={href}>
-      <IconButton size="small" component="a" href={href} target="_blank" rel="noopener noreferrer">
-        <OpenInNewIcon fontSize="inherit" />
-      </IconButton>
-    </Tooltip>
-  )
-}

@@ -21,8 +21,6 @@ import {
   Select,
   Stack,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Typography,
 } from '@mui/material'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -34,6 +32,7 @@ import type { ClubMember, Movie, RatingScale, TmdbSearchResult } from '../../api
 import { AsyncState } from '../../components/AsyncState'
 import { CountryFlags } from '../../components/CountryFlags'
 import { ImdbLink } from '../../components/ImdbLink'
+import { MemberAutocomplete } from '../../components/MemberAutocomplete'
 import { MemberBadge } from '../../components/MemberBadge'
 import { ReviewsList } from '../../components/ReviewsList'
 import { TmdbSearchAutocomplete } from '../../components/TmdbSearchAutocomplete'
@@ -78,25 +77,18 @@ export function MovieSection({
   // pixel breakpoint disconnected from the actual poster size.
   const [listRef, listWidth] = useContainerWidth<HTMLDivElement>()
   const defaultExpanded = listWidth >= 2 * EXPANDED_POSTER_WIDTH
-  const [addMode, setAddMode] = useState<'search' | 'imdb'>('search')
+  const { member: viewer } = useAuth()
   const [selectedResult, setSelectedResult] = useState<TmdbSearchResult | null>(null)
-  const [imdbUrlOrId, setImdbUrlOrId] = useState('')
-  const [watchLink, setWatchLink] = useState('')
+  const [chosenByMemberId, setChosenByMemberId] = useState<string | null>(viewer?.id ?? null)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
   const handleAdd = async (event: FormEvent) => {
     event.preventDefault()
+    if (!selectedResult || !chosenByMemberId) return
     setSubmitError(null)
     try {
-      if (addMode === 'search') {
-        if (!selectedResult) return
-        await moviesApi.addByTmdbId(meetingId, selectedResult.tmdbId, watchLink || undefined)
-        setSelectedResult(null)
-      } else {
-        await moviesApi.add(meetingId, imdbUrlOrId, watchLink || undefined)
-        setImdbUrlOrId('')
-      }
-      setWatchLink('')
+      await moviesApi.addByTmdbId(meetingId, selectedResult.tmdbId, chosenByMemberId)
+      setSelectedResult(null)
       reload()
       onCloseAddForm()
     } catch (err) {
@@ -141,42 +133,21 @@ export function MovieSection({
                 {submitError}
               </Alert>
             )}
-            <ToggleButtonGroup
-              size="small"
-              exclusive
-              value={addMode}
-              onChange={(_, mode) => mode && setAddMode(mode)}
-              sx={{ mb: 1 }}
-            >
-              <ToggleButton value="search">Search by title</ToggleButton>
-              <ToggleButton value="imdb">IMDB URL/ID</ToggleButton>
-            </ToggleButtonGroup>
             <Stack spacing={1}>
-              {addMode === 'search' ? (
-                <TmdbSearchAutocomplete
-                  search={moviesApi.search}
-                  value={selectedResult}
-                  onChange={setSelectedResult}
-                  label="Movie title"
-                />
-              ) : (
-                <TextField
-                  label="IMDB URL or tt id"
-                  size="small"
-                  value={imdbUrlOrId}
-                  onChange={(e) => setImdbUrlOrId(e.target.value)}
-                  required
-                  fullWidth
-                />
-              )}
-              <TextField
-                label="Watch link (optional)"
-                size="small"
-                value={watchLink}
-                onChange={(e) => setWatchLink(e.target.value)}
+              <TmdbSearchAutocomplete
+                search={moviesApi.search}
+                value={selectedResult}
+                onChange={setSelectedResult}
+                label="Search movies by title, TMDb ID or IMDb link"
+              />
+              <MemberAutocomplete
+                members={members}
+                value={chosenByMemberId}
+                onChange={setChosenByMemberId}
+                label="Add to"
                 fullWidth
               />
-              <Button type="submit" variant="contained">
+              <Button type="submit" variant="contained" disabled={!selectedResult || !chosenByMemberId}>
                 Add
               </Button>
             </Stack>
@@ -215,7 +186,11 @@ function MovieItem({
   defaultExpanded: boolean
 }) {
   const { member: viewer } = useAuth()
-  const { data: reviews, reload: reloadReviews, silentReload: silentReloadReviews } = useAsync(() => moviesApi.listReviews(movie.id), [movie.id])
+  const {
+    data: reviews,
+    reload: reloadReviews,
+    silentReload: silentReloadReviews,
+  } = useAsync(() => moviesApi.listReviews(movie.id), [movie.id])
   useSmartPolling(silentReloadReviews, 7500)
   const [expanded, setExpanded] = useState(defaultExpanded)
   useEffect(() => {
@@ -233,7 +208,12 @@ function MovieItem({
   const [watchLinkDialogOpen, setWatchLinkDialogOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const translations = useTranslations('movie', movie.id, movie.translations, needsTranslations(movie, languagePrefs) || titleDialogOpen)
+  const translations = useTranslations(
+    'movie',
+    movie.id,
+    movie.translations,
+    needsTranslations(movie, languagePrefs) || titleDialogOpen,
+  )
   const title = resolveTitle({ ...movie, translations }, languagePrefs)
   const chooser = members.find((m) => m.memberId === movie.chosenById)
   const myReview = reviews?.find((r) => r.memberId === viewer?.id)
@@ -319,7 +299,12 @@ function MovieItem({
   // No comment-only endpoint exists -- pass the current quality/sentiment through unchanged so this can't
   // clobber whatever handleSaveQuality/handleSaveSentiment already saved.
   const handleSaveComment = async (comment: string | null) => {
-    await moviesApi.rate(movie.id, myReview?.qualityOptionId ?? undefined, myReview?.sentimentOptionId ?? undefined, comment ?? undefined)
+    await moviesApi.rate(
+      movie.id,
+      myReview?.qualityOptionId ?? undefined,
+      myReview?.sentimentOptionId ?? undefined,
+      comment ?? undefined,
+    )
     reloadReviews()
   }
 
@@ -334,23 +319,23 @@ function MovieItem({
       {/* Only shown once expanded, above the poster, so they don't compete with the poster/text for space below. */}
       <Collapse in={expanded}>
         {viewer && (
-        <Stack direction="row" spacing={0.5} sx={{ mb: 1, flexWrap: 'wrap' }}>
-          <IconButton size="small" onClick={handleOpenTitleDialog} title="Title">
-            <TranslateIcon fontSize="small" />
-          </IconButton>
-          <IconButton size="small" onClick={() => setWatchLinkDialogOpen(true)} title="Edit watch link">
-            <LinkIcon fontSize="small" />
-          </IconButton>
-          <IconButton size="small" onClick={handleRefresh} disabled={!movie.mediaItemId} title="Refresh metadata">
-            <RefreshIcon fontSize="small" />
-          </IconButton>
-          <IconButton size="small" onClick={handleAddToWatchlist} disabled={!movie.tmdbId} title="Add to watchlist">
-            <BookmarkAddIcon fontSize="small" />
-          </IconButton>
-          <IconButton size="small" onClick={handleDelete} title="Delete pick">
-            <DeleteIcon fontSize="small" />
-          </IconButton>
-        </Stack>
+          <Stack direction="row" spacing={0.5} sx={{ mb: 1, flexWrap: 'wrap' }}>
+            <IconButton size="small" onClick={handleOpenTitleDialog} title="Title">
+              <TranslateIcon fontSize="small" />
+            </IconButton>
+            <IconButton size="small" onClick={() => setWatchLinkDialogOpen(true)} title="Edit watch link">
+              <LinkIcon fontSize="small" />
+            </IconButton>
+            <IconButton size="small" onClick={handleRefresh} disabled={!movie.mediaItemId} title="Refresh metadata">
+              <RefreshIcon fontSize="small" />
+            </IconButton>
+            <IconButton size="small" onClick={handleAddToWatchlist} disabled={!movie.tmdbId} title="Add to watchlist">
+              <BookmarkAddIcon fontSize="small" />
+            </IconButton>
+            <IconButton size="small" onClick={handleDelete} title="Delete pick">
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          </Stack>
         )}
       </Collapse>
 
@@ -415,28 +400,43 @@ function MovieItem({
               <Collapse in={expanded}>
                 <Stack spacing={1.25} sx={{ maxWidth: 500, mt: 1 }}>
                   <Typography variant="body2" color="text.secondary">
-                    <Box component="span" sx={{ fontWeight: 700 }}>Year:</Box> {movie.year ?? '—'}
+                    <Box component="span" sx={{ fontWeight: 700 }}>
+                      Year:
+                    </Box>{' '}
+                    {movie.year ?? '—'}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    <Box component="span" sx={{ fontWeight: 700 }}>IMDb rating:</Box> {ratingLabel(movie) ?? '—'}
+                    <Box component="span" sx={{ fontWeight: 700 }}>
+                      IMDb rating:
+                    </Box>{' '}
+                    {ratingLabel(movie) ?? '—'}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    <Box component="span" sx={{ fontWeight: 700 }}>Director:</Box>{' '}
+                    <Box component="span" sx={{ fontWeight: 700 }}>
+                      Director:
+                    </Box>{' '}
                     {movie.director ? (
                       movie.directorImdbId ? (
                         <ImdbLink imdbId={movie.directorImdbId} kind="name" variant="text">
                           {movie.director}
                         </ImdbLink>
-                      ) : movie.director
-                    ) : '—'
-                    }
+                      ) : (
+                        movie.director
+                      )
+                    ) : (
+                      '—'
+                    )}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    <Box component="span" sx={{ fontWeight: 700 }}>Runtime:</Box>{' '}
+                    <Box component="span" sx={{ fontWeight: 700 }}>
+                      Runtime:
+                    </Box>{' '}
                     {movie.runtimeMinutes ? formatDuration(movie.runtimeMinutes) : '—'}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    <Box component="span" sx={{ fontWeight: 700 }}>Genre:</Box>{' '}
+                    <Box component="span" sx={{ fontWeight: 700 }}>
+                      Genre:
+                    </Box>{' '}
                     {movie.genre && movie.genre.length > 0 ? movie.genre.join(', ') : '—'}
                   </Typography>
                   <ReviewsList
