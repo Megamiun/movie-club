@@ -381,3 +381,102 @@ export interface RankedMovie {
   qualityOptionId: string | null
   sentimentOptionId: string | null
 }
+
+export interface WrappedMovie {
+  id: string
+  meetingId: string
+  chosenById: string
+  originalTitle: string
+  originalLanguage: string | null
+  translations: Translation[]
+  customTitle: string | null
+  displayTitlePreference: DisplayTitlePreference
+  displayLanguageCode: string | null
+  year?: number
+  director?: string
+  runtimeMinutes?: number
+  imdbRating?: number
+  posterUrl?: string
+}
+
+export interface WrappedRating {
+  qualityOptionId?: string
+  sentimentOptionId?: string
+}
+
+export interface WrappedOwnRating {
+  movieId: string
+  rating: WrappedRating
+}
+
+export interface LabelCount {
+  label: string
+  count: number
+}
+
+export interface OptionCount {
+  optionId: string
+  count: number
+}
+
+export interface WrappedCompanion {
+  memberId: string
+  sharedCount: number
+  closeness: number
+  ownPicksRated: number
+  ownPicksLiked: number
+  theirPicksRated: number
+  theirPicksLiked: number
+}
+
+export interface WrappedSplit {
+  movieId: string
+  companionId: string
+  ownRating: WrappedRating
+  companionRating: WrappedRating
+}
+
+export type PersonalityType = 'ALL_OR_NOTHING' | 'ENTHUSIAST' | 'TOUGH_CROWD' | 'HEAD_OVER_HEART' | 'FAIR_JUDGE'
+
+/** One member's year. The API omits empty sections, so everything optional here is a scene that may not exist. */
+export interface WrappedStats {
+  movies: WrappedMovie[]
+  posterUrls: string[]
+  unratedMovieIds: string[]
+  totals: {
+    movieCount: number
+    runtimeMinutes: number
+    previousMovieCount?: number
+    longestMovieId?: string
+    busiestMonth?: number
+    busiestMonthCount?: number
+  }
+  ratingHabits: { quality: OptionCount[]; sentiment: OptionCount[] }
+  moods?: {
+    months: { month: number; movieCount: number; averageScore: number }[]
+    likedStreak: number
+    streakStartId?: string
+    streakEndId?: string
+  }
+  era?: { averageYear: number; decades: LabelCount[]; oldestMovieId: string; newestMovieId: string }
+  passport?: { countries: LabelCount[]; newCountries: string[] }
+  director?: { name: string; movieIds: string[] }
+  taste?: {
+    pickCount: number
+    genres: LabelCount[]
+    signatureGenre?: LabelCount
+    lovedGenre?: string
+    leastLovedGenre?: string
+  }
+  headVsHeart?: WrappedOwnRating
+  championed?: WrappedOwnRating
+  dismissed?: WrappedOwnRating
+  quote?: { movieId: string; text: string; commentCount: number }
+  hitMovieId?: string
+  flopMovieId?: string
+  companions: WrappedCompanion[]
+  splits: WrappedSplit[]
+  perfectMatchIds: string[]
+  personality?: { type: PersonalityType; high: number; middle: number; low: number }
+  topMovieIds: string[]
+}

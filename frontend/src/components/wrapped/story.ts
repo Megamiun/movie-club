@@ -1,0 +1,93 @@
+import type { ReactNode } from 'react'
+import type { ClubDetail, ClubMember, RatingOption, RatingScale, WrappedMovie, WrappedStats } from '../../api/types'
+import { resolveTitle } from '../../utils/title'
+
+export interface StoryPerson {
+  id: string
+  name: string
+  firstName: string
+  color: string
+  photoUrl: string | null
+}
+
+export interface StoryMovie extends WrappedMovie {
+  title: string
+}
+
+export interface Story {
+  year: number
+  clubId: string
+  clubName: string
+  stats: WrappedStats
+  me: StoryPerson
+  person: (id: string) => StoryPerson
+  movie: (id: string) => StoryMovie
+  option: (id: string | undefined) => RatingOption | undefined
+}
+
+/** `iris` and `curtain` are the film-projector ones; every kind falls back to a fade under reduced motion. */
+export type SceneEntrance = 'fade' | 'iris' | 'curtain' | 'rise' | 'wipe' | 'zoom'
+
+export interface SceneDetail {
+  text: string
+  value?: string
+  to?: string
+}
+
+export interface ShareCard {
+  kicker: string
+  headline: string
+  lines: string[]
+  posterUrls?: string[]
+  people?: StoryPerson[]
+}
+
+export interface StoryScene {
+  id: string
+  /** Milliseconds before moving on. Null waits for the viewer. */
+  duration: number | null
+  entrance: SceneEntrance
+  colors: [string, string]
+  backdropUrl?: string
+  content: ReactNode
+  /** The desktop side panel: the fuller list behind the scene. */
+  details?: { title: string; items: SceneDetail[] }
+  share: ShareCard
+}
+
+const FALLBACK_COLOR = '#c9c4e8'
+
+function toPerson(member: ClubMember | undefined, id: string): StoryPerson {
+  const name = member?.name ?? 'Former member'
+  return {
+    id,
+    name,
+    firstName: name.split(' ')[0],
+    color: member?.color ?? FALLBACK_COLOR,
+    photoUrl: member?.photoUrl ?? null,
+  }
+}
+
+export function createStory(
+  club: ClubDetail,
+  scales: RatingScale[],
+  stats: WrappedStats,
+  year: number,
+  memberId: string,
+): Story {
+  const people = new Map(club.members.map((member) => [member.memberId, toPerson(member, member.memberId)]))
+  const movies = new Map(stats.movies.map((movie) => [movie.id, { ...movie, title: resolveTitle(movie, club) }]))
+  const options = new Map(scales.flatMap((scale) => scale.options.map((option) => [option.id, option] as const)))
+  const person = (id: string) => people.get(id) ?? toPerson(undefined, id)
+
+  return {
+    year,
+    clubId: club.id,
+    clubName: club.name,
+    stats,
+    me: person(memberId),
+    person,
+    movie: (id) => movies.get(id)!,
+    option: (id) => (id ? options.get(id) : undefined),
+  }
+}

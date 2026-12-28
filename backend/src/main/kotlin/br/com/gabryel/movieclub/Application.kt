@@ -42,6 +42,7 @@ import br.com.gabryel.movieclub.service.auth.JwtService
 import br.com.gabryel.movieclub.service.omdb.OmdbClient
 import br.com.gabryel.movieclub.service.storage.S3StorageClient
 import br.com.gabryel.movieclub.service.tmdb.TmdbClient
+import br.com.gabryel.movieclub.service.wrapped.WrappedService
 import io.ktor.server.application.Application
 import io.ktor.server.netty.EngineMain
 import io.micrometer.prometheusmetrics.PrometheusConfig
@@ -164,6 +165,7 @@ fun Application.module() {
     val rankingService =
         RankingService(ExposedPersonalRankRepository(), movieRepository, meetingRepository, ratingScaleRepository, clubService)
     val profileService = ProfileService(memberRepository, clubRepository, rankingService)
+    val wrappedService = WrappedService(meetingRepository, meetingService, clubService, rankingService)
     val meterRegistry = PrometheusMeterRegistry(PrometheusConfig.DEFAULT)
     scheduleNightlyMetadataRefresh(metadataRefreshJob)
 
@@ -192,6 +194,7 @@ fun Application.module() {
         dashboardService,
         rankingService,
         profileService,
+        wrappedService,
     )
 }
 

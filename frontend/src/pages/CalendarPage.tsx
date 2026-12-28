@@ -22,6 +22,7 @@ import { formatMeetingDate } from '../utils/date'
 import { groupMeetingsByMonth } from '../utils/meetings'
 import { visibleRatingMembers } from '../utils/members'
 import { generateMonthShareImage } from '../utils/monthShareImage'
+import { shareImage } from '../utils/shareImage'
 import { balancedColumns, chunkRows } from '../utils/posterGrid'
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' })
@@ -122,25 +123,7 @@ export function CalendarPage() {
         .map((card) => ({ url: card.posterUrl, emojis: card.emojis }))
       const label = MONTH_FORMATTER.format(new Date(`${month}-01T00:00:00`))
       const blob = await generateMonthShareImage(posters, label)
-      const filename = `${club.name.replace(/[^a-z0-9]+/gi, '-')}-${month}.png`
-      const file = new File([blob], filename, { type: 'image/png' })
-
-      if (navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], title: `${club.name} — ${label}` })
-          return
-        } catch (err) {
-          if (err instanceof Error && err.name === 'AbortError') return
-          // Fall through to a plain download instead of leaving the member with nothing.
-        }
-      }
-
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = filename
-      link.click()
-      URL.revokeObjectURL(url)
+      await shareImage(blob, `${club.name}-${month}`, `${club.name} — ${label}`)
     } catch (err) {
       setShareError(err instanceof Error ? err.message : 'Something went wrong generating the image')
     } finally {

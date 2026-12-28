@@ -12,6 +12,7 @@ import br.com.gabryel.movieclub.routing.profile.profileRoutes
 import br.com.gabryel.movieclub.routing.ranking.rankingRoutes
 import br.com.gabryel.movieclub.routing.series.seriesRoutes
 import br.com.gabryel.movieclub.routing.watchlist.watchlistRoutes
+import br.com.gabryel.movieclub.routing.wrapped.wrappedRoutes
 import br.com.gabryel.movieclub.service.AdminService
 import br.com.gabryel.movieclub.service.ClubService
 import br.com.gabryel.movieclub.service.DashboardService
@@ -27,6 +28,7 @@ import br.com.gabryel.movieclub.service.SeriesService
 import br.com.gabryel.movieclub.service.WatchlistService
 import br.com.gabryel.movieclub.service.auth.JwtService
 import br.com.gabryel.movieclub.service.tmdb.TmdbClient
+import br.com.gabryel.movieclub.service.wrapped.WrappedService
 import io.ktor.server.application.Application
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
@@ -50,6 +52,7 @@ fun Application.configureRouting(
     dashboardService: DashboardService,
     rankingService: RankingService,
     profileService: ProfileService,
+    wrappedService: WrappedService,
 ) {
     routing {
         get("/health") {
@@ -73,5 +76,6 @@ fun Application.configureRouting(
         dashboardRoutes(dashboardService)
         rankingRoutes(rankingService)
         profileRoutes(profileService, memberService)
+        wrappedRoutes(wrappedService)
     }
 }

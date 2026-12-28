@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import CssBaseline from '@mui/material/CssBaseline'
 import { ThemeProvider } from '@mui/material/styles'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
@@ -28,6 +29,8 @@ import { getLastVisitedClubId } from './utils/lastVisitedClub'
 import { clubsApi } from './api/clubs'
 import { AsyncState } from './components/AsyncState'
 import { useAsync } from './hooks/useAsync'
+
+const WrappedPage = lazy(() => import('./pages/WrappedPage').then((module) => ({ default: module.WrappedPage })))
 
 /** Redirects to the last-visited club, or to the first club if that one is gone. Members with no clubs are asked to create one. */
 function HomeRedirect() {
@@ -77,6 +80,17 @@ function App() {
                   <Route path="/register" element={<RegisterPage />} />
 
                   <Route path="/public/*" element={<PublicRedirect />} />
+
+                  <Route
+                    path="/clubs/:clubId/wrapped/:year"
+                    element={
+                      <RequireAuth>
+                        <Suspense fallback={null}>
+                          <WrappedPage />
+                        </Suspense>
+                      </RequireAuth>
+                    }
+                  />
 
                   <Route element={<AppLayout />}>
                     <Route path="/clubs/:clubId" element={<ClubLayout />}>

@@ -96,6 +96,9 @@ by ktlint. This section covers what ktlint can't check.
 - **Audit log**: `AuditLogService` writes to `entity_history` (V35) for reviews, meeting creation, watchlist edits, and
   meeting media changes. Recording is fire-and-forget (`runCatching`), so a logging failure never blocks the operation.
   There is no read endpoint yet.
+- **Wrapped**: `GET /clubs/{clubId}/wrapped/{year}?memberId=` (`service/wrapped/`) returns one member's year, and
+  `GET /clubs/{clubId}/wrapped` the years that have one. `WrappedService` loads and gates; `WrappedCalculator` is pure and
+  holds every rule. See Wrapped under Domain Model.
 - **Dashboard**: `GET /clubs/{clubId}/dashboard` (`DashboardService`) backs the club's stats page: totals, timeline,
   category distribution, duration, a world map, genre comparison, and unanimous picks, with a per-member filter.
 
@@ -355,6 +358,32 @@ by ktlint. This section covers what ktlint can't check.
 - **Saving**: optimistic, as described under Frontend Conventions. The save is the only request. The 5-second poll
   reconciles other members' changes.
 
+### Wrapped
+
+- A full-screen, tap-through story of one member's year, at `/clubs/:clubId/wrapped/:year?member=`. It is computed on
+  every read, so changing an old rating changes an old Wrapped.
+- **Access**: members only, public clubs included. Any member can open another member's. A year opens the day after its
+  last meeting.
+- **What counts**: movies only, and only those the member rated. The page asks about unrated ones before it starts.
+- **Scores**: `RatingScores` maps each scale onto 0..1, best first, so clubs with different scale sizes work. "Liked" is
+  the top third of the sentiment scale and "disliked" the bottom third.
+- **Missing data**: a section without enough data is null, and `buildScenes` leaves its scene out. Only the opening and
+  the totals always show.
+- **Splits**: ties go to the member's own picks, so the two sides of one disagreement open on different movies.
+- **Don't compare reactions across years.** The best sentiment option was barely used before 2026, so a trend would only
+  show that people started using it.
+- **Player** (`components/wrapped/StoryPlayer.tsx`): phone portrait is the design target. Wider windows get a 9:16 stage
+  with side buttons, and from 1100 px a member switcher and each scene's `details` panel.
+  - Scenes are sized with `u()` (stage units, 100 wide by 178 tall), never pixels. `FitBox` scales a scene's picture down
+    when a long title leaves too little room.
+  - The progress bar's CSS animation is the only clock. Its `animationend` moves the story on, so pausing the animation
+    pauses the story. Reduced motion turns auto-advance off.
+- **Adding a scene**: a component in `components/wrapped/scenes/`, plus an entry in `buildScenes.tsx` with its `details`
+  and `share` card. `renderShareCard` draws every share image from that card.
+- **Share images** draw member photos on a canvas, so the photo bucket needs its CORS rule (`infra/s3_photos.tf`).
+  Without it, they show initials.
+- **Entry points**: a dismissible banner on Meetings until 31 January (`WrappedBanner`), and a Dashboard button.
+
 ## Schedule Model
 
 - The schedule is generated a year at a time, at year end, for the coming year.
@@ -407,6 +436,7 @@ by ktlint. This section covers what ktlint can't check.
 - Personal watchlist per member, with drag-and-drop ordering
 - Personal movie ranking, with dashboard cards for each member
 - Club stats dashboard, with a per-member filter
+- Yearly Wrapped story for each member, with shareable images
 - Public read-only view, opted into per club and per member
 - Metadata refresh: nightly sweep, plus manual refresh per item
 - Year-at-a-time schedule generation

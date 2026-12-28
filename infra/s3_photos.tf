@@ -61,3 +61,15 @@ resource "aws_s3_bucket_policy" "photos" {
   # rejected the exact same way `S3StorageClient`'s own lazy attempt would be (see this file's top comment).
   depends_on = [aws_s3_bucket_public_access_block.photos]
 }
+
+# Wrapped's share images draw member photos onto a <canvas>, which the browser only exports when the photo was served
+# with CORS headers. Without this the images still work, with initials in place of photos.
+resource "aws_s3_bucket_cors_configuration" "photos" {
+  bucket = aws_s3_bucket.photos.id
+
+  cors_rule {
+    allowed_methods = ["GET"]
+    allowed_origins = ["https://${local.frontend_domain}"]
+    max_age_seconds = 86400
+  }
+}

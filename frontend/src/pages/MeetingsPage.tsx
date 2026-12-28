@@ -39,6 +39,7 @@ import { AsyncState } from '../components/AsyncState'
 import { GenerateMeetingsDialog } from '../components/GenerateMeetingsDialog'
 import { MediaTypeFilterButtons } from '../components/MediaTypeFilterButtons'
 import { MemberBadge } from '../components/MemberBadge'
+import { WrappedBanner } from '../components/WrappedBanner'
 import { useAuth } from '../auth/useAuth'
 import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
@@ -236,6 +237,7 @@ export function MeetingsPage() {
 
   return (
     <Box>
+      {member && <WrappedBanner clubId={club.id} />}
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <Typography variant="h5" gutterBottom sx={{ mb: 0 }}>
           Meetings

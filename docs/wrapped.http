@@ -1,0 +1,29 @@
+### Wrapped: one member's year in the club. Members only, and only for years whose last meeting has passed.
+### Replace the placeholder values below with real ones before running.
+@clubId = replace-with-club-id
+@memberId = replace-with-member-id
+@year = 2026
+@email = replace-with-a-member-email
+@password = replace-with-the-member-password
+
+### 0. Login as a member of the club
+POST http://localhost:8080/auth/login
+Content-Type: application/json
+
+{ "email": "{{email}}", "password": "{{password}}" }
+
+> {%
+  client.global.set("jwt", response.body.token);
+%}
+
+### 1. Years that have a Wrapped, newest first
+GET http://localhost:8080/clubs/{{clubId}}/wrapped
+Authorization: Bearer {{jwt}}
+
+### 2. Your own year
+GET http://localhost:8080/clubs/{{clubId}}/wrapped/{{year}}
+Authorization: Bearer {{jwt}}
+
+### 3. Another member's year
+GET http://localhost:8080/clubs/{{clubId}}/wrapped/{{year}}?memberId={{memberId}}
+Authorization: Bearer {{jwt}}

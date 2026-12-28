@@ -1,4 +1,4 @@
-import { BASE_URL } from '../api/client'
+import { canvasToPng, drawPoster, loadPoster } from './canvas'
 
 const IMAGE_WIDTH = 1080
 const IMAGE_HEIGHT = 1920
@@ -6,7 +6,6 @@ const PADDING = 60
 const GAP = 40
 const COLUMN_GAP = 64
 const MAX_ROW_GAP = 150
-const CORNER_RADIUS = 16
 const HEADER_HEIGHT = 96
 /** Taller than `PADDING` alone would give -- Instagram's sticker tray sits near the top of a shared Story and
  * covered the label at a smaller offset. */
@@ -44,7 +43,7 @@ export async function generateMonthShareImage(posters: MonthSharePoster[], label
   ctx.textBaseline = 'middle'
   ctx.fillText(label, IMAGE_WIDTH / 2, TOP_MARGIN + HEADER_HEIGHT / 2)
 
-  const images = await Promise.all(posters.map((poster) => loadImage(poster.url)))
+  const images = await Promise.all(posters.map((poster) => loadPoster(poster.url)))
 
   const columns = columnsFor(images.length)
   const gridTopPadding = TOP_MARGIN + HEADER_HEIGHT
@@ -88,12 +87,7 @@ export async function generateMonthShareImage(posters: MonthSharePoster[], label
     drawEmojiBadges(ctx, posters[index].emojis, x, y, tileWidth)
   })
 
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob)
-      else reject(new Error('Failed to generate the image'))
-    }, 'image/png')
-  })
+  return canvasToPng(canvas)
 }
 
 /** 1-2 posters get one row; more columns as the count grows, so a busy month isn't one long single-file column. */
@@ -102,50 +96,6 @@ function columnsFor(count: number): number {
   if (count <= 6) return 2
   if (count <= 12) return 3
   return 4
-}
-
-/** TMDB's CDN sends no CORS headers, which would taint the canvas and break `toBlob` -- routed through our own
- * origin instead (see `MediaItemRoutes.kt`'s image-proxy route). */
-function toProxiedPosterUrl(url: string): string {
-  return `${BASE_URL}/media-items/image-proxy?url=${encodeURIComponent(url)}`
-}
-
-function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error('Failed to load a poster image'))
-    img.src = toProxiedPosterUrl(url)
-  })
-}
-
-function drawPoster(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
-  ctx.save()
-  ctx.beginPath()
-  ctx.moveTo(x + CORNER_RADIUS, y)
-  ctx.arcTo(x + w, y, x + w, y + h, CORNER_RADIUS)
-  ctx.arcTo(x + w, y + h, x, y + h, CORNER_RADIUS)
-  ctx.arcTo(x, y + h, x, y, CORNER_RADIUS)
-  ctx.arcTo(x, y, x + w, y, CORNER_RADIUS)
-  ctx.closePath()
-  ctx.clip()
-
-  const imageAspect = img.width / img.height
-  const tileAspect = w / h
-  let sx = 0
-  let sy = 0
-  let sw = img.width
-  let sh = img.height
-  if (imageAspect > tileAspect) {
-    sw = img.height * tileAspect
-    sx = (img.width - sw) / 2
-  } else {
-    sh = img.width / tileAspect
-    sy = (img.height - sh) / 2
-  }
-  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h)
-  ctx.restore()
 }
 
 /** Draws each emoji as a circular badge centred on the poster's right edge, half inside the poster and half over

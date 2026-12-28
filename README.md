@@ -128,7 +128,7 @@ npm run lint     # oxlint
 
 - [docs/flows.md](docs/flows.md): the auth flow (invite, register, login) with example requests and responses.
 - `docs/*.http`: runnable request collections for the IntelliJ or VS Code REST Client. They cover auth, admin, clubs,
-  meetings, series, watchlist, and ranking.
+  meetings, series, watchlist, ranking, and Wrapped.
 
 ## Deployment
 

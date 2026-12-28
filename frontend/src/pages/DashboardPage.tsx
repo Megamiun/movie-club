@@ -1,5 +1,6 @@
-import { Box, Stack, Typography } from '@mui/material'
-import { useOutletContext, useSearchParams } from 'react-router-dom'
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
+import { Box, Button, Stack, Typography } from '@mui/material'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { dashboardApi } from '../api/dashboard'
 import { meetingsApi } from '../api/meetings'
 import { AsyncState } from '../components/AsyncState'
@@ -12,6 +13,8 @@ import { TimelineCard } from '../components/dashboard/TimelineCard'
 import { UnanimousPicksBanner } from '../components/dashboard/UnanimousPicksBanner'
 import { WorldMapCard } from '../components/dashboard/WorldMapCard'
 import { clubsApi } from '../api/clubs'
+import { wrappedApi } from '../api/wrapped'
+import { useAuth } from '../auth/useAuth'
 import { useAsync } from '../hooks/useAsync'
 import { useDashboardPeriod } from '../hooks/useDashboardPeriod'
 import { useMovieHighlightTitle } from '../hooks/useMovieHighlightTitle'
@@ -81,6 +84,12 @@ export function DashboardPage() {
   }
 
   const { data: years } = useAsync(() => meetingsApi.listYears(club.id), [club.id])
+  const { member: viewer } = useAuth()
+  const { data: wrappedYears } = useAsync(
+    async () => (viewer ? wrappedApi.listYears(club.id) : []),
+    [club.id, viewer?.id],
+  )
+  const wrappedYear = wrappedYears?.find((year) => period.mode !== 'year' || year === period.year)
   const {
     data: stats,
     loading,
@@ -116,6 +125,17 @@ export function DashboardPage() {
         memberId={memberId}
         onMemberChange={setMemberId}
       />
+      {wrappedYear && (
+        <Button
+          component={Link}
+          to={`/clubs/${club.id}/wrapped/${wrappedYear}${memberId ? `?member=${memberId}` : ''}`}
+          variant="contained"
+          startIcon={<AutoAwesomeIcon />}
+          sx={{ mb: 3 }}
+        >
+          {memberName ? `${memberName.split(' ')[0]}'s` : 'Your'} {wrappedYear} Wrapped
+        </Button>
+      )}
       <AsyncState loading={loading} error={error}>
         {stats && (
           <Stack spacing={3}>
