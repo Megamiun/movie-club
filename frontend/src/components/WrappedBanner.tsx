@@ -3,24 +3,28 @@ import { Box, IconButton } from '@mui/material'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { wrappedApi } from '../api/wrapped'
+import { useAuth } from '../auth/useAuth'
 import { useAsync } from '../hooks/useAsync'
 import { useToday } from '../hooks/useToday'
 
-const DISMISSED_KEY = 'movieclub.wrappedBannerDismissed'
+const LAST_DAY_OF_JANUARY_SHOWN = 15
 
-/** Announces the year that just ended, until 31 January. The dashboard keeps a permanent link. */
+/** Announces the year that just ended, until the middle of January. Once closed, that year's never comes back. The
+ * dashboard keeps a permanent link. */
 export function WrappedBanner({ clubId }: { clubId: string }) {
+  const { member } = useAuth()
   const today = useToday()
   const { data: years } = useAsync(() => wrappedApi.listYears(clubId), [clubId])
-  const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISSED_KEY))
-  const seasonYear = today.getMonth() === 0 ? today.getFullYear() - 1 : today.getFullYear()
-  const id = `${clubId}:${seasonYear}`
+  const [closedKey, setClosedKey] = useState<string | null>(null)
+  const isEarlyJanuary = today.getMonth() === 0 && today.getDate() <= LAST_DAY_OF_JANUARY_SHOWN
+  const seasonYear = isEarlyJanuary ? today.getFullYear() - 1 : today.getFullYear()
+  const key = `movieclub.wrappedBannerClosed:${member?.id}:${clubId}:${seasonYear}`
 
-  if (!years?.includes(seasonYear) || dismissed === id) return null
+  if (!years?.includes(seasonYear) || closedKey === key || localStorage.getItem(key) !== null) return null
 
   const dismiss = () => {
-    localStorage.setItem(DISMISSED_KEY, id)
-    setDismissed(id)
+    localStorage.setItem(key, 'true')
+    setClosedKey(key)
   }
 
   return (
