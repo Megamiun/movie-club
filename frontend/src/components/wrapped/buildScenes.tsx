@@ -4,7 +4,6 @@ import type {
   GenreCount,
   OptionCount,
   PersonalityType,
-  WrappedOwnRating,
   WrappedRating,
   WrappedSplit,
   WrappedYearSummary,
@@ -128,8 +127,7 @@ export function buildScenes(story: Story): StoryScene[] {
       const option = story.option(optionId)
       return { icon: option?.emoji ?? undefined, label: option?.label ?? '', count, color: option?.color ?? MUTED_BAR }
     })
-  const ratings = new Map(stats.watched.map((item) => [item.movieId, item.rating]))
-  const ratingNote = (item: StoryMovie) => describe(ratings.get(item.id) ?? {})
+  const ratingNote = (item: StoryMovie) => describe(story.rating(item.id))
   const pastYears = stats.history.toReversed()
   /** A line for each earlier year that has something to say, newest first. */
   const yearByYear = (title: string, contentOf: (past: WrappedYearSummary) => ReactNode) => {
@@ -178,7 +176,7 @@ export function buildScenes(story: Story): StoryScene[] {
       headline: String(year),
       summary: `${plural(totals.movieCount, 'film')} watched`,
       blocks: [],
-      backdrop: { kind: 'collage', posterUrls: stats.posterUrls },
+      backdrop: { kind: 'collage', posterUrls: story.posterUrls },
     },
   })
 
@@ -598,11 +596,11 @@ export function buildScenes(story: Story): StoryScene[] {
     })
   }
 
-  if (stats.headVsHeart) {
-    const own = stats.headVsHeart
-    const target = story.movie(own.movieId)
-    const quality = stats.ratingHabits.quality.findIndex((item) => item.optionId === own.rating.qualityOptionId)
-    const sentiment = stats.ratingHabits.sentiment.findIndex((item) => item.optionId === own.rating.sentimentOptionId)
+  const target = movie(stats.headVsHeartMovieId)
+  if (target) {
+    const rating = story.rating(target.id)
+    const quality = stats.ratingHabits.quality.findIndex((item) => item.optionId === rating.qualityOptionId)
+    const sentiment = stats.ratingHabits.sentiment.findIndex((item) => item.optionId === rating.sentimentOptionId)
     const headline = quality < sentiment ? 'Brilliant.\nNever again.' : 'Guilty\npleasure'
     scenes.push({
       id: 'head-heart',
@@ -610,7 +608,7 @@ export function buildScenes(story: Story): StoryScene[] {
       entrance: 'wipe',
       colors: [BLUE, ROSE],
       backdropUrl: target.posterUrl,
-      content: <HeadHeartScene story={story} own={own} headline={headline} />,
+      content: <HeadHeartScene story={story} movie={target} headline={headline} />,
       details: {
         title: 'Head vs heart',
         content: (
@@ -621,12 +619,12 @@ export function buildScenes(story: Story): StoryScene[] {
                 {
                   title: 'Head',
                   options: stats.ratingHabits.quality.map((item) => story.option(item.optionId)),
-                  chosenId: own.rating.qualityOptionId,
+                  chosenId: rating.qualityOptionId,
                 },
                 {
                   title: 'Heart',
                   options: stats.ratingHabits.sentiment.map((item) => story.option(item.optionId)),
-                  chosenId: own.rating.sentimentOptionId,
+                  chosenId: rating.sentimentOptionId,
                 },
               ]}
             />
@@ -636,14 +634,14 @@ export function buildScenes(story: Story): StoryScene[] {
       share: {
         kicker: target.title,
         headline,
-        summary: `Head and heart said: ${describe(own.rating)}`,
+        summary: `Head and heart said: ${describe(rating)}`,
         blocks: [
           { kind: 'split', movie: target },
           {
             kind: 'sides',
             sides: [
-              { label: 'My head said', badges: [story.option(own.rating.qualityOptionId)] },
-              { label: 'My heart said', badges: [story.option(own.rating.sentimentOptionId)] },
+              { label: 'My head said', badges: [story.option(rating.qualityOptionId)] },
+              { label: 'My heart said', badges: [story.option(rating.sentimentOptionId)] },
             ],
           },
         ],
@@ -652,10 +650,10 @@ export function buildScenes(story: Story): StoryScene[] {
   }
 
   const verdicts = [
-    { label: 'You stood up for', shareLabel: 'I stood up for', own: stats.championed },
-    { label: 'You were not impressed by', shareLabel: 'I was not impressed by', own: stats.dismissed },
+    { label: 'You stood up for', shareLabel: 'I stood up for', movie: movie(stats.championedMovieId) },
+    { label: 'You were not impressed by', shareLabel: 'I was not impressed by', movie: movie(stats.dismissedMovieId) },
   ].filter(
-    (verdict): verdict is { label: string; shareLabel: string; own: WrappedOwnRating } => verdict.own !== undefined,
+    (verdict): verdict is { label: string; shareLabel: string; movie: StoryMovie } => verdict.movie !== undefined,
   )
   if (verdicts.length > 0) {
     scenes.push({
@@ -668,29 +666,26 @@ export function buildScenes(story: Story): StoryScene[] {
         title: 'You vs IMDb',
         content: (
           <SplitList
-            rows={verdicts.map(({ own }) => {
-              const item = story.movie(own.movieId)
-              return { movie: item, sides: [sideOf(me, own.rating), imdbSide(item.imdbRating ?? 0)] }
-            })}
+            rows={verdicts.map(({ movie: item }) => ({
+              movie: item,
+              sides: [sideOf(me, story.rating(item.id)), imdbSide(item.imdbRating ?? 0)],
+            }))}
           />
         ),
       },
       share: {
         kicker: 'IMDb had its say. I disagreed.',
         headline: 'Me vs the world',
-        summary: verdicts.map(({ own }) => `${story.movie(own.movieId).title}: ${describe(own.rating)}`).join('. '),
+        summary: verdicts.map(({ movie: item }) => `${item.title}: ${ratingNote(item)}`).join('. '),
         blocks: [
           {
             kind: verdicts.length > 1 ? 'verdicts' : 'films',
-            films: verdicts.map(({ shareLabel, own }) => {
-              const item = story.movie(own.movieId)
-              return {
-                eyebrow: shareLabel,
-                movie: item,
-                figure: `IMDb ${item.imdbRating?.toFixed(1)}`,
-                badges: badges(own.rating),
-              }
-            }),
+            films: verdicts.map(({ shareLabel, movie: item }) => ({
+              eyebrow: shareLabel,
+              movie: item,
+              figure: `IMDb ${item.imdbRating?.toFixed(1)}`,
+              badges: badges(story.rating(item.id)),
+            })),
           },
         ],
       },
@@ -951,12 +946,13 @@ export function buildScenes(story: Story): StoryScene[] {
     })
   }
 
-  const bottom = stats.bottom.map(({ movieId, rating }, index) => ({
-    position: rankedCount - index,
-    movie: story.movie(movieId),
-    emojis: emojisOf(rating),
-    badges: badges(rating),
-  }))
+  const ranked = (id: string, position: number) => ({
+    position,
+    movie: story.movie(id),
+    emojis: emojisOf(story.rating(id)),
+    badges: badges(story.rating(id)),
+  })
+  const bottom = stats.bottomMovieIds.map((id, index) => ranked(id, rankedCount - index))
   if (bottom.length > 0) {
     scenes.push({
       id: 'bottom',
@@ -995,12 +991,7 @@ export function buildScenes(story: Story): StoryScene[] {
     })
   }
 
-  const top = stats.top.map(({ movieId, rating }, index) => ({
-    position: index + 1,
-    movie: story.movie(movieId),
-    emojis: emojisOf(rating),
-    badges: badges(rating),
-  }))
+  const top = stats.topMovieIds.map((id, index) => ranked(id, index + 1))
   // Once is enough, so the top only scolds when there is no bottom before it.
   const hidden = bottom.length > 0
   if (top.length > 0) {
@@ -1039,7 +1030,7 @@ export function buildScenes(story: Story): StoryScene[] {
     })
   }
 
-  if (stats.posterUrls.length > 0) {
+  if (story.posterUrls.length > 0) {
     scenes.push({
       id: 'wall',
       duration: null,
@@ -1052,7 +1043,7 @@ export function buildScenes(story: Story): StoryScene[] {
         headline: String(year),
         summary: plural(totals.movieCount, 'film'),
         blocks: [],
-        backdrop: { kind: 'wall', posterUrls: stats.posterUrls },
+        backdrop: { kind: 'wall', posterUrls: story.posterUrls },
       },
     })
   }

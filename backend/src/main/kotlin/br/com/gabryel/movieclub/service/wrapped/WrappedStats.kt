@@ -5,12 +5,12 @@ import br.com.gabryel.movieclub.db.repositories.dto.MovieRow
 import kotlin.uuid.Uuid
 
 /** One member's year in the club. Every section is null or empty when the year has too little data for it. Movie ids
- * are pick ids ([MovieRow.id]) and always resolve within [movies]. [posterUrls] follow the order the movies were watched
- * in, [top] goes best first and [bottom] worst first, both out of
- * [placedMovieIds], the movies the member placed in their ranking by hand, best first. [history] has the earlier years, oldest first. */
+ * are pick ids ([MovieRow.id]) and always resolve within [movies]. [topMovieIds] go best first and
+ * [bottomMovieIds] worst first, both out of [placedMovieIds], the movies the member placed in their ranking by hand, best
+ * first. [watched] has the member's rating of every movie of the year, in the order they were watched. [history] has the
+ * earlier years, oldest first. */
 data class WrappedStats(
     val movies: List<MovieRow>,
-    val posterUrls: List<String>,
     val unratedMovieIds: List<Uuid>,
     val totals: Totals,
     val ratingHabits: RatingHabits,
@@ -19,9 +19,9 @@ data class WrappedStats(
     val passport: Passport? = null,
     val director: Director? = null,
     val taste: Taste? = null,
-    val headVsHeart: OwnRating? = null,
-    val championed: OwnRating? = null,
-    val dismissed: OwnRating? = null,
+    val headVsHeartMovieId: Uuid? = null,
+    val championedMovieId: Uuid? = null,
+    val dismissedMovieId: Uuid? = null,
     val hitMovieId: Uuid? = null,
     val flopMovieId: Uuid? = null,
     val companions: List<Companion>,
@@ -29,8 +29,8 @@ data class WrappedStats(
     val perfectMatchIds: List<Uuid>,
     val personality: Personality? = null,
     val placedMovieIds: List<Uuid>,
-    val top: List<OwnRating>,
-    val bottom: List<OwnRating>,
+    val topMovieIds: List<Uuid>,
+    val bottomMovieIds: List<Uuid>,
     val watched: List<WatchedMovie>,
     val history: List<YearSummary>,
 ) {
@@ -80,12 +80,9 @@ data class WrappedStats(
         val leastLovedGenre: String? = null,
     )
 
-    data class OwnRating(val movieId: Uuid, val review: MovieReviewRow)
-
     /** [closeness] is 1 when both always rate alike and 0 when they are always at opposite ends. */
     data class Companion(
         val memberId: Uuid,
-        val sharedCount: Int,
         val closeness: Double,
         val ownPicksRated: Int,
         val ownPicksLiked: Int,

@@ -55,15 +55,15 @@ class WrappedServiceTest {
     }
 
     @Test
-    fun `later years are never loaded`() {
+    fun `later years and episodes are never loaded`() {
         val meetings = stubMeetings(LocalDate(2025, 1, 1), LocalDate(2026, 1, 1), LocalDate(2027, 1, 1))
-        every { meetingService.loadPicks(any()) } returns emptyList()
+        every { meetingService.loadPicks(any(), any()) } returns emptyList()
         every { clubService.getRatingScales(clubId, memberId) } returns emptyList()
-        every { rankingService.listMovies(clubId, otherId, memberId) } returns emptyList()
+        every { rankingService.rankPicks(clubId, otherId, any(), any()) } returns emptyList()
 
         service.getWrapped(clubId, memberId, 2026, otherId)
 
-        verify { meetingService.loadPicks(meetings.take(2)) }
+        verify { meetingService.loadPicks(meetings.take(2), includeEpisodes = false) }
     }
 
     private fun stubMeetings(vararg dates: LocalDate): List<MeetingRow> {

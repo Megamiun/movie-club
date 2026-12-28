@@ -98,7 +98,8 @@ by ktlint. This section covers what ktlint can't check.
   There is no read endpoint yet.
 - **Wrapped**: `GET /clubs/{clubId}/wrapped/{year}?memberId=` (`service/wrapped/`) returns one member's year, and
   `GET /clubs/{clubId}/wrapped` the years that have one. `WrappedService` loads and gates; `WrappedCalculator` is pure and
-  holds every rule. See Wrapped under Domain Model.
+  holds every rule. The picks are loaded once, without episodes, and ranked by `RankingService.rankPicks`. See Wrapped under
+  Domain Model.
 - **Dashboard**: `GET /clubs/{clubId}/dashboard` (`DashboardService`) backs the club's stats page: totals, timeline,
   category distribution, duration, a world map, genre comparison, and unanimous picks, with a per-member filter.
 
@@ -367,6 +368,12 @@ by ktlint. This section covers what ktlint can't check.
 - **What counts**: movies only, and only those the member rated. The page asks about unrated ones before it starts.
 - **Scores**: `RatingScores` maps each scale onto 0..1, best first, so clubs with different scale sizes work. "Liked" is
   the top third of the sentiment scale and "disliked" the bottom third.
+- **Response**: `movies` has every film the other sections point to by id, and `watched` the member's rating of each. Don't
+  repeat either elsewhere. Translations aren't in it: `WrappedPage` fetches them per film through `translationsCache`, only
+  for titles that need one. Switching member or year refetches only the stats.
+- **Images load first**: `StoryLoader` renders every scene and panel once, unseen, to collect the image URLs at the sizes
+  they use, and starts the story when all have loaded. After six seconds it offers to start without the rest. Meanwhile the
+  player is already on screen with a spinner on its stage, so member and year switches don't move anything around it.
 - **Missing data**: a section without enough data is null, and `buildScenes` leaves its scene out. Only the opening and
   the totals always show.
 - **Top and bottom five**: only movies the member placed in their ranking by hand, never the estimated ones. Under

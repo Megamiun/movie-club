@@ -227,18 +227,39 @@ class MeetingService(
 
     /** Batch-loads every pick (+ reviews, + each episode's parent series) for [meetings] in a fixed number of
      * queries instead of one-per-meeting-then-one-per-pick. Shared by [listMeetings] and [getMeeting]. */
-    fun loadPicks(meetings: List<MeetingRow>): List<MeetingWithPicks> {
+    fun loadPicks(meetings: List<MeetingRow>, includeEpisodes: Boolean = true): List<MeetingWithPicks> {
         if (meetings.isEmpty()) return emptyList()
-        val meetingIds = meetings.map { it.id }
+        val moviesByMeeting = loadMoviePicks(meetings)
+        val episodesByMeeting = if (includeEpisodes) loadEpisodePicks(meetings) else emptyMap()
 
-        val moviesByMeeting = movieRepository.listByMeetings(meetingIds).groupBy { it.meetingId }
+        return meetings.map { meeting ->
+            MeetingWithPicks(
+                id = meeting.id,
+                clubId = meeting.clubId,
+                date = meeting.date,
+                assignedMemberId = meeting.assignedMemberId,
+                movies = moviesByMeeting[meeting.id].orEmpty(),
+                episodes = episodesByMeeting[meeting.id].orEmpty(),
+            )
+        }
+    }
+
+    private fun loadMoviePicks(meetings: List<MeetingRow>): Map<Uuid, List<MeetingMoviePick>> {
+        val moviesByMeeting = movieRepository.listByMeetings(meetings.map { it.id }).groupBy { it.meetingId }
         val allMovies = moviesByMeeting.values.flatten()
         // .distinct() matters: two picks in this batch (a rewatch, or the same movie in another club) can share a
         // globalMovieId -- reviews are keyed per member per global movie, not per pick.
         val globalMovieIds = allMovies.map { it.globalMovieId }.distinct()
         val movieReviewsByMovie = movieRepository.listReviewsByMovies(globalMovieIds).groupBy { it.movieId }
 
-        val episodesByMeeting = episodeRepository.listByMeetings(meetingIds)
+        // Already release-date ordered by the repository; groupBy preserves that order, no re-sort needed.
+        return moviesByMeeting.mapValues { (_, movies) ->
+            movies.map { MeetingMoviePick(it, movieReviewsByMovie[it.globalMovieId].orEmpty()) }
+        }
+    }
+
+    private fun loadEpisodePicks(meetings: List<MeetingRow>): Map<Uuid, List<MeetingEpisodePick>> {
+        val episodesByMeeting = episodeRepository.listByMeetings(meetings.map { it.id })
         val allEpisodes = episodesByMeeting.values.flatten()
         val episodeReviewsByEpisode = episodeRepository.listReviewsByEpisodes(allEpisodes.map { it.id }).groupBy { it.episodeId }
         val seriesImdbIdByEpisode = episodeRepository.findSeriesImdbIds(allEpisodes.map { it.id })
@@ -248,21 +269,11 @@ class MeetingService(
             .findByClubAndImdbIds(clubId, seriesImdbIdByEpisode.values.distinct())
             .associateBy { it.imdbId }
 
-        return meetings.map { meeting ->
-            MeetingWithPicks(
-                id = meeting.id,
-                clubId = meeting.clubId,
-                date = meeting.date,
-                assignedMemberId = meeting.assignedMemberId,
-                // Already release-date ordered by the repository; groupBy preserves that order, no re-sort needed.
-                movies = moviesByMeeting[meeting.id].orEmpty().map {
-                    MeetingMoviePick(it, movieReviewsByMovie[it.globalMovieId].orEmpty())
-                },
-                episodes = episodesByMeeting[meeting.id].orEmpty().map {
-                    val series = seriesImdbIdByEpisode[it.id]?.let { imdbId -> seriesByImdbId[imdbId] }
-                    MeetingEpisodePick(it, episodeReviewsByEpisode[it.id].orEmpty(), series)
-                },
-            )
+        return episodesByMeeting.mapValues { (_, episodes) ->
+            episodes.map {
+                val series = seriesImdbIdByEpisode[it.id]?.let { imdbId -> seriesByImdbId[imdbId] }
+                MeetingEpisodePick(it, episodeReviewsByEpisode[it.id].orEmpty(), series)
+            }
         }
     }
 }

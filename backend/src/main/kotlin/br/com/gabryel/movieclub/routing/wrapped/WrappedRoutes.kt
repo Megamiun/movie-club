@@ -4,7 +4,6 @@ import br.com.gabryel.movieclub.db.repositories.dto.MovieReviewRow
 import br.com.gabryel.movieclub.db.repositories.dto.MovieRow
 import br.com.gabryel.movieclub.exception.BadRequestException
 import br.com.gabryel.movieclub.routing.actingMemberId
-import br.com.gabryel.movieclub.routing.movie.TranslationResponse
 import br.com.gabryel.movieclub.routing.toIntOrBadRequest
 import br.com.gabryel.movieclub.routing.toUuidOrBadRequest
 import br.com.gabryel.movieclub.routing.uuidPathParam
@@ -33,7 +32,6 @@ fun Route.wrappedRoutes(wrappedService: WrappedService) {
 
 private fun WrappedStats.toResponse() = WrappedResponse(
     movies = movies.map { it.toResponse() },
-    posterUrls = posterUrls,
     unratedMovieIds = unratedMovieIds.map { it.toString() },
     totals = WrappedTotalsResponse(
         movieCount = totals.movieCount,
@@ -72,15 +70,14 @@ private fun WrappedStats.toResponse() = WrappedResponse(
             leastLovedGenre = it.leastLovedGenre,
         )
     },
-    headVsHeart = headVsHeart?.toResponse(),
-    championed = championed?.toResponse(),
-    dismissed = dismissed?.toResponse(),
+    headVsHeartMovieId = headVsHeartMovieId?.toString(),
+    championedMovieId = championedMovieId?.toString(),
+    dismissedMovieId = dismissedMovieId?.toString(),
     hitMovieId = hitMovieId?.toString(),
     flopMovieId = flopMovieId?.toString(),
     companions = companions.map {
         WrappedCompanionResponse(
             memberId = it.memberId.toString(),
-            sharedCount = it.sharedCount,
             closeness = it.closeness,
             ownPicksRated = it.ownPicksRated,
             ownPicksLiked = it.ownPicksLiked,
@@ -92,8 +89,8 @@ private fun WrappedStats.toResponse() = WrappedResponse(
     perfectMatchIds = perfectMatchIds.map { it.toString() },
     personality = personality?.let { WrappedPersonalityResponse(it.type.name, it.high, it.middle, it.low) },
     placedMovieIds = placedMovieIds.toStrings(),
-    top = top.map { it.toResponse() },
-    bottom = bottom.map { it.toResponse() },
+    topMovieIds = topMovieIds.toStrings(),
+    bottomMovieIds = bottomMovieIds.toStrings(),
     watched = watched.map { WatchedMovieResponse(it.movieId.toString(), it.month, it.review.toRating()) },
     history = history.map { it.toResponse() },
 )
@@ -126,8 +123,6 @@ private fun WrappedStats.GenreCount.toResponse() = WrappedGenreResponse(label, c
 
 private fun WrappedStats.OptionCount.toResponse() = OptionCountResponse(optionId.toString(), count)
 
-private fun WrappedStats.OwnRating.toResponse() = WrappedOwnRatingResponse(movieId.toString(), review.toRating())
-
 private fun MovieReviewRow.toRating() = WrappedRatingResponse(qualityOptionId?.toString(), sentimentOptionId?.toString())
 
 private fun MovieRow.toResponse() = WrappedMovieResponse(
@@ -136,7 +131,6 @@ private fun MovieRow.toResponse() = WrappedMovieResponse(
     chosenById = chosenById.toString(),
     originalTitle = originalTitle,
     originalLanguage = originalLanguage,
-    translations = translations.map { TranslationResponse(it.languageCode, it.countryCode, it.englishName, it.title) },
     customTitle = customTitle,
     displayTitlePreference = displayTitlePreference.name,
     displayLanguageCode = displayLanguageCode,

@@ -1,6 +1,15 @@
 import type { ReactNode } from 'react'
-import type { ClubDetail, ClubMember, RatingOption, RatingScale, WrappedMovie, WrappedStats } from '../../api/types'
+import type {
+  ClubDetail,
+  ClubMember,
+  RatingOption,
+  RatingScale,
+  WrappedMovie,
+  WrappedRating,
+  WrappedStats,
+} from '../../api/types'
 import { resolveTitle } from '../../utils/title'
+import { cachedTranslations } from '../../utils/translationsCache'
 import type { ShareCard } from './shareCard'
 
 export interface StoryPerson {
@@ -23,6 +32,10 @@ export interface Story {
   me: StoryPerson
   person: (id: string) => StoryPerson
   movie: (id: string) => StoryMovie
+  /** The member's own rating. */
+  rating: (movieId: string) => WrappedRating
+  /** Of every movie the member watched, in that order. */
+  posterUrls: string[]
   option: (id: string | undefined) => RatingOption | undefined
 }
 
@@ -47,7 +60,7 @@ export interface StoryScene {
 
 const FALLBACK_COLOR = '#c9c4e8'
 
-function toPerson(member: ClubMember | undefined, id: string): StoryPerson {
+export function toPerson(member: ClubMember | undefined, id: string): StoryPerson {
   const name = member?.name ?? 'Former member'
   return {
     id,
@@ -58,6 +71,7 @@ function toPerson(member: ClubMember | undefined, id: string): StoryPerson {
   }
 }
 
+/** Reads translations from the cache, so load the ones the titles need first. */
 export function createStory(
   club: ClubDetail,
   scales: RatingScale[],
@@ -66,7 +80,13 @@ export function createStory(
   memberId: string,
 ): Story {
   const people = new Map(club.members.map((member) => [member.memberId, toPerson(member, member.memberId)]))
-  const movies = new Map(stats.movies.map((movie) => [movie.id, { ...movie, title: resolveTitle(movie, club) }]))
+  const movies = new Map(
+    stats.movies.map((movie) => {
+      const translations = cachedTranslations('movie', movie.id) ?? []
+      return [movie.id, { ...movie, title: resolveTitle({ ...movie, translations }, club) }]
+    }),
+  )
+  const ratings = new Map(stats.watched.map((item) => [item.movieId, item.rating]))
   const options = new Map(scales.flatMap((scale) => scale.options.map((option) => [option.id, option] as const)))
   const person = (id: string) => people.get(id) ?? toPerson(undefined, id)
 
@@ -78,6 +98,8 @@ export function createStory(
     me: person(memberId),
     person,
     movie: (id) => movies.get(id)!,
+    rating: (movieId) => ratings.get(movieId) ?? {},
+    posterUrls: stats.watched.flatMap((item) => movies.get(item.movieId)?.posterUrl ?? []),
     option: (id) => (id ? options.get(id) : undefined),
   }
 }

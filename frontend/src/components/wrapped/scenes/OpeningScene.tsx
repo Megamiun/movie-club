@@ -56,7 +56,7 @@ function PosterColumn({ urls, reverse }: { urls: string[]; reverse: boolean }) {
 }
 
 export function OpeningScene({ story }: { story: Story }) {
-  const { posterUrls } = story.stats
+  const { posterUrls } = story
   const rows = Math.max(MIN_ROWS, Math.ceil(posterUrls.length / INNER_COLUMNS))
   const columns = Array.from({ length: INNER_COLUMNS + 2 }, (_, column) =>
     Array.from({ length: rows }, (_, row) => posterUrls[posterSlot(column, row, rows) % posterUrls.length]),

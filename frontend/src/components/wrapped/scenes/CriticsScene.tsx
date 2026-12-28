@@ -1,25 +1,18 @@
 import { Box } from '@mui/material'
-import type { WrappedOwnRating } from '../../../api/types'
 import { Poster } from '../Poster'
 import { RatingBadge } from '../RatingBadge'
 import { MotionBox } from '../MotionBox'
 import { SceneFrame } from '../SceneFrame'
-import type { Story } from '../story'
+import type { Story, StoryMovie } from '../story'
 import { DISPLAY_FONT, u } from '../units'
 
-export function CriticsScene({
-  story,
-  verdicts,
-}: {
-  story: Story
-  verdicts: { label: string; own: WrappedOwnRating }[]
-}) {
+export function CriticsScene({ story, verdicts }: { story: Story; verdicts: { label: string; movie: StoryMovie }[] }) {
   const width = verdicts.length > 1 ? 34 : 48
 
   return (
     <SceneFrame kicker="IMDb had its say. You disagreed." headline="You vs the world" headlineSize={12}>
-      {verdicts.map(({ label, own }, index) => {
-        const movie = story.movie(own.movieId)
+      {verdicts.map(({ label, movie }, index) => {
+        const rating = story.rating(movie.id)
         return (
           <MotionBox
             key={label}
@@ -44,8 +37,8 @@ export function CriticsScene({
                 </Box>
               </Box>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: u(1.5), justifyContent: 'center' }}>
-                <RatingBadge option={story.option(own.rating.qualityOptionId)} />
-                <RatingBadge option={story.option(own.rating.sentimentOptionId)} />
+                <RatingBadge option={story.option(rating.qualityOptionId)} />
+                <RatingBadge option={story.option(rating.sentimentOptionId)} />
               </Box>
             </Box>
           </MotionBox>

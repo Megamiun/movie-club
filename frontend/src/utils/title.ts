@@ -41,7 +41,7 @@ function isIgnoredLanguage(languageCode: string, ignoredLanguages: string[]): bo
  * short-circuit without duplicating the full resolution. Decides whether a meetings or calendar pick, which ships
  * an empty `translations` placeholder, needs its list fetched from the detail endpoint.
  */
-export function needsTranslations(media: TitledMedia, club: LanguagePreferences): boolean {
+export function needsTranslations(media: Omit<TitledMedia, 'translations'>, club: LanguagePreferences): boolean {
   if (media.displayTitlePreference === 'CUSTOM' && media.customTitle) return false
   return Boolean(media.originalLanguage) && isIgnoredLanguage(media.originalLanguage!, club.ignoredLanguages)
 }

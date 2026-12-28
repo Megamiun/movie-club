@@ -129,12 +129,12 @@ class WrappedCalculatorTest {
         val torn = movie()
         val stats = calculate(listOf(pick(movie(), me to (0 to 1)), pick(torn, me to (0 to 4)), pick(movie(), me to (2 to 4))))
 
-        assertEquals(torn.id, stats.headVsHeart?.movieId)
+        assertEquals(torn.id, stats.headVsHeartMovieId)
     }
 
     @Test
     fun `head versus heart is left out when ratings barely differ or one is missing`() {
-        assertNull(calculate(listOf(pick(movie(), me to (0 to 1)), pick(movie(), me to (0 to null)))).headVsHeart)
+        assertNull(calculate(listOf(pick(movie(), me to (0 to 1)), pick(movie(), me to (0 to null)))).headVsHeartMovieId)
     }
 
     @Test
@@ -259,12 +259,13 @@ class WrappedCalculatorTest {
     }
 
     @Test
-    fun `poster urls follow the order the movies were watched in`() {
-        val meetings = listOf(3, 1, 2).map { month ->
-            meeting(LocalDate(2026, month, 1), pick(movie().copy(posterUrl = "$month"), me to (0 to 0)))
+    fun `the watched list follows the order the movies were watched in`() {
+        val (march, january, february) = List(3) { movie() }
+        val meetings = listOf(3 to march, 1 to january, 2 to february).map { (month, movie) ->
+            meeting(LocalDate(2026, month, 1), pick(movie, me to (0 to 0)))
         }
 
-        assertEquals(listOf("1", "2", "3"), calculator(meetings).calculate().posterUrls)
+        assertEquals(listOf(january, february, march).map { it.id }, calculator(meetings).calculate().watched.map { it.movieId })
     }
 
     @Test
@@ -307,15 +308,15 @@ class WrappedCalculatorTest {
             listOf(pick(championed, me to (0 to 0)), pick(dismissed, me to (5 to 5)), pick(movie(imdb = "8.0"), me to (0 to 0))),
         )
 
-        assertEquals(championed.id, stats.championed?.movieId)
-        assertEquals(dismissed.id, stats.dismissed?.movieId)
+        assertEquals(championed.id, stats.championedMovieId)
+        assertEquals(dismissed.id, stats.dismissedMovieId)
     }
 
     @Test
     fun `loving a movie IMDb rates about average is not a disagreement`() {
         val stats = calculate(listOf("7.2", "7.4", "7.5").map { pick(movie(imdb = it), me to (0 to 0)) })
 
-        assertNull(stats.championed)
+        assertNull(stats.championedMovieId)
     }
 
     @Test
@@ -340,7 +341,7 @@ class WrappedCalculatorTest {
 
         val stats = calculate(movies.map { pick(it, me to (0 to 0)) }, ranking = ranking)
 
-        assertEquals(movies.reversed().take(5).map { it.id }, stats.top.map { it.movieId })
+        assertEquals(movies.reversed().take(5).map { it.id }, stats.topMovieIds)
     }
 
     @Test
@@ -349,7 +350,7 @@ class WrappedCalculatorTest {
         val ranking = movies.map { it.globalMovieId }
         val picks = movies.map { pick(it, me to (0 to 0)) }
 
-        assertEquals(movies.reversed().take(5).map { it.id }, calculate(picks, ranking = ranking).bottom.map { it.movieId })
+        assertEquals(movies.reversed().take(5).map { it.id }, calculate(picks, ranking = ranking).bottomMovieIds)
     }
 
     @Test
@@ -359,12 +360,12 @@ class WrappedCalculatorTest {
         val picks = movies.map { pick(it, me to (0 to 0)) }
 
         val seven = calculate(picks, ranking = ranking)
-        assertEquals(movies.take(4).map { it.id }, seven.top.map { it.movieId })
-        assertEquals(movies.takeLast(3).reversed().map { it.id }, seven.bottom.map { it.movieId })
+        assertEquals(movies.take(4).map { it.id }, seven.topMovieIds)
+        assertEquals(movies.takeLast(3).reversed().map { it.id }, seven.bottomMovieIds)
 
         val one = calculate(picks, ranking = ranking, placed = ranking.take(1))
-        assertEquals(listOf(movies.first().id), one.top.map { it.movieId })
-        assertEquals(emptyList(), one.bottom)
+        assertEquals(listOf(movies.first().id), one.topMovieIds)
+        assertEquals(emptyList(), one.bottomMovieIds)
     }
 
     @Test
@@ -374,11 +375,11 @@ class WrappedCalculatorTest {
         val picks = movies.map { pick(it, me to (0 to 0)) }
 
         val few = calculate(picks, ranking = ranking, placed = ranking.take(3))
-        assertEquals(movies.take(2).map { it.id }, few.top.map { it.movieId })
-        assertEquals(listOf(movies[2].id), few.bottom.map { it.movieId })
+        assertEquals(movies.take(2).map { it.id }, few.topMovieIds)
+        assertEquals(listOf(movies[2].id), few.bottomMovieIds)
 
         val enough = calculate(picks, ranking = ranking, placed = ranking.take(10))
-        assertEquals(movies.subList(5, 10).reversed().map { it.id }, enough.bottom.map { it.movieId })
+        assertEquals(movies.subList(5, 10).reversed().map { it.id }, enough.bottomMovieIds)
         assertEquals(movies.take(10).map { it.id }, enough.placedMovieIds)
     }
 
@@ -404,14 +405,15 @@ class WrappedCalculatorTest {
     }
 
     @Test
-    fun `top and bottom movies come with this member's own ratings`() {
-        val movies = List(10) { movie() }
-        val picks = movies.mapIndexed { index, movie -> pick(movie, friend to (2 to 2), me to (index / 2 to index / 2)) }
+    fun `the watched list carries this member's own ratings`() {
+        val picks = List(3) { pick(movie(), friend to (2 to 2), me to (it to it + 1)) }
 
-        val stats = calculate(picks, ranking = movies.map { it.globalMovieId })
+        val reviews = calculate(picks).watched.map { it.review }
 
-        assertEquals(listOf(0, 0, 1, 1, 2).map { quality[it].id to sentiment[it].id }, stats.top.map { it.optionIds() })
-        assertEquals(listOf(4, 4, 3, 3, 2).map { quality[it].id to sentiment[it].id }, stats.bottom.map { it.optionIds() })
+        assertEquals(
+            List(3) { quality[it].id to sentiment[it + 1].id },
+            reviews.map { it.qualityOptionId to it.sentimentOptionId },
+        )
     }
 
     @Test
@@ -455,13 +457,13 @@ class WrappedCalculatorTest {
         }
         val stats = calculate(picks)
         val referenced = stats.splits.map { it.movieId } + stats.director!!.movieIds + stats.era!!.milestoneIds +
-            stats.perfectMatchIds + stats.top.map { it.movieId } +
+            stats.perfectMatchIds + stats.topMovieIds +
             listOfNotNull(
                 stats.totals.longestMovieId,
                 stats.totals.shortestMovieId,
-                stats.headVsHeart?.movieId,
-                stats.championed?.movieId,
-                stats.dismissed?.movieId,
+                stats.headVsHeartMovieId,
+                stats.championedMovieId,
+                stats.dismissedMovieId,
                 stats.hitMovieId,
                 stats.flopMovieId,
             )
@@ -508,8 +510,6 @@ class WrappedCalculatorTest {
             )
         },
     )
-
-    private fun WrappedStats.OwnRating.optionIds() = review.qualityOptionId to review.sentimentOptionId
 
     private fun options(count: Int): List<RatingOptionRow> {
         val scaleId = Uuid.random()

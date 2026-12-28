@@ -68,48 +68,21 @@ class WrappedCalculator(
         val unrated = yearPicks.filter { it.reviewOf(memberId) == null }.map { it.movie.id }
         val totals = totals()
         val director = director()
-        val headVsHeart = headVsHeart()
         val splits = splits()
         val matches = perfectMatches()
         val placed = placedMovies()
-        val top = placed.take(minOf(RANKING_SIZE, (placed.size + 1) / 2))
-        val bottom = bottomOf(placed)
         val history = history()
         val moods = moods()
         val era = era()
-        val championed = championed()
-        val dismissed = dismissed()
         val receivedScores = receivedScores()
         val hit = receivedScores.filter { it.second > NEUTRAL_SCORE }.maxWithOrNull(compareBy({ it.second }, { ownScore(it.first) }))
         val flop = receivedScores.filter { it.second < NEUTRAL_SCORE }.minWithOrNull(compareBy({ it.second }, { -ownScore(it.first) }))
 
-        val referencedIds = buildSet {
-            addAll(unrated)
-            addAll(watched.map { it.movie.id })
-            addAll(director?.earlierMovieIds.orEmpty())
-            addAll(history.flatMap { it.perfectMatchIds + listOfNotNull(it.topMovieId, it.bottomMovieId, it.widestSplit?.movieId) })
-            addAll(
-                listOfNotNull(
-                    totals.longestMovieId,
-                    totals.shortestMovieId,
-                    headVsHeart?.movieId,
-                    championed?.movieId,
-                    dismissed?.movieId,
-                    hit?.first?.movie?.id,
-                    flop?.first?.movie?.id,
-                ),
-            )
-            addAll(moods?.streakMovieIds.orEmpty())
-            addAll(era?.milestoneIds.orEmpty())
-            addAll(director?.movieIds.orEmpty())
-            addAll(splits.map { it.movieId })
-            addAll(matches)
-            addAll((top + bottom).map { it.movieId })
-        }
+        val earlierIds = director?.earlierMovieIds.orEmpty() +
+            history.flatMap { it.perfectMatchIds + listOfNotNull(it.topMovieId, it.bottomMovieId, it.widestSplit?.movieId) }
 
         return WrappedStats(
-            movies = (earlierMeetings.flatMap { it.movies } + yearPicks).map { it.movie }.filter { it.id in referencedIds },
-            posterUrls = watched.mapNotNull { it.movie.posterUrl },
+            movies = earlierMeetings.flatMap { it.movies }.map { it.movie }.filter { it.id in earlierIds } + yearPicks.map { it.movie },
             unratedMovieIds = unrated,
             totals = totals,
             ratingHabits = ratingHabits(),
@@ -118,18 +91,18 @@ class WrappedCalculator(
             passport = passport(),
             director = director,
             taste = taste(),
-            headVsHeart = headVsHeart,
-            championed = championed,
-            dismissed = dismissed,
+            headVsHeartMovieId = headVsHeart(),
+            championedMovieId = championed(),
+            dismissedMovieId = dismissed(),
             hitMovieId = hit?.first?.movie?.id,
             flopMovieId = flop?.first?.movie?.id,
             companions = companions(),
             splits = splits,
             perfectMatchIds = matches,
             personality = personality(),
-            placedMovieIds = placed.map { it.movieId },
-            top = top,
-            bottom = bottom,
+            placedMovieIds = placed,
+            topMovieIds = placed.take(minOf(RANKING_SIZE, (placed.size + 1) / 2)),
+            bottomMovieIds = bottomOf(placed),
             watched = watched.map { WrappedStats.WatchedMovie(it.movie.id, monthByPick.getValue(it.movie.id), it.reviewOf(memberId)!!) },
             history = history,
         )
@@ -169,8 +142,8 @@ class WrappedCalculator(
             directorMovieCount = director?.movieIds?.size,
             widestSplit = splits().firstOrNull(),
             perfectMatchIds = perfectMatches(),
-            topMovieId = placed.firstOrNull()?.movieId,
-            bottomMovieId = bottomOf(placed).firstOrNull()?.movieId,
+            topMovieId = placed.firstOrNull(),
+            bottomMovieId = bottomOf(placed).firstOrNull(),
         )
     }
 
@@ -250,18 +223,18 @@ class WrappedCalculator(
     private val averageImdb = watched.mapNotNull { it.movie.imdbRating?.toDouble() }.averageOrZero()
 
     /** The lowest-rated movie on IMDb that this member loved, if it sits clearly below their year's average there. */
-    private fun championed(): WrappedStats.OwnRating? = watched
+    private fun championed(): Uuid? = watched
         .filter { ownScore(it) >= LOVED_SCORE - ROUNDING_TOLERANCE }
         .filter { it.movie.imdbRating != null && it.movie.imdbRating.toDouble() <= averageImdb - MIN_IMDB_GAP }
         .minByOrNull { it.movie.imdbRating!! }
-        ?.toOwnRating()
+        ?.movie?.id
 
     /** The movie this member liked least among those IMDb rates above their year's average. */
-    private fun dismissed(): WrappedStats.OwnRating? = watched
+    private fun dismissed(): Uuid? = watched
         .filter { it.movie.imdbRating != null && it.movie.imdbRating.toDouble() >= averageImdb }
         .filter { ownScore(it) < NEUTRAL_SCORE }
         .minWithOrNull(compareBy({ ownScore(it) }, { it.movie.imdbRating!!.negate() }))
-        ?.toOwnRating()
+        ?.movie?.id
 
     /** How the rest of the club scored each movie this member picked. */
     private fun receivedScores(): List<Pair<MeetingMoviePick, Double>> = watched
@@ -300,8 +273,6 @@ class WrappedCalculator(
 
     private fun scoreOf(review: MovieReviewRow): Double =
         listOfNotNull(quality.score(review.qualityOptionId), sentiment.score(review.sentimentOptionId)).averageOrZero()
-
-    private fun MeetingMoviePick.toOwnRating() = WrappedStats.OwnRating(movie.id, reviewOf(memberId)!!)
 
     private fun taste(): WrappedStats.Taste? {
         val (own, others) = watched.map { it.movie }.partition { it.chosenById == memberId }
@@ -342,14 +313,11 @@ class WrappedCalculator(
         return WrappedStats.GenreCount(genre.label, genre.count, leaningId, lean)
     }
 
-    private fun headVsHeart(): WrappedStats.OwnRating? = watched
-        .mapNotNull { pick ->
-            val review = pick.reviewOf(memberId)!!
-            headHeartGap(review)?.let { gap -> Triple(pick.movie.id, review, abs(gap)) }
-        }
-        .filter { it.third.isNotable() }
-        .maxByOrNull { it.third }
-        ?.let { WrappedStats.OwnRating(it.first, it.second) }
+    private fun headVsHeart(): Uuid? = watched
+        .mapNotNull { pick -> headHeartGap(pick.reviewOf(memberId)!!)?.let { gap -> pick.movie.id to abs(gap) } }
+        .filter { it.second.isNotable() }
+        .maxByOrNull { it.second }
+        ?.first
 
     private fun headHeartGap(review: MovieReviewRow): Double? {
         val head = quality.score(review.qualityOptionId) ?: return null
@@ -366,7 +334,6 @@ class WrappedCalculator(
         val given = yearPicks.filter { it.movie.chosenById == companionId }.mapNotNull { it.sentimentTierOf(memberId) }
         WrappedStats.Companion(
             memberId = companionId,
-            sharedCount = shared.size,
             closeness = 1 - gaps.average(),
             ownPicksRated = received.size,
             ownPicksLiked = received.count { it == HIGH },
@@ -437,12 +404,12 @@ class WrappedCalculator(
     }
 
     /** With too few placed for a full top and bottom, each gets half, and the top gets the odd one. */
-    private fun bottomOf(placed: List<WrappedStats.OwnRating>): List<WrappedStats.OwnRating> =
+    private fun bottomOf(placed: List<Uuid>): List<Uuid> =
         placed.takeLast(minOf(RANKING_SIZE, placed.size / 2)).reversed()
 
-    private fun placedMovies(): List<WrappedStats.OwnRating> {
-        val pickByGlobalId = watched.associateBy { it.movie.globalMovieId }
-        return placedGlobalIds.mapNotNull { pickByGlobalId[it]?.toOwnRating() }
+    private fun placedMovies(): List<Uuid> {
+        val pickByGlobalId = watched.associate { it.movie.globalMovieId to it.movie.id }
+        return placedGlobalIds.mapNotNull { pickByGlobalId[it] }
     }
 
     private fun countLabels(movies: List<MovieRow>, values: (MovieRow) -> List<String>?): List<WrappedStats.LabelCount> = movies

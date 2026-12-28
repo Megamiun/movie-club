@@ -1,8 +1,8 @@
 package br.com.gabryel.movieclub.routing.wrapped
 
-import br.com.gabryel.movieclub.routing.movie.TranslationResponse
 import kotlinx.serialization.Serializable
 
+/** Translations are left out: the frontend fetches the ones it needs from `/movies/{movieId}/translations`. */
 @Serializable
 data class WrappedMovieResponse(
     val id: String,
@@ -10,7 +10,6 @@ data class WrappedMovieResponse(
     val chosenById: String,
     val originalTitle: String,
     val originalLanguage: String?,
-    val translations: List<TranslationResponse>,
     val customTitle: String?,
     val displayTitlePreference: String,
     val displayLanguageCode: String?,
@@ -79,12 +78,8 @@ data class WrappedTasteResponse(
 )
 
 @Serializable
-data class WrappedOwnRatingResponse(val movieId: String, val rating: WrappedRatingResponse)
-
-@Serializable
 data class WrappedCompanionResponse(
     val memberId: String,
-    val sharedCount: Int,
     val closeness: Double,
     val ownPicksRated: Int,
     val ownPicksLiked: Int,
@@ -127,7 +122,6 @@ data class WrappedYearSummaryResponse(
 @Serializable
 data class WrappedResponse(
     val movies: List<WrappedMovieResponse>,
-    val posterUrls: List<String>,
     val unratedMovieIds: List<String>,
     val totals: WrappedTotalsResponse,
     val ratingHabits: WrappedRatingHabitsResponse,
@@ -136,9 +130,9 @@ data class WrappedResponse(
     val passport: WrappedPassportResponse?,
     val director: WrappedDirectorResponse?,
     val taste: WrappedTasteResponse?,
-    val headVsHeart: WrappedOwnRatingResponse?,
-    val championed: WrappedOwnRatingResponse?,
-    val dismissed: WrappedOwnRatingResponse?,
+    val headVsHeartMovieId: String?,
+    val championedMovieId: String?,
+    val dismissedMovieId: String?,
     val hitMovieId: String?,
     val flopMovieId: String?,
     val companions: List<WrappedCompanionResponse>,
@@ -146,8 +140,8 @@ data class WrappedResponse(
     val perfectMatchIds: List<String>,
     val personality: WrappedPersonalityResponse?,
     val placedMovieIds: List<String>,
-    val top: List<WrappedOwnRatingResponse>,
-    val bottom: List<WrappedOwnRatingResponse>,
+    val topMovieIds: List<String>,
+    val bottomMovieIds: List<String>,
     val watched: List<WatchedMovieResponse>,
     val history: List<WrappedYearSummaryResponse>,
 )

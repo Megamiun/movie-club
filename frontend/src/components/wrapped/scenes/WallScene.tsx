@@ -20,7 +20,7 @@ const appear = keyframes`
 
 /** Every film of the year in the order they were watched, edge to edge, with nothing on top of them. */
 export function WallScene({ story }: { story: Story }) {
-  const { posterUrls } = story.stats
+  const { posterUrls } = story
   const [widthRef, width] = useContainerWidth<HTMLDivElement>()
   const [heightRef, height] = useContainerHeight<HTMLDivElement>()
   const posters = posterUrls.map((url, index) => ({ url, index }))

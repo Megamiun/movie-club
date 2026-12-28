@@ -22,7 +22,8 @@ const drop = keyframes`
 const pourSeconds = (count: number) => Math.min(MAX_POUR, count * 0.16)
 
 export function TimeScene({ story }: { story: Story }) {
-  const { totals, posterUrls } = story.stats
+  const { posterUrls } = story
+  const { totals } = story.stats
   const pour = pourSeconds(posterUrls.length)
   const landed = START + pour + FALL
   /** Keeps both counters in step with the falling posters. */

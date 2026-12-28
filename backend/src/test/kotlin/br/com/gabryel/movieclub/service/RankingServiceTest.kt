@@ -90,6 +90,18 @@ class RankingServiceTest {
     }
 
     @Test
+    fun `rankPicks orders picks that are already loaded without fetching them again`() {
+        every { personalRankRepository.listMovieRanks(clubId, memberId) } returns
+            listOf(PersonalMovieRankRow(alpha.globalMovieId, 0), PersonalMovieRankRow(charlie.globalMovieId, 1))
+        val picks = listOf(bravo, charlie, charlie).map { MeetingMoviePick(it, listOf(rated(it))) }
+
+        val ranked = rankingService.rankPicks(clubId, memberId, picks, emptyList())
+
+        assertEquals(listOf(charlie.globalMovieId to 0, bravo.globalMovieId to null), ranked.map { it.movie.globalMovieId to it.position })
+        verify(exactly = 0) { movieRepository.listByMeetings(any()) }
+    }
+
+    @Test
     fun `listMovies hides a ranking from an anonymous viewer when reviews are not public`() {
         stub(movies = listOf(alpha), reviews = listOf(rated(alpha)), stored = emptyList())
         every { clubService.readScope(clubId, null) } returns

@@ -32,12 +32,14 @@ class WrappedService(
         val meetings = meetingRepository.listByClub(clubId)
         if (year !in finishedYears(meetings.map { it.date })) throw NotFoundException("There is no Wrapped for $year yet")
 
-        val (inYear, earlier) = meetingService.loadPicks(meetings.filter { it.date.year <= year }).partition { it.date.year == year }
-        val ranking = rankingService.listMovies(clubId, memberId, viewerMemberId)
+        val picked = meetingService.loadPicks(meetings.filter { it.date.year <= year }, includeEpisodes = false)
+        val (inYear, earlier) = picked.partition { it.date.year == year }
+        val scales = clubService.getRatingScales(clubId, viewerMemberId)
+        val ranking = rankingService.rankPicks(clubId, memberId, picked.flatMap { it.movies }, scales)
         return WrappedCalculator(
             memberId = memberId,
             companionIds = memberIds - memberId,
-            scales = clubService.getRatingScales(clubId, viewerMemberId),
+            scales = scales,
             yearMeetings = inYear,
             earlierMeetings = earlier,
             rankedGlobalIds = ranking.map { it.movie.globalMovieId },

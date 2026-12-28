@@ -382,13 +382,13 @@ export interface RankedMovie {
   sentimentOptionId: string | null
 }
 
+/** Without `translations`, which the frontend backfills for the titles that need them. */
 export interface WrappedMovie {
   id: string
   meetingId: string
   chosenById: string
   originalTitle: string
   originalLanguage: string | null
-  translations: Translation[]
   customTitle: string | null
   displayTitlePreference: DisplayTitlePreference
   displayLanguageCode: string | null
@@ -404,12 +404,9 @@ export interface WrappedRating {
   sentimentOptionId?: string
 }
 
-export interface WrappedOwnRating {
+export interface WatchedMovie {
   movieId: string
   rating: WrappedRating
-}
-
-export interface WatchedMovie extends WrappedOwnRating {
   month: number
 }
 
@@ -431,7 +428,6 @@ export interface OptionCount {
 
 export interface WrappedCompanion {
   memberId: string
-  sharedCount: number
   closeness: number
   ownPicksRated: number
   ownPicksLiked: number
@@ -468,8 +464,6 @@ export type PersonalityType = 'ALL_OR_NOTHING' | 'ENTHUSIAST' | 'TOUGH_CROWD' | 
 /** One member's year. The API omits empty sections, so everything optional here is a scene that may not exist. */
 export interface WrappedStats {
   movies: WrappedMovie[]
-  /** In the order the movies were watched. */
-  posterUrls: string[]
   unratedMovieIds: string[]
   totals: {
     movieCount: number
@@ -498,9 +492,9 @@ export interface WrappedStats {
     lovedGenre?: string
     leastLovedGenre?: string
   }
-  headVsHeart?: WrappedOwnRating
-  championed?: WrappedOwnRating
-  dismissed?: WrappedOwnRating
+  headVsHeartMovieId?: string
+  championedMovieId?: string
+  dismissedMovieId?: string
   hitMovieId?: string
   flopMovieId?: string
   companions: WrappedCompanion[]
@@ -509,9 +503,9 @@ export interface WrappedStats {
   personality?: { type: PersonalityType; high: number; middle: number; low: number }
   /** The year's movies the member placed in their ranking by hand, best first. Only those can be in the lists below. */
   placedMovieIds: string[]
-  top: WrappedOwnRating[]
+  topMovieIds: string[]
   /** Worst first. */
-  bottom: WrappedOwnRating[]
+  bottomMovieIds: string[]
   /** Every movie the member rated, in the order they were watched. */
   watched: WatchedMovie[]
   /** The earlier years, oldest first. */

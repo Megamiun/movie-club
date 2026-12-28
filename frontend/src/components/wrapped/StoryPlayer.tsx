@@ -15,9 +15,7 @@ import { Backdrop } from './Backdrop'
 import { MotionBox } from './MotionBox'
 import { SceneDetails } from './SceneDetails'
 import { renderShareCard } from './renderShareCard'
-import { posterUrlsOf } from './shareCard'
 import type { SceneEntrance, StoryScene } from './story'
-import { posterAt } from './units'
 
 /** Below this the story is the whole screen. Above it, a 9:16 stage with controls around it. */
 const STAGE_QUERY = '@media (min-width: 701px), (min-aspect-ratio: 3/4)'
@@ -49,7 +47,11 @@ const asideSx = {
 const controlSx = { color: 'inherit', '& svg': { filter: 'drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6))' } }
 
 interface Props {
+  /** A new one starts over from the first scene, with everything around the stage left as it is. */
+  storyId: string
   scenes: StoryScene[]
+  /** The only scene is a stand-in for a story that isn't ready. */
+  loading?: boolean
   label: string
   footer: string
   /** Desktop only, beside the stage: the member switcher. */
@@ -57,7 +59,7 @@ interface Props {
   onClose: () => void
 }
 
-export function StoryPlayer({ scenes, label, footer, aside, onClose }: Props) {
+export function StoryPlayer({ storyId, scenes, loading = false, label, footer, aside, onClose }: Props) {
   const reducedMotion = useReducedMotion() ?? false
   const rootRef = useRef<HTMLDivElement>(null)
   // `step` only ever grows, so the incoming scene always lands on top, going back included.
@@ -67,7 +69,14 @@ export function StoryPlayer({ scenes, label, footer, aside, onClose }: Props) {
   const [sharing, setSharing] = useState(false)
   const [reading, setReading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const scene = scenes[index]
+  const [shownId, setShownId] = useState(storyId)
+  if (shownId !== storyId) {
+    setShownId(storyId)
+    setPosition({ index: 0, step: step + 1 })
+    setPaused(false)
+  }
+  // The render that notices a new story still has the old index.
+  const scene = scenes[index] ?? scenes[0]
   const entrance = ENTRANCES[reducedMotion ? 'fade' : scene.entrance]
 
   const move = useCallback(
@@ -103,12 +112,6 @@ export function StoryPlayer({ scenes, label, footer, aside, onClose }: Props) {
       document.removeEventListener('visibilitychange', handleVisibility)
     }
   }, [])
-
-  useEffect(() => {
-    const upcoming = scenes[index + 1]
-    if (!upcoming?.share) return
-    for (const url of posterUrlsOf(upcoming.share)) new Image().src = posterAt(url, 342)
-  }, [scenes, index])
 
   const handleShare = async () => {
     if (!scene.share) return
@@ -188,7 +191,8 @@ export function StoryPlayer({ scenes, label, footer, aside, onClose }: Props) {
           <Box sx={{ position: 'absolute', inset: 0, isolation: 'isolate' }}>
             <AnimatePresence>
               <MotionBox
-                key={scene.id}
+                // Without the story's id, a new opening would take over an old one that is still fading out.
+                key={`${storyId}-${scene.id}`}
                 // Not `initial={false}` on AnimatePresence: that would also skip the animations inside the first scene.
                 initial={step === 0 ? false : entrance.from}
                 animate={entrance.to}
@@ -213,8 +217,8 @@ export function StoryPlayer({ scenes, label, footer, aside, onClose }: Props) {
               px: 1.25,
             }}
           >
-            <Box sx={{ display: 'flex', gap: '3px' }} aria-hidden>
-              {scenes.map((item, itemIndex) => (
+            <Box sx={{ display: 'flex', gap: '3px', minHeight: 3 }} aria-hidden>
+              {(loading ? [] : scenes).map((item, itemIndex) => (
                 <Box
                   key={item.id}
                   sx={{ flex: 1, height: 3, borderRadius: 2, bgcolor: 'rgba(255, 255, 255, 0.3)', overflow: 'hidden' }}
@@ -251,7 +255,7 @@ export function StoryPlayer({ scenes, label, footer, aside, onClose }: Props) {
               >
                 {!scene.ownsTopBar && footer}
               </Box>
-              {!reducedMotion && (
+              {!reducedMotion && !loading && (
                 <IconButton onClick={() => setPaused((p) => !p)} aria-label={paused ? 'Play' : 'Pause'} sx={controlSx}>
                   {paused ? <PlayArrowIcon fontSize="small" /> : <PauseIcon fontSize="small" />}
                 </IconButton>
@@ -277,7 +281,9 @@ export function StoryPlayer({ scenes, label, footer, aside, onClose }: Props) {
             role="status"
             sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)' }}
           >
-            {`${index + 1} of ${scenes.length}${scene.share ? `: ${scene.share.kicker} ${scene.share.headline ?? ''}. ${scene.share.summary}` : ''}`}
+            {loading
+              ? 'Loading'
+              : `${index + 1} of ${scenes.length}${scene.share ? `: ${scene.share.kicker} ${scene.share.headline ?? ''}. ${scene.share.summary}` : ''}`}
           </Box>
         </Box>
 

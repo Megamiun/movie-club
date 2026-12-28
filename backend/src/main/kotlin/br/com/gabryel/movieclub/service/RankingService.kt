@@ -6,6 +6,7 @@ import br.com.gabryel.movieclub.db.repositories.PersonalRankRepository
 import br.com.gabryel.movieclub.db.repositories.RatingScaleRepository
 import br.com.gabryel.movieclub.db.repositories.dto.MovieReviewRow
 import br.com.gabryel.movieclub.db.repositories.dto.MovieRow
+import br.com.gabryel.movieclub.db.repositories.dto.RatingOptionRow
 import br.com.gabryel.movieclub.exception.NotFoundException
 import kotlin.uuid.Uuid
 
@@ -24,6 +25,14 @@ class RankingService(
         return rankedMovies(clubId, memberId)
     }
 
+    /** The same ranking, among [picks] only, for a caller that has already loaded them and checked who is asking. */
+    fun rankPicks(
+        clubId: Uuid,
+        memberId: Uuid,
+        picks: List<MeetingMoviePick>,
+        scales: List<RatingScaleWithOptions>,
+    ): List<RankedMovie> = rank(clubId, memberId, picks.map { it.movie }, picks.flatMap { it.reviews }, scales.map { it.options })
+
     fun moveMovie(clubId: Uuid, actingMemberId: Uuid, movieId: Uuid, targetPosition: Int) {
         clubService.requireMembership(clubId, actingMemberId)
         val rated = rankedMovies(clubId, actingMemberId)
@@ -35,19 +44,30 @@ class RankingService(
         personalRankRepository.saveMovieRanks(clubId, actingMemberId, order.withIndex().associate { it.value to it.index })
     }
 
+    private fun rankedMovies(clubId: Uuid, memberId: Uuid): List<RankedMovie> {
+        val picks = movieRepository.listByMeetings(meetingRepository.listByClub(clubId).map { it.id })
+        val reviews = movieRepository.listReviewsByMovies(picks.map { it.globalMovieId }.distinct())
+        val options = ratingScaleRepository.findScales(clubId).map { ratingScaleRepository.findOptions(it.id) }
+        return rank(clubId, memberId, picks, reviews, options)
+    }
+
     /** Manually ranked movies come first, in the member's order. Rated movies they have never placed follow, most
      * likely to rank high first, with no position. Unrated movies are left out, but keep their stored position so
      * they return to the same spot once rated again. */
-    private fun rankedMovies(clubId: Uuid, memberId: Uuid): List<RankedMovie> {
-        val movies = movieRepository.listByMeetings(meetingRepository.listByClub(clubId).map { it.id })
-            .distinctBy { it.globalMovieId }
-        val reviews = movieRepository.listReviewsByMovies(movies.map { it.globalMovieId })
+    private fun rank(
+        clubId: Uuid,
+        memberId: Uuid,
+        picks: List<MovieRow>,
+        allReviews: List<MovieReviewRow>,
+        optionsByScale: List<List<RatingOptionRow>>,
+    ): List<RankedMovie> {
+        val movies = picks.distinctBy { it.globalMovieId }
+        val reviews = allReviews
             .filter { it.memberId == memberId && it.hasRating() }
             .associateBy { it.movieId }
         val stored = personalRankRepository.listMovieRanks(clubId, memberId).associate { it.movieId to it.position }
 
-        val optionScores = ratingScaleRepository.findScales(clubId).flatMap { scale ->
-            val options = ratingScaleRepository.findOptions(scale.id)
+        val optionScores = optionsByScale.flatMap { options ->
             options.map { it.id to normalizedRank(it.position, options.size) }
         }.toMap()
 
