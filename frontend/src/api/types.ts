@@ -441,6 +441,7 @@ export type PersonalityType = 'ALL_OR_NOTHING' | 'ENTHUSIAST' | 'TOUGH_CROWD' | 
 /** One member's year. The API omits empty sections, so everything optional here is a scene that may not exist. */
 export interface WrappedStats {
   movies: WrappedMovie[]
+  /** In the order the movies were watched. */
   posterUrls: string[]
   unratedMovieIds: string[]
   totals: {
@@ -448,6 +449,7 @@ export interface WrappedStats {
     runtimeMinutes: number
     previousMovieCount?: number
     longestMovieId?: string
+    shortestMovieId?: string
     busiestMonth?: number
     busiestMonthCount?: number
   }
@@ -458,7 +460,8 @@ export interface WrappedStats {
     streakStartId?: string
     streakEndId?: string
   }
-  era?: { averageYear: number; decades: LabelCount[]; oldestMovieId: string; newestMovieId: string }
+  /** `milestoneIds` split the picks into quarters by release year, oldest first: five of them, or fewer with few picks. */
+  era?: { averageYear: number; decades: LabelCount[]; milestoneIds: string[] }
   passport?: { countries: LabelCount[]; newCountries: string[] }
   director?: { name: string; movieIds: string[] }
   taste?: {
@@ -471,7 +474,6 @@ export interface WrappedStats {
   headVsHeart?: WrappedOwnRating
   championed?: WrappedOwnRating
   dismissed?: WrappedOwnRating
-  quote?: { movieId: string; text: string; commentCount: number }
   hitMovieId?: string
   flopMovieId?: string
   companions: WrappedCompanion[]
@@ -479,4 +481,6 @@ export interface WrappedStats {
   perfectMatchIds: string[]
   personality?: { type: PersonalityType; high: number; middle: number; low: number }
   topMovieIds: string[]
+  /** Worst first. */
+  bottomMovieIds: string[]
 }

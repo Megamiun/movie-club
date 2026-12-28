@@ -28,7 +28,8 @@ private const val MIN_SHARED_MOVIES = 5
 private const val MIN_PERSONALITY_RATINGS = 10
 private const val MAX_GENRES = 6
 private const val MAX_SPLITS = 5
-private const val MAX_TOP_MOVIES = 5
+private const val RANKING_SIZE = 5
+private const val QUARTERS = 4
 private const val NEUTRAL_SCORE = 0.5
 
 /** Top marks on one scale and no worse than second best on the other, on six-option scales. */
@@ -68,12 +69,14 @@ class WrappedCalculator(
         val headVsHeart = headVsHeart()
         val splits = splits()
         val matches = perfectMatches()
-        val top = topMovies()
+        val ranked = rankedMovies()
+        val top = ranked.take(RANKING_SIZE)
+        // Skipped when the year is too short to have a bottom that isn't also its top.
+        val bottom = if (ranked.size >= RANKING_SIZE * 2) ranked.takeLast(RANKING_SIZE).reversed() else emptyList()
         val moods = moods()
         val era = era()
         val championed = championed()
         val dismissed = dismissed()
-        val quote = quote()
         val receivedScores = receivedScores()
         val hit = receivedScores.filter { it.second > NEUTRAL_SCORE }.maxWithOrNull(compareBy({ it.second }, { ownScore(it.first) }))
         val flop = receivedScores.filter { it.second < NEUTRAL_SCORE }.minWithOrNull(compareBy({ it.second }, { -ownScore(it.first) }))
@@ -83,22 +86,22 @@ class WrappedCalculator(
             addAll(
                 listOfNotNull(
                     totals.longestMovieId,
+                    totals.shortestMovieId,
                     moods?.streakStartId,
                     moods?.streakEndId,
-                    era?.oldestMovieId,
-                    era?.newestMovieId,
                     headVsHeart?.movieId,
                     championed?.movieId,
                     dismissed?.movieId,
-                    quote?.movieId,
                     hit?.first?.movie?.id,
                     flop?.first?.movie?.id,
                 ),
             )
+            addAll(era?.milestoneIds.orEmpty())
             addAll(director?.movieIds.orEmpty())
             addAll(splits.map { it.movieId })
             addAll(matches)
             addAll(top)
+            addAll(bottom)
         }
 
         return WrappedStats(
@@ -115,7 +118,6 @@ class WrappedCalculator(
             headVsHeart = headVsHeart,
             championed = championed,
             dismissed = dismissed,
-            quote = quote,
             hitMovieId = hit?.first?.movie?.id,
             flopMovieId = flop?.first?.movie?.id,
             companions = companions(),
@@ -123,6 +125,7 @@ class WrappedCalculator(
             perfectMatchIds = matches,
             personality = personality(),
             topMovieIds = top,
+            bottomMovieIds = bottom,
         )
     }
 
@@ -132,13 +135,15 @@ class WrappedCalculator(
             .eachCount()
             .maxWithOrNull(compareBy({ it.value }, { -it.key }))
         val previousYear = yearMeetings.firstOrNull()?.date?.year?.minus(1)
+        val timed = watched.map { it.movie }.filter { it.runtimeMinutes != null }
         val previousCount = watchedBefore.count { earlierYearByPick[it.movie.id] == previousYear }
 
         return WrappedStats.Totals(
             movieCount = watched.size,
             runtimeMinutes = watched.sumOf { it.movie.runtimeMinutes ?: 0 },
             previousMovieCount = previousCount.takeIf { it > 0 },
-            longestMovieId = watched.filter { it.movie.runtimeMinutes != null }.maxByOrNull { it.movie.runtimeMinutes!! }?.movie?.id,
+            longestMovieId = timed.maxByOrNull { it.runtimeMinutes!! }?.id,
+            shortestMovieId = timed.minByOrNull { it.runtimeMinutes!! }?.id,
             busiestMonth = busiest?.key,
             busiestMonthCount = busiest?.value,
         )
@@ -175,14 +180,28 @@ class WrappedCalculator(
     }
 
     private fun era(): WrappedStats.Era? {
-        val dated = watched.map { it.movie }.filter { it.chosenById == memberId && it.year != null }
+        val dated = watched.map { it.movie }.filter { it.chosenById == memberId && it.year != null }.sortedBy { it.year }
         if (dated.isEmpty()) return null
         return WrappedStats.Era(
             averageYear = dated.map { it.year!! }.average().roundToInt(),
             decades = countLabels(dated) { listOf("${it.year!! / 10 * 10}") }.sortedBy { it.label },
-            oldestMovieId = dated.minBy { it.year!! }.id,
-            newestMovieId = dated.maxBy { it.year!! }.id,
+            milestoneIds = eraMilestones(dated).map { it.id },
         )
+    }
+
+    /** [dated] runs from oldest to newest. The stops between those two only stand for a release year, so each shows the
+     * member's highest-ranked pick from it. */
+    private fun eraMilestones(dated: List<MovieRow>): List<MovieRow> {
+        val marks = (0..QUARTERS).map { dated[(dated.lastIndex * it / QUARTERS.toDouble()).roundToInt()] }.distinct()
+        if (marks.size <= 2) return marks
+
+        val rankById = rankedGlobalIds.withIndex().associate { it.value to it.index }
+        val byRank = dated.sortedBy { rankById[it.globalMovieId] ?: Int.MAX_VALUE }
+        val shown = mutableSetOf(marks.first(), marks.last())
+        val middle = marks.drop(1).dropLast(1).map { mark ->
+            byRank.first { it.year == mark.year && it !in shown }.also { shown += it }
+        }
+        return listOf(marks.first()) + middle + marks.last()
     }
 
     private val averageImdb = watched.mapNotNull { it.movie.imdbRating?.toDouble() }.averageOrZero()
@@ -200,14 +219,6 @@ class WrappedCalculator(
         .filter { ownScore(it) < NEUTRAL_SCORE }
         .minWithOrNull(compareBy({ ownScore(it) }, { it.movie.imdbRating!!.negate() }))
         ?.toOwnRating()
-
-    private fun quote(): WrappedStats.Quote? {
-        val comments = watched.mapNotNull { pick ->
-            pick.reviewOf(memberId)!!.comment?.trim()?.takeIf { it.isNotEmpty() }?.let { pick.movie.id to it }
-        }
-        val (movieId, text) = comments.maxByOrNull { it.second.length } ?: return null
-        return WrappedStats.Quote(movieId, text, comments.size)
-    }
 
     /** How the rest of the club scored each movie this member picked. */
     private fun receivedScores(): List<Pair<MeetingMoviePick, Double>> = watched
@@ -358,9 +369,9 @@ class WrappedCalculator(
         return WrappedStats.Personality(type, high, middle, low)
     }
 
-    private fun topMovies(): List<Uuid> {
+    private fun rankedMovies(): List<Uuid> {
         val pickIdByGlobalId = watched.associate { it.movie.globalMovieId to it.movie.id }
-        return rankedGlobalIds.mapNotNull { pickIdByGlobalId[it] }.take(MAX_TOP_MOVIES)
+        return rankedGlobalIds.mapNotNull { pickIdByGlobalId[it] }
     }
 
     private fun countLabels(movies: List<MovieRow>, values: (MovieRow) -> List<String>?): List<WrappedStats.LabelCount> = movies

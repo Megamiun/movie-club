@@ -1,0 +1,250 @@
+import type { ShareBlock } from './shareCard'
+import { BADGE_STEP, body, CENTER, display, INNER, PADDING, SOFT, WIDTH, type SharePen } from './sharePen'
+import {
+  bubblesBlock,
+  fanBlock,
+  moodBlock,
+  splitBlock,
+  stampsBlock,
+  streakBlock,
+  timelineBlock,
+  typeCardBlock,
+  verdictsBlock,
+} from './sharePictures'
+import { fixed, type BlockOf, type SizedBlock } from './sizedBlock'
+
+const MAX_POSTER_WIDTH = 520
+
+const columnCenter = (index: number, count: number, width = INNER) =>
+  CENTER - width / 2 + ((index + 0.5) * width) / count
+
+export function sizeBlock(pen: SharePen, block: ShareBlock): SizedBlock {
+  switch (block.kind) {
+    case 'posters':
+      return postersBlock(pen, block)
+    case 'films':
+      return filmsBlock(pen, block)
+    case 'sides':
+      return sidesBlock(pen, block)
+    case 'stats':
+      return statsBlock(pen, block)
+    case 'bars':
+      return barsBlock(pen, block)
+    case 'text':
+      return textBlock(pen, block)
+    case 'ranking':
+      return rankingBlock(pen, block)
+    case 'verdicts':
+      return verdictsBlock(pen, block)
+    case 'mood':
+      return moodBlock(pen, block)
+    case 'streak':
+      return streakBlock(pen, block)
+    case 'bubbles':
+      return bubblesBlock(pen, block)
+    case 'timeline':
+      return timelineBlock(pen, block)
+    case 'stamps':
+      return stampsBlock(pen, block)
+    case 'fan':
+      return fanBlock(pen, block)
+    case 'split':
+      return splitBlock(pen, block)
+    case 'typeCard':
+      return typeCardBlock(pen, block)
+  }
+}
+
+function postersBlock(pen: SharePen, { movies }: BlockOf<'posters'>): SizedBlock {
+  const count = movies.length
+  const columns = count <= 3 ? count : count === 4 ? 2 : 3
+  const rows = Math.ceil(count / columns)
+  const gap = 32
+  const widest = Math.min((INNER - gap * (columns - 1)) / columns, MAX_POSTER_WIDTH)
+  return {
+    minHeight: rows * 240,
+    maxHeight: rows * widest * 1.5 + gap * (rows - 1),
+    draw: (top, height) => {
+      const width = (height - gap * (rows - 1)) / rows / 1.5
+      movies.forEach((movie, index) => {
+        const row = Math.floor(index / columns)
+        const inRow = Math.min(columns, count - row * columns)
+        const left = CENTER - (inRow * width + (inRow - 1) * gap) / 2
+        pen.poster(movie, left + (index % columns) * (width + gap), top + row * (width * 1.5 + gap), width)
+      })
+    },
+  }
+}
+
+function filmsBlock(pen: SharePen, { films }: BlockOf<'films'>): SizedBlock {
+  const slot = INNER / films.length
+  const textWidth = slot - 40
+  const captions = films.map((film) => pen.wrap(film.movie.title, body(40, 800), textWidth, 2))
+  const titleLines = Math.max(...captions.map((lines) => lines.length))
+  const hasFigure = films.some((film) => film.figure)
+  const badgeRows = Math.max(...films.map((film) => film.badges?.filter(Boolean).length ?? 0))
+  const caption = 30 + 50 + (hasFigure ? 110 : 0) + titleLines * 50 + (badgeRows > 0 ? 18 + badgeRows * BADGE_STEP : 0)
+
+  return {
+    minHeight: caption + 260,
+    maxHeight: caption + Math.min(slot - 60, MAX_POSTER_WIDTH) * 1.5,
+    draw: (top, height) => {
+      const posterHeight = height - caption
+      const width = posterHeight / 1.5
+      films.forEach((film, index) => {
+        const x = columnCenter(index, films.length)
+        pen.poster(film.movie, x - width / 2, top, width)
+        let y = top + posterHeight + 30
+        pen.text(film.eyebrow, x, y, body(34, 500), { color: SOFT })
+        y += 50
+        if (hasFigure) {
+          pen.text(film.figure ?? '', x, y, display(70))
+          y += 110
+        }
+        pen.lines(captions[index], x, y, body(40, 800), 50)
+        pen.badges(film.badges ?? [], x, y + titleLines * 50 + 18, textWidth)
+      })
+    },
+  }
+}
+
+function sidesBlock(pen: SharePen, { sides }: BlockOf<'sides'>): SizedBlock {
+  const slot = INNER / sides.length
+  const labels = sides.map((side) => pen.wrap(side.label, body(38, 700), slot - 40, 2))
+  const labelLines = Math.max(...labels.map((lines) => lines.length))
+  const hasPeople = sides.some((side) => side.person)
+  const hasFigure = sides.some((side) => side.figure)
+  const badgeRows = Math.max(...sides.map((side) => side.badges?.filter(Boolean).length ?? 0))
+  const height =
+    (hasPeople ? 262 : 0) + (hasFigure ? 150 : 0) + labelLines * 50 + (badgeRows > 0 ? 14 + badgeRows * BADGE_STEP : 0)
+
+  return fixed(height, (top) =>
+    sides.forEach((side, index) => {
+      const x = columnCenter(index, sides.length)
+      let y = top
+      if (hasPeople) {
+        if (side.person && side.share !== undefined) drawRing(pen, side.person.color, side.share, x, y + 112)
+        if (side.person) pen.person(side.person, x, y + 112, side.share === undefined ? 100 : 84)
+        y += 262
+      }
+      if (hasFigure) {
+        pen.text(side.figure ?? '', x, y, display(110))
+        y += 150
+      }
+      pen.lines(labels[index], x, y, body(38, 700), 50)
+      pen.badges(side.badges ?? [], x, y + labelLines * 50 + 14, slot - 30)
+    }),
+  )
+}
+
+function drawRing(pen: SharePen, color: string, share: number, x: number, y: number) {
+  pen.scoped(() => {
+    const { ctx } = pen
+    ctx.lineWidth = 16
+    ctx.lineCap = 'round'
+    for (const [stroke, part] of [
+      ['rgba(255, 255, 255, 0.2)', 1],
+      [color, share],
+    ] as const) {
+      ctx.strokeStyle = stroke
+      ctx.beginPath()
+      ctx.arc(x, y, 116, -Math.PI / 2, Math.PI * (2 * part - 0.5))
+      ctx.stroke()
+    }
+  })
+}
+
+function statsBlock(pen: SharePen, { stats }: BlockOf<'stats'>): SizedBlock {
+  const slot = INNER / stats.length - 30
+  const widest = Math.max(...stats.map(({ figure }) => pen.width(figure, display(120))))
+  const size = Math.min(120, (120 * slot) / widest)
+  return fixed(174, (top) =>
+    stats.forEach(({ figure, label, color }, index) => {
+      const x = columnCenter(index, stats.length)
+      pen.text(figure, x, top + 100 - size, display(size), { color })
+      pen.text(label, x, top + 122, body(38, 600), { color: SOFT })
+    }),
+  )
+}
+
+function barsBlock(pen: SharePen, { bars }: BlockOf<'bars'>): SizedBlock {
+  const labelSize = 42
+  const longest = Math.max(...bars.map((bar) => pen.width(bar.label, body(labelSize, 800))))
+  const labelWidth = Math.min(longest, 340)
+  const font = (weight: number) => body(Math.min(labelSize, (labelSize * labelWidth) / longest), weight)
+  const emojiWidth = bars.some((bar) => bar.emoji) ? 82 : 0
+  const left = PADDING - 20
+  const right = WIDTH - PADDING + 20
+  const labelX = left + 28 + emojiWidth
+  const barX = labelX + labelWidth + 28
+  const countWidth = 128
+  const barWidth = right - countWidth - barX
+  const max = Math.max(1, ...bars.map((bar) => bar.count))
+
+  return {
+    minHeight: bars.length * 76,
+    maxHeight: bars.length * 136,
+    draw: (top, height) => {
+      const step = height / bars.length
+      const thickness = Math.min(step * 0.5, 58)
+      bars.forEach((bar, index) => {
+        const y = top + (index + 0.5) * step
+        if (bar.focus) pen.panel(left, y - step * 0.46, right - left, step * 0.92, 28, 'rgba(255, 255, 255, 0.16)')
+        const color = bar.focus ? '#ffffff' : SOFT
+        if (bar.emoji) pen.middleText(bar.emoji, left + 28 + 27, y, body(46), '#ffffff', 'center')
+        pen.middleText(bar.label, labelX, y, font(bar.focus ? 800 : 500), color, 'left')
+        pen.panel(barX, y - thickness / 2, barWidth, thickness, 16, 'rgba(255, 255, 255, 0.08)')
+        if (bar.count > 0) {
+          pen.panel(barX, y - thickness / 2, Math.max(16, (bar.count / max) * barWidth), thickness, 16, bar.color)
+        }
+        pen.middleText(String(bar.count), right - 28, y, display(bar.focus ? 62 : 46), color, 'right')
+      })
+    },
+  }
+}
+
+function textBlock(pen: SharePen, { lead, text, boxed }: BlockOf<'text'>): SizedBlock {
+  const leadLines = lead ? pen.wrap(lead, body(38, 500), INNER) : []
+  const font = body(boxed ? 44 : 52, 800)
+  const lines = pen.wrap(text, font, INNER - (boxed ? 100 : 0))
+  const padding = boxed ? 32 : 0
+  return fixed(leadLines.length * 52 + lines.length * 66 + padding * 2, (top) => {
+    if (boxed) {
+      const width = Math.max(...lines.map((line) => pen.width(line, font))) + 100
+      pen.panel(CENTER - width / 2, top, width, lines.length * 66 + padding * 2, 32, 'rgba(12, 10, 20, 0.85)')
+    }
+    const y = pen.lines(leadLines, CENTER, top + padding, body(38, 500), 52, SOFT)
+    pen.lines(lines, CENTER, y + (boxed ? 8 : 4), font, 66)
+  })
+}
+
+function rankingBlock(pen: SharePen, { entries, color }: BlockOf<'ranking'>): SizedBlock {
+  const [first, ...others] = entries
+  const gap = 56
+  const rowWidth = INNER + 60
+  const smallWidth = Math.min((rowWidth - gap * (others.length - 1)) / Math.max(1, others.length), 210)
+  const rowHeight = others.length > 0 ? smallWidth * 1.5 + 80 : 0
+  return {
+    minHeight: 480 + rowHeight,
+    maxHeight: 780 + rowHeight,
+    draw: (top, height) => {
+      const bigHeight = height - rowHeight
+      const bigWidth = bigHeight / 1.5
+      const bigLeft = CENTER - bigWidth / 2 + 50
+      pen.scoped(() => {
+        pen.ctx.shadowColor = color
+        pen.ctx.shadowBlur = 120
+        pen.panel(bigLeft, top, bigWidth, bigHeight, 18, color)
+      })
+      pen.poster(first.movie, bigLeft, top, bigWidth)
+      pen.numeral(first.position, bigLeft - 10, top + bigHeight - 10, 330, color)
+      const left = CENTER - (others.length * smallWidth + (others.length - 1) * gap) / 2 + 14
+      others.forEach(({ position, movie }, index) => {
+        const x = left + index * (smallWidth + gap)
+        const y = top + bigHeight + 80
+        pen.poster(movie, x, y, smallWidth)
+        pen.numeral(position, x + 12, y + smallWidth * 1.5 - 6, position > 9 ? 104 : 128, '#ffffff')
+      })
+    },
+  }
+}

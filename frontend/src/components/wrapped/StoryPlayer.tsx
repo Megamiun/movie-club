@@ -15,7 +15,8 @@ import { Backdrop } from './Backdrop'
 import { MotionBox } from './MotionBox'
 import { SceneDetails } from './SceneDetails'
 import { Reveal } from './Reveal'
-import { renderShareCard } from './shareCardImage'
+import { renderShareCard } from './renderShareCard'
+import { posterUrlsOf } from './shareCard'
 import type { SceneEntrance, StoryScene } from './story'
 import { posterAt, u } from './units'
 
@@ -23,7 +24,7 @@ import { posterAt, u } from './units'
 const STAGE_QUERY = '@media (min-width: 701px), (min-aspect-ratio: 3/4)'
 const PANEL_QUERY = '@media (min-width: 1100px) and (min-height: 600px)'
 
-/** Once the finale's countdown has played out. */
+/** Once the last scene's countdown has played out. */
 const FINALE_BUTTONS_DELAY = 5
 
 const fill = keyframes`
@@ -100,14 +101,15 @@ export function StoryPlayer({ scenes, label, footer, aside, finale, onClose }: P
 
   useEffect(() => {
     const upcoming = scenes[index + 1]
-    for (const url of upcoming?.share.posterUrls ?? []) new Image().src = posterAt(url, 342)
+    if (!upcoming) return
+    for (const url of posterUrlsOf(upcoming.share)) new Image().src = posterAt(url, 342)
   }, [scenes, index])
 
   const handleShare = async () => {
     setSharing(true)
     setError(null)
     try {
-      await shareImage(await renderShareCard(scene.share, scene.colors, footer), `${label}-${scene.id}`, label)
+      await shareImage(await renderShareCard(scene.share, scene.colors), `${label}-${scene.id}`, label)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong generating the image')
     } finally {
@@ -290,7 +292,7 @@ export function StoryPlayer({ scenes, label, footer, aside, finale, onClose }: P
             role="status"
             sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)' }}
           >
-            {`${index + 1} of ${scenes.length}: ${scene.share.kicker} ${scene.share.headline}. ${scene.share.lines.join('. ')}`}
+            {`${index + 1} of ${scenes.length}: ${scene.share.kicker} ${scene.share.headline ?? ''}. ${scene.share.summary}`}
           </Box>
         </Box>
 

@@ -7,7 +7,10 @@ import { SceneFrame } from '../SceneFrame'
 import type { Story } from '../story'
 import { DISPLAY_FONT, u } from '../units'
 
-const FLIP_DELAY = 1.3
+const SPIN_DELAY = 0.5
+const SPIN_SECONDS = 2.6
+/** The card is on its last quarter turn by now, so its text is never seen mirrored. */
+const REVEAL = SPIN_DELAY + SPIN_SECONDS * 0.72
 const CONFETTI_COLORS = ['#ffd166', '#ff5c8a', '#3dd6c6', '#7c5cff', '#ffffff']
 const CONFETTI = Array.from({ length: 28 }, (_, index) => {
   const angle = (index / 28) * Math.PI * 2
@@ -35,16 +38,6 @@ export function PersonalityScene({
 }) {
   const total = personality.high + personality.middle + personality.low
   const { color } = story.me
-  const face = {
-    position: 'absolute',
-    inset: 0,
-    borderRadius: u(5),
-    backfaceVisibility: 'hidden',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-  } as const
 
   return (
     <SceneFrame kicker="All those ratings add up to a type. Yours is">
@@ -61,31 +54,43 @@ export function PersonalityScene({
                 scale: 1,
                 opacity: [0, 1, 0],
               }}
-              transition={{ delay: FLIP_DELAY + 0.35, duration: 2.6, ease: 'easeOut' }}
+              transition={{ delay: REVEAL, duration: 2.6, ease: 'easeOut' }}
               sx={{ position: 'absolute', width: u(2), height: u(3.4), bgcolor: piece.color }}
             />
           ))}
         </Box>
         <MotionBox
-          initial={{ rotateY: 180, scale: 0.85 }}
-          animate={{ rotateY: 0, scale: 1 }}
-          transition={{ delay: FLIP_DELAY, duration: 0.9, ease: [0.3, 0, 0.2, 1] }}
-          sx={{ position: 'relative', width: u(76), height: u(112), transformStyle: 'preserve-3d' }}
+          initial={{ rotateY: -1080, scale: 0.4, opacity: 0 }}
+          animate={{ rotateY: 0, scale: 1, opacity: 1 }}
+          transition={{
+            delay: SPIN_DELAY,
+            duration: SPIN_SECONDS,
+            ease: [0.2, 0.6, 0.2, 1],
+            opacity: { delay: SPIN_DELAY, duration: 0.2 },
+          }}
+          sx={{
+            position: 'relative',
+            width: u(76),
+            height: u(112),
+            borderRadius: u(5),
+            bgcolor: color,
+            color: contrastTextColor(color),
+          }}
         >
-          <Box
+          <MotionBox
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: REVEAL, duration: 0.4 }}
             sx={{
-              ...face,
-              transform: 'rotateY(180deg)',
-              color,
-              bgcolor: '#1b1629',
-              border: `${u(1)} solid`,
-              fontFamily: DISPLAY_FONT,
-              fontSize: u(50),
+              height: '100%',
+              px: u(6),
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: u(3.5),
             }}
           >
-            ?
-          </Box>
-          <Box sx={{ ...face, bgcolor: color, color: contrastTextColor(color), px: u(6), gap: u(3.5) }}>
             <Box sx={{ borderRadius: '50%', border: `${u(1)} solid`, borderColor: 'currentColor' }}>
               <Portrait person={story.me} size={29} ring={false} />
             </Box>
@@ -107,7 +112,7 @@ export function PersonalityScene({
                 </Box>
               ))}
             </Box>
-          </Box>
+          </MotionBox>
         </MotionBox>
       </Box>
     </SceneFrame>

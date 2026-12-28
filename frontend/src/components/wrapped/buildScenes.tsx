@@ -1,21 +1,23 @@
 import type { OptionCount, PersonalityType, WrappedOwnRating, WrappedRating, WrappedSplit } from '../../api/types'
 import { countryName } from '../../utils/country'
+import { moodLine } from './moodLine'
 import { CriticsScene } from './scenes/CriticsScene'
 import { DirectorScene } from './scenes/DirectorScene'
 import { DivideScene } from './scenes/DivideScene'
 import { EraScene } from './scenes/EraScene'
-import { FinaleScene } from './scenes/FinaleScene'
-import { HabitsScene } from './scenes/HabitsScene'
 import { HeadHeartScene } from './scenes/HeadHeartScene'
 import { MatchesScene } from './scenes/MatchesScene'
-import { MoodsScene } from './scenes/MoodsScene'
+import { MoodsScene, type MoodStreak } from './scenes/MoodsScene'
 import { OpeningScene } from './scenes/OpeningScene'
 import { PassportScene } from './scenes/PassportScene'
 import { PersonalityScene } from './scenes/PersonalityScene'
-import { QuoteScene } from './scenes/QuoteScene'
+import { RankingScene } from './scenes/RankingScene'
+import { RatingsScene } from './scenes/RatingsScene'
 import { ReceptionScene } from './scenes/ReceptionScene'
 import { TasteScene } from './scenes/TasteScene'
 import { TimeScene } from './scenes/TimeScene'
+import { passportStamps } from './stamps'
+import type { ShareFilm } from './shareCard'
 import type { SceneDetail, Story, StoryMovie, StoryScene } from './story'
 import { monthName } from './units'
 
@@ -26,6 +28,9 @@ const TEAL = '#3dd6c6'
 const BLUE = '#5c8dff'
 
 const MAX_SPLIT_SCENES = 2
+const MIN_STREAK = 3
+const MAX_SHARE_POSTERS = 9
+const MUTED_BAR = '#b9b3d6'
 
 const PERSONALITIES: Record<PersonalityType, { name: string; description: string }> = {
   ALL_OR_NOTHING: {
@@ -46,7 +51,14 @@ const PERSONALITIES: Record<PersonalityType, { name: string; description: string
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
-const posters = (...movies: (StoryMovie | undefined)[]) => movies.flatMap((movie) => movie?.posterUrl ?? [])
+const percent = (part: number, whole: number) => `${Math.round((part / whole) * 100)}%`
+
+const runtime = (minutes: number) =>
+  minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`
+
+/** Films for a share image, without the ones the year has no answer for. */
+const films = (...items: { eyebrow: string; movie: StoryMovie | undefined; figure?: string }[]): ShareFilm[] =>
+  items.flatMap(({ movie, ...item }) => (movie ? [{ ...item, movie }] : []))
 
 const mostUsed = (options: OptionCount[]): OptionCount | undefined =>
   options.reduce<OptionCount | undefined>((best, item) => (item.count > (best?.count ?? 0) ? item : best), undefined)
@@ -63,6 +75,10 @@ export function buildScenes(story: Story): StoryScene[] {
   })
   const describe = (rating: WrappedRating) =>
     [rating.qualityOptionId, rating.sentimentOptionId].flatMap((id) => story.option(id)?.label ?? []).join(', ')
+  const badges = (rating: WrappedRating) => [
+    story.option(rating.qualityOptionId),
+    story.option(rating.sentimentOptionId),
+  ]
   const scenes: StoryScene[] = []
 
   scenes.push({
@@ -74,17 +90,19 @@ export function buildScenes(story: Story): StoryScene[] {
     share: {
       kicker: `${me.firstName}'s year in ${story.clubName}`,
       headline: String(year),
-      lines: [`${plural(totals.movieCount, 'film')} watched`],
-      posterUrls: stats.posterUrls.slice(0, 6),
-      people: [me],
+      summary: `${plural(totals.movieCount, 'film')} watched`,
+      blocks: [],
+      backdrop: { kind: 'collage', posterUrls: stats.posterUrls, person: me },
     },
   })
 
   const hours = Math.floor(totals.runtimeMinutes / 60)
+  const days = (totals.runtimeMinutes / 1440).toFixed(1)
   const longest = movie(totals.longestMovieId)
+  const shortest = movie(totals.shortestMovieId)
   scenes.push({
     id: 'time',
-    duration: 7500,
+    duration: 10000,
     entrance: 'iris',
     colors: [VIOLET, me.color],
     content: <TimeScene story={story} />,
@@ -97,6 +115,7 @@ export function buildScenes(story: Story): StoryScene[] {
           : [{ text: `Films in ${year - 1}`, value: String(totals.previousMovieCount) }]),
         { text: 'Time', value: `${hours} h ${totals.runtimeMinutes % 60} min` },
         ...(longest ? [row(longest, `${longest.runtimeMinutes} min, the longest`)] : []),
+        ...(shortest ? [row(shortest, `${shortest.runtimeMinutes} min, the shortest`)] : []),
         ...(totals.busiestMonth && totals.busiestMonthCount
           ? [
               {
@@ -110,42 +129,98 @@ export function buildScenes(story: Story): StoryScene[] {
     share: {
       kicker: 'This year I watched',
       headline: plural(totals.movieCount, 'film'),
-      lines: [`${hours} hours`, `${(totals.runtimeMinutes / 1440).toFixed(1)} days without a break`],
-      posterUrls: stats.posterUrls.slice(0, 6),
+      summary: `${hours} hours, ${days} days without a break`,
+      blocks: [
+        {
+          kind: 'stats',
+          stats: [
+            { figure: String(hours), label: 'hours' },
+            { figure: days, label: 'days without a break' },
+          ],
+        },
+        ...(longest && shortest && longest.id !== shortest.id
+          ? [
+              {
+                kind: 'films' as const,
+                films: films(
+                  { eyebrow: 'Shortest', movie: shortest, figure: runtime(shortest.runtimeMinutes ?? 0) },
+                  { eyebrow: 'Longest', movie: longest, figure: runtime(longest.runtimeMinutes ?? 0) },
+                ),
+              },
+            ]
+          : []),
+      ],
     },
   })
 
-  const favorite = mostUsed(stats.ratingHabits.quality)
-  if (favorite) {
-    const reaction = mostUsed(stats.ratingHabits.sentiment)
-    const countRow = ({ optionId, count }: OptionCount): SceneDetail => {
-      const option = story.option(optionId)
-      return { text: `${option?.emoji ?? ''} ${option?.label ?? ''}`.trim(), value: String(count) }
-    }
+  const scales = [
+    {
+      id: 'quality',
+      kicker: 'Your go-to verdict',
+      shareKicker: 'My go-to verdict',
+      counts: stats.ratingHabits.quality,
+      color: AMBER,
+    },
+    {
+      id: 'sentiment',
+      kicker: 'And how films usually left you',
+      shareKicker: 'How films usually left me',
+      counts: stats.ratingHabits.sentiment,
+      color: ROSE,
+    },
+  ]
+  scales.forEach(({ id, kicker, shareKicker, counts, color }, index) => {
+    const favorite = mostUsed(counts)
+    if (!favorite) return
+    const total = counts.reduce((sum, item) => sum + item.count, 0)
+    const label = story.option(favorite.optionId)?.label ?? ''
     scenes.push({
-      id: 'habits',
-      duration: 7500,
-      entrance: 'rise',
-      colors: [AMBER, me.color],
-      content: <HabitsScene story={story} favorite={favorite} reaction={reaction} />,
-      details: { title: 'Your reactions', items: stats.ratingHabits.sentiment.map(countRow) },
+      id,
+      duration: 7000,
+      entrance: index === 0 ? 'rise' : 'wipe',
+      colors: [color, me.color],
+      content: <RatingsScene story={story} kicker={kicker} counts={counts} favorite={favorite} />,
+      details: {
+        title: 'Share of your films',
+        items: counts.map(({ optionId, count }) => {
+          const option = story.option(optionId)
+          return { text: `${option?.emoji ?? ''} ${option?.label ?? ''}`.trim(), value: percent(count, total) }
+        }),
+      },
       share: {
-        kicker: 'My go-to verdict',
-        headline: story.option(favorite.optionId)?.label ?? '',
-        lines: stats.ratingHabits.quality.map(countRow).map(({ text, value }) => `${text}: ${value}`),
+        kicker: shareKicker,
+        headline: label,
+        summary: `${favorite.count} of ${total} films`,
+        blocks: [
+          {
+            kind: 'bars',
+            bars: counts.map(({ optionId, count }) => {
+              const option = story.option(optionId)
+              return {
+                emoji: option?.emoji ?? undefined,
+                label: option?.label ?? '',
+                count,
+                color: option?.color ?? MUTED_BAR,
+                focus: optionId === favorite.optionId,
+              }
+            }),
+          },
+          { kind: 'text', text: `${percent(favorite.count, total)} of my films` },
+        ],
       },
     })
-  }
+  })
 
   if (stats.moods) {
-    const { months, likedStreak, streakStartId, streakEndId } = stats.moods
-    const best = months.reduce((a, b) => (b.averageScore > a.averageScore ? b : a))
+    const { months } = stats.moods
+    const { best, worst } = moodLine(stats.moods)
+    const streak = streakOf(story)
     scenes.push({
       id: 'moods',
       duration: 8500,
       entrance: 'wipe',
       colors: [me.color, BLUE],
-      content: <MoodsScene story={story} moods={stats.moods} />,
+      content: <MoodsScene story={story} moods={stats.moods} streak={streak} />,
       details: {
         title: 'Month by month',
         items: months.map((mood) => ({
@@ -154,10 +229,20 @@ export function buildScenes(story: Story): StoryScene[] {
         })),
       },
       share: {
-        kicker: 'My happiest month at the movies',
-        headline: monthName(best.month),
-        lines: likedStreak >= 3 ? [`Longest winning streak: ${likedStreak} films I liked in a row`] : [],
-        posterUrls: posters(movie(streakStartId), movie(streakEndId)),
+        kicker: 'My highs and lows at the movies',
+        headline: null,
+        summary: `Happiest: ${monthName(best.month)}. Unhappiest: ${monthName(worst.month)}`,
+        blocks: [
+          {
+            kind: 'stats',
+            stats: [
+              { figure: monthName(best.month).toUpperCase(), label: 'Happiest' },
+              { figure: monthName(worst.month).toUpperCase(), label: 'Unhappiest', color: me.color },
+            ],
+          },
+          { kind: 'mood', moods: stats.moods, color: me.color },
+          ...(streak ? [{ kind: 'streak' as const, streak }] : []),
+        ],
       },
     })
   }
@@ -176,18 +261,22 @@ export function buildScenes(story: Story): StoryScene[] {
         items: taste.genres.map((genre) => ({ text: genre.label, value: plural(genre.count, 'film') })),
       },
       share: {
-        kicker: 'My signature genre',
+        kicker: 'Nobody in the club picks this like I do',
         headline: signature.label,
-        lines: [`${signature.count} of the ${taste.pickCount} films I picked`],
-        people: [me],
+        summary: `${signature.count} of the ${taste.pickCount} films I picked`,
+        blocks: [
+          { kind: 'text', text: `${signature.count} of the ${taste.pickCount} films I picked` },
+          { kind: 'bubbles', genres: taste.genres, signature, color: me.color },
+        ],
       },
     })
   }
 
   if (stats.era) {
     const { era } = stats
-    const oldest = story.movie(era.oldestMovieId)
-    const newest = story.movie(era.newestMovieId)
+    const milestones = era.milestoneIds.map(story.movie)
+    const oldest = milestones[0]
+    const newest = milestones[milestones.length - 1]
     scenes.push({
       id: 'era',
       duration: 8000,
@@ -203,10 +292,21 @@ export function buildScenes(story: Story): StoryScene[] {
         ],
       },
       share: {
-        kicker: 'My average pick is from',
+        kicker: 'Set the time machine. My average pick is from',
         headline: String(era.averageYear),
-        lines: [`From ${oldest.year} to ${newest.year}`],
-        posterUrls: oldest.id === newest.id ? posters(oldest) : posters(oldest, newest),
+        summary: `From ${oldest.year} to ${newest.year}`,
+        blocks: [
+          { kind: 'timeline', movies: milestones },
+          ...(milestones.length > 2
+            ? [
+                {
+                  kind: 'text' as const,
+                  lead: 'Half of my picks are from',
+                  text: `${milestones[Math.floor(milestones.length / 2)].year} or later`,
+                },
+              ]
+            : []),
+        ],
       },
     })
   }
@@ -228,9 +328,14 @@ export function buildScenes(story: Story): StoryScene[] {
       },
       share: {
         kicker: 'This year I travelled to',
-        headline: `${countries.length} countries`,
-        lines: newCountries.length > 0 ? [`For the first time: ${newCountries.map(countryName).join(', ')}`] : [],
-        posterUrls: stats.posterUrls.slice(0, 6),
+        headline: plural(countries.length, 'country').replace('countrys', 'countries').replace(' ', '\n'),
+        summary: newCountries.length > 0 ? `For the first time: ${newCountries.map(countryName).join(', ')}` : '',
+        blocks: [
+          { kind: 'stamps', stamps: passportStamps(stats.passport), color: me.color },
+          ...(newCountries.length > 0
+            ? [{ kind: 'text' as const, lead: 'For the first time', text: newCountries.map(countryName).join(', ') }]
+            : []),
+        ],
       },
     })
   }
@@ -249,8 +354,11 @@ export function buildScenes(story: Story): StoryScene[] {
       share: {
         kicker: 'My director of the year',
         headline: director.name,
-        lines: [`${movies.length} films`],
-        posterUrls: posters(...movies.slice(0, 6)),
+        summary: `${movies.length} films`,
+        blocks: [
+          { kind: 'fan', movies },
+          { kind: 'text', lead: `${movies.length} films, and my favorite was`, text: movies[0].title },
+        ],
       },
     })
   }
@@ -272,19 +380,27 @@ export function buildScenes(story: Story): StoryScene[] {
       share: {
         kicker: target.title,
         headline,
-        lines: [
-          `My head said: ${story.option(own.rating.qualityOptionId)?.label}`,
-          `My heart said: ${story.option(own.rating.sentimentOptionId)?.label}`,
+        summary: `Head and heart said: ${describe(own.rating)}`,
+        blocks: [
+          { kind: 'split', movie: target },
+          {
+            kind: 'sides',
+            sides: [
+              { label: 'My head said', badges: [story.option(own.rating.qualityOptionId)] },
+              { label: 'My heart said', badges: [story.option(own.rating.sentimentOptionId)] },
+            ],
+          },
         ],
-        posterUrls: posters(target),
       },
     })
   }
 
   const verdicts = [
-    { label: 'You stood up for', own: stats.championed },
-    { label: 'You were not impressed by', own: stats.dismissed },
-  ].filter((verdict): verdict is { label: string; own: WrappedOwnRating } => verdict.own !== undefined)
+    { label: 'You stood up for', shareLabel: 'I stood up for', own: stats.championed },
+    { label: 'You were not impressed by', shareLabel: 'I was not impressed by', own: stats.dismissed },
+  ].filter(
+    (verdict): verdict is { label: string; shareLabel: string; own: WrappedOwnRating } => verdict.own !== undefined,
+  )
   if (verdicts.length > 0) {
     scenes.push({
       id: 'critics',
@@ -302,30 +418,21 @@ export function buildScenes(story: Story): StoryScene[] {
       share: {
         kicker: 'IMDb had its say. I disagreed.',
         headline: 'Me vs the world',
-        lines: verdicts.map(({ own }) => {
-          const item = story.movie(own.movieId)
-          return `${item.title}: IMDb ${item.imdbRating?.toFixed(1)}, me ${story.option(own.rating.qualityOptionId)?.label}`
-        }),
-        posterUrls: posters(...verdicts.map(({ own }) => story.movie(own.movieId))),
-      },
-    })
-  }
-
-  if (stats.quote) {
-    const target = story.movie(stats.quote.movieId)
-    scenes.push({
-      id: 'quote',
-      duration: 8000 + Math.min(stats.quote.text.length * 25, 7000),
-      entrance: 'fade',
-      colors: [me.color, VIOLET],
-      backdropUrl: target.posterUrl,
-      content: <QuoteScene story={story} quote={stats.quote} />,
-      details: { title: 'In your own words', items: [row(target, target.year?.toString())] },
-      share: {
-        kicker: target.title,
-        headline: 'In my own words',
-        lines: [`“${stats.quote.text}”`],
-        posterUrls: posters(target),
+        summary: verdicts.map(({ own }) => `${story.movie(own.movieId).title}: ${describe(own.rating)}`).join('. '),
+        blocks: [
+          {
+            kind: verdicts.length > 1 ? 'verdicts' : 'films',
+            films: verdicts.map(({ shareLabel, own }) => {
+              const item = story.movie(own.movieId)
+              return {
+                eyebrow: shareLabel,
+                movie: item,
+                figure: `IMDb ${item.imdbRating?.toFixed(1)}`,
+                badges: badges(own.rating),
+              }
+            }),
+          },
+        ],
       },
     })
   }
@@ -353,11 +460,40 @@ export function buildScenes(story: Story): StoryScene[] {
         ],
       },
       share: {
-        kicker: 'Did my picks land?',
-        headline: `${Math.round((closest.ownPicksLiked / closest.ownPicksRated) * 100)}% yes`,
-        lines: [`${them.firstName} liked ${closest.ownPicksLiked} of my ${closest.ownPicksRated} picks`],
-        posterUrls: posters(hit, flop),
-        people: [me, them],
+        kicker: 'Popcorn or tomatoes?',
+        headline: 'Did my picks land?',
+        summary: `${them.firstName} liked ${closest.ownPicksLiked} of my ${closest.ownPicksRated} picks`,
+        blocks: [
+          {
+            kind: 'sides',
+            sides: [
+              {
+                person: them,
+                share: closest.ownPicksLiked / closest.ownPicksRated,
+                figure: percent(closest.ownPicksLiked, closest.ownPicksRated),
+                label: `liked ${closest.ownPicksLiked}\nof my ${closest.ownPicksRated}`,
+              },
+              ...(closest.theirPicksRated > 0
+                ? [
+                    {
+                      person: me,
+                      share: closest.theirPicksLiked / closest.theirPicksRated,
+                      figure: percent(closest.theirPicksLiked, closest.theirPicksRated),
+                      label: `liked ${closest.theirPicksLiked}\nof ${them.firstName}'s ${closest.theirPicksRated}`,
+                    },
+                  ]
+                : []),
+            ],
+          },
+          ...(hit || flop
+            ? [
+                {
+                  kind: 'films' as const,
+                  films: films({ eyebrow: 'My biggest hit', movie: hit }, { eyebrow: 'My biggest flop', movie: flop }),
+                },
+              ]
+            : []),
+        ],
       },
     })
   }
@@ -365,6 +501,7 @@ export function buildScenes(story: Story): StoryScene[] {
   stats.splits.slice(0, MAX_SPLIT_SCENES).forEach((split, index) => {
     const target = story.movie(split.movieId)
     const them = story.person(split.companionId)
+    const shareTwist = twistFor(story, split, 'I')
     scenes.push({
       id: `divide-${index + 1}`,
       duration: 8500,
@@ -376,7 +513,7 @@ export function buildScenes(story: Story): StoryScene[] {
           story={story}
           split={split}
           kicker={index === 0 ? 'One film tore the club apart' : 'And then there was'}
-          twist={twistFor(story, split)}
+          twist={twistFor(story, split, 'You')}
         />
       ),
       details: {
@@ -391,12 +528,19 @@ export function buildScenes(story: Story): StoryScene[] {
       share: {
         kicker: 'The great divide',
         headline: target.title,
-        lines: [
-          `${me.firstName}: ${describe(split.ownRating)}`,
-          `${them.firstName}: ${describe(split.companionRating)}`,
+        summary: `${me.firstName}: ${describe(split.ownRating)}. ${them.firstName}: ${describe(split.companionRating)}`,
+        blocks: [
+          { kind: 'posters', movies: [target] },
+          {
+            kind: 'sides',
+            sides: [
+              { person: me, label: me.firstName, badges: badges(split.ownRating) },
+              { person: them, label: them.firstName, badges: badges(split.companionRating) },
+            ],
+          },
+          ...(shareTwist ? [{ kind: 'text' as const, text: shareTwist, boxed: true }] : []),
         ],
-        posterUrls: posters(target),
-        people: [me, them],
+        backdrop: { kind: 'crack' },
       },
     })
   })
@@ -415,8 +559,12 @@ export function buildScenes(story: Story): StoryScene[] {
       share: {
         kicker: other ? `${me.firstName} and ${other.firstName} agree on` : 'The whole club agrees on',
         headline: plural(movies.length, 'perfect match').replace('matchs', 'matches'),
-        lines: ['Top marks for quality and for feeling'],
-        posterUrls: posters(...movies.slice(0, 6)),
+        summary: movies.map((item) => item.title).join(', '),
+        blocks: [
+          { kind: 'posters', movies: movies.slice(0, MAX_SHARE_POSTERS) },
+          { kind: 'text', lead: 'Top marks from everyone', text: 'For quality and for feeling' },
+        ],
+        backdrop: other && { kind: 'circles', colors: [me.color, other.color] },
       },
     })
   }
@@ -424,9 +572,10 @@ export function buildScenes(story: Story): StoryScene[] {
   if (stats.personality) {
     const { name, description } = PERSONALITIES[stats.personality.type]
     const { high, middle, low } = stats.personality
+    const rated = high + middle + low
     scenes.push({
       id: 'personality',
-      duration: 8500,
+      duration: 10000,
       entrance: 'fade',
       colors: [me.color, ROSE],
       content: <PersonalityScene story={story} personality={stats.personality} name={name} description={description} />,
@@ -438,25 +587,70 @@ export function buildScenes(story: Story): StoryScene[] {
           { text: 'Disliked', value: plural(low, 'film') },
         ],
       },
-      share: { kicker: 'My movie club type', headline: name, lines: [description], people: [me] },
+      share: {
+        kicker: 'All my ratings add up to a type. Mine is',
+        headline: null,
+        summary: `${name}. ${description}`,
+        blocks: [
+          {
+            kind: 'typeCard',
+            person: me,
+            name,
+            description,
+            stats: [
+              { figure: percent(high, rated), label: 'liked' },
+              { figure: percent(middle, rated), label: 'so-so' },
+              { figure: percent(low, rated), label: 'disliked' },
+            ],
+          },
+        ],
+      },
     })
   }
 
-  if (stats.topMovieIds.length > 0) {
-    const top = stats.topMovieIds.map(story.movie)
+  const bottom = stats.bottomMovieIds.map((id, index) => ({
+    position: totals.movieCount - index,
+    movie: story.movie(id),
+  }))
+  if (bottom.length > 0) {
+    scenes.push({
+      id: 'bottom',
+      duration: 9000,
+      entrance: 'rise',
+      colors: [BLUE, me.color],
+      backdropUrl: bottom[0].movie.posterUrl,
+      content: <RankingScene story={story} kicker={`Before the best, your bottom ${bottom.length}`} entries={bottom} />,
+      details: {
+        title: `Your bottom ${bottom.length}`,
+        items: bottom.map(({ position, movie: item }) => row(item, `#${position}`)),
+      },
+      share: {
+        kicker: `${year} at the movies`,
+        headline: `My bottom ${bottom.length}`,
+        summary: bottom.map(({ position, movie: item }) => `${position}: ${item.title}`).join(', '),
+        blocks: [{ kind: 'ranking', entries: bottom, color: me.color }],
+      },
+    })
+  }
+
+  const top = stats.topMovieIds.map((id, index) => ({ position: index + 1, movie: story.movie(id) }))
+  if (top.length > 0) {
     scenes.push({
       id: 'finale',
       duration: null,
       entrance: 'curtain',
       colors: [me.color, AMBER],
-      backdropUrl: top[0].posterUrl,
-      content: <FinaleScene story={story} />,
-      details: { title: `Your top ${top.length}`, items: top.map((item, index) => row(item, `#${index + 1}`)) },
+      backdropUrl: top[0].movie.posterUrl,
+      content: <RankingScene story={story} kicker={`The best of your ${year}`} entries={top} />,
+      details: {
+        title: `Your top ${top.length}`,
+        items: top.map(({ position, movie: item }) => row(item, `#${position}`)),
+      },
       share: {
         kicker: `${year} at the movies`,
         headline: `My top ${top.length}`,
-        lines: top.map((item, index) => `${index + 1}. ${item.title}`),
-        posterUrls: posters(...top),
+        summary: top.map(({ position, movie: item }) => `${position}: ${item.title}`).join(', '),
+        blocks: [{ kind: 'ranking', entries: top, color: me.color }],
       },
     })
   }
@@ -464,13 +658,28 @@ export function buildScenes(story: Story): StoryScene[] {
   return scenes
 }
 
+function streakOf({ stats, movie }: Story): MoodStreak | undefined {
+  if (!stats.moods) return undefined
+  const { likedStreak, streakStartId, streakEndId } = stats.moods
+  if (likedStreak < MIN_STREAK || !streakStartId || !streakEndId) return undefined
+  return {
+    lead: 'Longest winning streak',
+    text: `${likedStreak} films liked in a row`,
+    start: movie(streakStartId),
+    end: movie(streakEndId),
+  }
+}
+
 /** The best kind of split: somebody turned on their own pick. */
-function twistFor(story: Story, split: WrappedSplit): string | undefined {
+function twistFor(story: Story, split: WrappedSplit, voice: 'You' | 'I'): string | undefined {
   const { chosenById } = story.movie(split.movieId)
   const order = story.stats.ratingHabits.quality.map((item) => item.optionId)
   const own = order.indexOf(split.ownRating.qualityOptionId ?? '')
   const theirs = order.indexOf(split.companionRating.qualityOptionId ?? '')
-  if (chosenById === story.me.id) return own > theirs ? 'And you were the one who picked it!' : 'Your pick, by the way'
+  if (chosenById === story.me.id) {
+    if (voice === 'I') return own > theirs ? 'And I was the one who picked it!' : 'My pick, by the way'
+    return own > theirs ? 'And you were the one who picked it!' : 'Your pick, by the way'
+  }
   if (chosenById !== split.companionId) return undefined
   const name = story.person(split.companionId).firstName
   return theirs > own ? `And ${name} was the one who picked it!` : `${name}'s pick, by the way`

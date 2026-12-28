@@ -33,6 +33,7 @@ data class WrappedTotalsResponse(
     val runtimeMinutes: Int,
     val previousMovieCount: Int?,
     val longestMovieId: String?,
+    val shortestMovieId: String?,
     val busiestMonth: Int?,
     val busiestMonthCount: Int?,
 )
@@ -58,12 +59,8 @@ data class WrappedMoodsResponse(
 data class WrappedEraResponse(
     val averageYear: Int,
     val decades: List<LabelCountResponse>,
-    val oldestMovieId: String,
-    val newestMovieId: String,
+    val milestoneIds: List<String>,
 )
-
-@Serializable
-data class WrappedQuoteResponse(val movieId: String, val text: String, val commentCount: Int)
 
 @Serializable
 data class WrappedPassportResponse(val countries: List<LabelCountResponse>, val newCountries: List<String>)
@@ -120,7 +117,6 @@ data class WrappedResponse(
     val headVsHeart: WrappedOwnRatingResponse?,
     val championed: WrappedOwnRatingResponse?,
     val dismissed: WrappedOwnRatingResponse?,
-    val quote: WrappedQuoteResponse?,
     val hitMovieId: String?,
     val flopMovieId: String?,
     val companions: List<WrappedCompanionResponse>,
@@ -128,4 +124,5 @@ data class WrappedResponse(
     val perfectMatchIds: List<String>,
     val personality: WrappedPersonalityResponse?,
     val topMovieIds: List<String>,
+    val bottomMovieIds: List<String>,
 )

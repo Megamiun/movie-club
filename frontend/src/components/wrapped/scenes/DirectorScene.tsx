@@ -41,7 +41,9 @@ export function DirectorScene({ story, director }: { story: Story; director: Dir
           {movies.length} films
         </Reveal>
         <Reveal delay={2.4} sx={{ mt: u(1), fontSize: u(4.6) }}>
-          You rated <strong>{movies[0].title}</strong> highest
+          The one you rated highest
+          <br />
+          <strong>{movies[0].title}</strong>
         </Reveal>
       </Box>
     </SceneFrame>

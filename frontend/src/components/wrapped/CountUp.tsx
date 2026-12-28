@@ -6,11 +6,13 @@ export function CountUp({
   from = 0,
   delay = 0,
   duration = 1.4,
+  ease = 'easeOut',
 }: {
   to: number
   from?: number
   delay?: number
   duration?: number
+  ease?: 'easeOut' | 'linear'
 }) {
   const ref = useRef<HTMLSpanElement>(null)
   const reducedMotion = useReducedMotion()
@@ -20,13 +22,13 @@ export function CountUp({
     const controls = animate(from, to, {
       delay,
       duration,
-      ease: 'easeOut',
+      ease,
       onUpdate: (value) => {
         if (ref.current) ref.current.textContent = String(Math.round(value))
       },
     })
     return () => controls.stop()
-  }, [from, to, delay, duration, reducedMotion])
+  }, [from, to, delay, duration, ease, reducedMotion])
 
   return (
     <span style={{ fontVariantNumeric: 'tabular-nums' }}>

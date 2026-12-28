@@ -18,6 +18,16 @@ export function loadCorsImage(url: string): Promise<HTMLImageElement> {
   })
 }
 
+export function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number) {
+  ctx.beginPath()
+  ctx.moveTo(x + radius, y)
+  ctx.arcTo(x + w, y, x + w, y + h, radius)
+  ctx.arcTo(x + w, y + h, x, y + h, radius)
+  ctx.arcTo(x, y + h, x, y, radius)
+  ctx.arcTo(x, y, x + w, y, radius)
+  ctx.closePath()
+}
+
 /** Draws [img] cropped to fill a rounded rectangle. */
 export function drawPoster(
   ctx: CanvasRenderingContext2D,
@@ -29,13 +39,7 @@ export function drawPoster(
   radius = CORNER_RADIUS,
 ) {
   ctx.save()
-  ctx.beginPath()
-  ctx.moveTo(x + radius, y)
-  ctx.arcTo(x + w, y, x + w, y + h, radius)
-  ctx.arcTo(x + w, y + h, x, y + h, radius)
-  ctx.arcTo(x, y + h, x, y, radius)
-  ctx.arcTo(x, y, x + w, y, radius)
-  ctx.closePath()
+  roundedRect(ctx, x, y, w, h, radius)
   ctx.clip()
 
   const imageAspect = img.width / img.height

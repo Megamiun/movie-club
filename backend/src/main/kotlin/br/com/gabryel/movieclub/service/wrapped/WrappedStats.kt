@@ -5,7 +5,8 @@ import br.com.gabryel.movieclub.db.repositories.dto.MovieRow
 import kotlin.uuid.Uuid
 
 /** One member's year in the club. Every section is null or empty when the year has too little data for it. Movie ids
- * are pick ids ([MovieRow.id]) and always resolve within [movies]. */
+ * are pick ids ([MovieRow.id]) and always resolve within [movies]. [posterUrls] follow the order the movies were watched
+ * in, [topMovieIds] go best first and [bottomMovieIds] worst first. */
 data class WrappedStats(
     val movies: List<MovieRow>,
     val posterUrls: List<String>,
@@ -20,7 +21,6 @@ data class WrappedStats(
     val headVsHeart: OwnRating? = null,
     val championed: OwnRating? = null,
     val dismissed: OwnRating? = null,
-    val quote: Quote? = null,
     val hitMovieId: Uuid? = null,
     val flopMovieId: Uuid? = null,
     val companions: List<Companion>,
@@ -28,12 +28,14 @@ data class WrappedStats(
     val perfectMatchIds: List<Uuid>,
     val personality: Personality? = null,
     val topMovieIds: List<Uuid>,
+    val bottomMovieIds: List<Uuid>,
 ) {
     data class Totals(
         val movieCount: Int,
         val runtimeMinutes: Int,
         val previousMovieCount: Int? = null,
         val longestMovieId: Uuid? = null,
+        val shortestMovieId: Uuid? = null,
         val busiestMonth: Int? = null,
         val busiestMonthCount: Int? = null,
     )
@@ -47,10 +49,10 @@ data class WrappedStats(
 
     data class Moods(val months: List<MonthMood>, val likedStreak: Int, val streakStartId: Uuid? = null, val streakEndId: Uuid? = null)
 
-    /** Release years of the movies this member picked. */
-    data class Era(val averageYear: Int, val decades: List<LabelCount>, val oldestMovieId: Uuid, val newestMovieId: Uuid)
-
-    data class Quote(val movieId: Uuid, val text: String, val commentCount: Int)
+    /** Release years of the movies this member picked. [milestoneIds] run from the oldest pick to the newest. Between them
+     * comes the member's highest-ranked pick from the year found a quarter, half and three quarters of the way through.
+     * A member with fewer than five picks has fewer. */
+    data class Era(val averageYear: Int, val decades: List<LabelCount>, val milestoneIds: List<Uuid>)
 
     data class LabelCount(val label: String, val count: Int)
 

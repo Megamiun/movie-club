@@ -369,6 +369,7 @@ by ktlint. This section covers what ktlint can't check.
   the top third of the sentiment scale and "disliked" the bottom third.
 - **Missing data**: a section without enough data is null, and `buildScenes` leaves its scene out. Only the opening and
   the totals always show.
+- **Bottom five**: the end of the member's ranking. Skipped under ten movies, where it would overlap the top five.
 - **Splits**: ties go to the member's own picks, so the two sides of one disagreement open on different movies.
 - **Don't compare reactions across years.** The best sentiment option was barely used before 2026, so a trend would only
   show that people started using it.
@@ -376,11 +377,17 @@ by ktlint. This section covers what ktlint can't check.
   with side buttons, and from 1100 px a member switcher and each scene's `details` panel.
   - Scenes are sized with `u()` (stage units, 100 wide by 178 tall), never pixels. `FitBox` scales a scene's picture down
     when a long title leaves too little room.
+  - Text that only just fits on one line should always take two, so a longer name or number doesn't change the layout.
+    `SceneFrame` does this for kickers. Elsewhere, put the break in by hand.
   - The progress bar's CSS animation is the only clock. Its `animationend` moves the story on, so pausing the animation
     pauses the story. Reduced motion turns auto-advance off.
 - **Adding a scene**: a component in `components/wrapped/scenes/`, plus an entry in `buildScenes.tsx` with its `details`
-  and `share` card. `renderShareCard` draws every share image from that card.
-- **Share images** draw member photos on a canvas, so the photo bucket needs its CORS rule (`infra/s3_photos.tf`).
+  and `share` card.
+- **Share images** should look like their slide, not like a summary of it. A `ShareCard` is a headline, a stack of
+  `ShareBlock`s, and an optional backdrop. `renderShareCard` lays the blocks out, `shareBlocks.ts` draws the general ones,
+  and `sharePictures.ts` the ones that repeat a slide's picture. Geometry that both sides need lives in its own module
+  (`eraTimeline.ts`, `moodLine.ts`, `stamps.ts`, `crack.ts`), so change it there.
+- **Photos in share images** are drawn on a canvas, so the photo bucket needs its CORS rule (`infra/s3_photos.tf`).
   Without it, they show initials.
 - **Entry points**: a dismissible banner on Meetings until 31 January (`WrappedBanner`), and a Dashboard button.
 

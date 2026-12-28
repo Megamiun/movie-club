@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ClubDetail, ClubMember, RatingOption, RatingScale, WrappedMovie, WrappedStats } from '../../api/types'
 import { resolveTitle } from '../../utils/title'
+import type { ShareCard } from './shareCard'
 
 export interface StoryPerson {
   id: string
@@ -32,14 +33,6 @@ export interface SceneDetail {
   text: string
   value?: string
   to?: string
-}
-
-export interface ShareCard {
-  kicker: string
-  headline: string
-  lines: string[]
-  posterUrls?: string[]
-  people?: StoryPerson[]
 }
 
 export interface StoryScene {

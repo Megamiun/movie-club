@@ -9,7 +9,7 @@ import { DISPLAY_FONT, posterAt, u } from '../units'
 
 const COLUMNS = 6
 const ROWS = 5
-const PART_DELAY = 1.3
+const DIM_DELAY = 1.3
 
 const scroll = keyframes`
   from { transform: translateY(0); }
@@ -47,26 +47,21 @@ export function OpeningScene({ story }: { story: Story }) {
   const columns = Array.from({ length: COLUMNS }, (_, column) =>
     Array.from({ length: ROWS }, (_, row) => posterUrls[(column + row * COLUMNS) % posterUrls.length]),
   )
-  const half = COLUMNS / 2
 
   return (
     <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
       {posterUrls.length > 0 && (
-        <Box sx={{ position: 'absolute', inset: '-18%', display: 'flex', transform: 'rotate(-9deg)' }} aria-hidden>
-          {[0, 1].map((side) => (
-            <MotionBox
-              key={side}
-              initial={{ x: '0%', opacity: 1 }}
-              animate={{ x: side === 0 ? '-58%' : '58%', opacity: 0.4 }}
-              transition={{ delay: PART_DELAY, duration: 1.5, ease: [0.7, 0, 0.2, 1] }}
-              sx={{ flex: 1, display: 'flex', gap: u(2.5), px: u(1.25) }}
-            >
-              {columns.slice(side * half, (side + 1) * half).map((urls, index) => (
-                <PosterColumn key={index} urls={urls} reverse={index % 2 === 1} />
-              ))}
-            </MotionBox>
+        <MotionBox
+          aria-hidden
+          initial={{ opacity: 1 }}
+          animate={{ opacity: 0.3 }}
+          transition={{ delay: DIM_DELAY, duration: 1.2 }}
+          sx={{ position: 'absolute', inset: '-18%', display: 'flex', gap: u(2.5), rotate: '-9deg' }}
+        >
+          {columns.map((urls, index) => (
+            <PosterColumn key={index} urls={urls} reverse={index % 2 === 1} />
           ))}
-        </Box>
+        </MotionBox>
       )}
       <Box
         sx={{
@@ -83,15 +78,15 @@ export function OpeningScene({ story }: { story: Story }) {
         <MotionBox
           initial={{ scale: 0, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: PART_DELAY + 0.4, type: 'spring', stiffness: 120, damping: 13 }}
+          transition={{ delay: DIM_DELAY + 0.4, type: 'spring', stiffness: 120, damping: 13 }}
         >
           <Portrait person={story.me} size={44} />
         </MotionBox>
-        <Reveal delay={PART_DELAY + 0.8} sx={{ mt: u(9), fontSize: u(5.5), fontWeight: 600 }}>
+        <Reveal delay={DIM_DELAY + 0.8} sx={{ mt: u(9), fontSize: u(5.5), fontWeight: 600 }}>
           {story.me.firstName}&apos;s year in {story.clubName}
         </Reveal>
-        <Reveal delay={PART_DELAY + 1} sx={{ fontFamily: DISPLAY_FONT, fontSize: u(42), lineHeight: 1.1 }}>
-          <CountUp from={story.year - 60} to={story.year} delay={PART_DELAY + 1} duration={1.6} />
+        <Reveal delay={DIM_DELAY + 1} sx={{ fontFamily: DISPLAY_FONT, fontSize: u(42), lineHeight: 1.1 }}>
+          <CountUp from={story.year - 60} to={story.year} delay={DIM_DELAY + 1} duration={1.6} />
         </Reveal>
       </Box>
     </Box>

@@ -1,51 +1,60 @@
 import { Box } from '@mui/material'
 import { motion } from 'motion/react'
-import type { WrappedStats } from '../../../api/types'
+import { MOOD_HEIGHT, MOOD_WIDTH, moodLine, type Moods } from '../moodLine'
 import { MotionBox } from '../MotionBox'
 import { Poster } from '../Poster'
-import { Reveal } from '../Reveal'
 import { SceneFrame } from '../SceneFrame'
-import type { Story } from '../story'
+import type { Story, StoryMovie } from '../story'
 import { monthName, u } from '../units'
 
-const WIDTH = 100
-const HEIGHT = 46
+export interface MoodStreak {
+  lead: string
+  text: string
+  start: StoryMovie
+  end: StoryMovie
+}
 
-type Moods = NonNullable<WrappedStats['moods']>
-
-export function MoodsScene({ story, moods }: { story: Story; moods: Moods }) {
-  const scores = moods.months.map((mood) => mood.averageScore)
-  const low = Math.min(...scores)
-  const spread = Math.max(...scores) - low || 1
-  const points = moods.months.map((mood) => ({
-    ...mood,
-    x: ((mood.month - 0.5) / 12) * WIDTH,
-    y: HEIGHT - 5 - ((mood.averageScore - low) / spread) * (HEIGHT - 10),
-  }))
-  const best = points.reduce((a, b) => (b.averageScore > a.averageScore ? b : a))
-  const worst = points.reduce((a, b) => (b.averageScore < a.averageScore ? b : a))
-  const line = points
-    .map((point, index) => {
-      if (index === 0) return `M${point.x},${point.y}`
-      const before = points[index - 1]
-      const middle = (before.x + point.x) / 2
-      return `C${middle},${before.y} ${middle},${point.y} ${point.x},${point.y}`
-    })
-    .join(' ')
-  const streakStart = moods.streakStartId && story.movie(moods.streakStartId)
-  const streakEnd = moods.streakEndId && story.movie(moods.streakEndId)
+export function MoodsScene({ story, moods, streak }: { story: Story; moods: Moods; streak?: MoodStreak }) {
+  const { points, path, best, worst } = moodLine(moods)
 
   return (
-    <SceneFrame kicker="Your happiest month at the movies" headline={monthName(best.month)}>
+    <SceneFrame
+      kicker="Your highs and lows at the movies"
+      headlineSize={9.5}
+      headline={
+        <Box sx={{ display: 'flex', width: u(86), overflowWrap: 'normal' }}>
+          {[
+            { month: best.month, label: 'Happiest', color: '#fff' },
+            { month: worst.month, label: 'Unhappiest', color: story.me.color },
+          ].map(({ month, label, color }) => (
+            <Box key={label} sx={{ flex: 1 }}>
+              <Box sx={{ color }}>{monthName(month)}</Box>
+              <Box
+                sx={{
+                  mt: u(1),
+                  typography: 'body1',
+                  textTransform: 'none',
+                  fontSize: u(4.4),
+                  fontWeight: 600,
+                  opacity: 0.8,
+                }}
+              >
+                {label}
+              </Box>
+            </Box>
+          ))}
+        </Box>
+      }
+    >
       <Box sx={{ width: '100%' }}>
         <Box
           component="svg"
-          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+          viewBox={`0 0 ${MOOD_WIDTH} ${MOOD_HEIGHT}`}
           sx={{ width: '100%', display: 'block', overflow: 'visible' }}
           aria-hidden
         >
           <motion.path
-            d={line}
+            d={path}
             fill="none"
             stroke={story.me.color}
             strokeWidth={1.6}
@@ -74,24 +83,20 @@ export function MoodsScene({ story, moods }: { story: Story; moods: Moods }) {
             </Box>
           ))}
         </Box>
-        {worst !== best && (
-          <Reveal delay={2.8} sx={{ mt: u(3), fontSize: u(4.4), opacity: 0.85 }}>
-            {monthName(worst.month)} was the hardest to please
-          </Reveal>
-        )}
       </Box>
-      {moods.likedStreak >= 3 && streakStart && streakEnd && (
+      {streak && (
         <MotionBox
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 3.4, type: 'spring', damping: 18 }}
           sx={{ display: 'flex', alignItems: 'center', gap: u(3.5) }}
         >
-          <Poster movie={streakStart} width={19} />
-          <Box sx={{ fontSize: u(4.2), fontWeight: 600, width: u(34), textWrap: 'balance' }}>
-            Longest winning streak: {moods.likedStreak} films you liked in a row
+          <Poster movie={streak.start} width={19} />
+          <Box sx={{ fontSize: u(4), width: u(36), textWrap: 'balance' }}>
+            {streak.lead}
+            <Box sx={{ fontSize: u(5), fontWeight: 800 }}>{streak.text}</Box>
           </Box>
-          <Poster movie={streakEnd} width={19} />
+          <Poster movie={streak.end} width={19} />
         </MotionBox>
       )}
     </SceneFrame>

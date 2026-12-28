@@ -39,6 +39,7 @@ private fun WrappedStats.toResponse() = WrappedResponse(
         runtimeMinutes = totals.runtimeMinutes,
         previousMovieCount = totals.previousMovieCount,
         longestMovieId = totals.longestMovieId?.toString(),
+        shortestMovieId = totals.shortestMovieId?.toString(),
         busiestMonth = totals.busiestMonth,
         busiestMonthCount = totals.busiestMonthCount,
     ),
@@ -58,8 +59,7 @@ private fun WrappedStats.toResponse() = WrappedResponse(
         WrappedEraResponse(
             averageYear = it.averageYear,
             decades = it.decades.map { decade -> decade.toResponse() },
-            oldestMovieId = it.oldestMovieId.toString(),
-            newestMovieId = it.newestMovieId.toString(),
+            milestoneIds = it.milestoneIds.map { id -> id.toString() },
         )
     },
     passport = passport?.let { WrappedPassportResponse(it.countries.map { country -> country.toResponse() }, it.newCountries) },
@@ -76,7 +76,6 @@ private fun WrappedStats.toResponse() = WrappedResponse(
     headVsHeart = headVsHeart?.toResponse(),
     championed = championed?.toResponse(),
     dismissed = dismissed?.toResponse(),
-    quote = quote?.let { WrappedQuoteResponse(it.movieId.toString(), it.text, it.commentCount) },
     hitMovieId = hitMovieId?.toString(),
     flopMovieId = flopMovieId?.toString(),
     companions = companions.map {
@@ -101,6 +100,7 @@ private fun WrappedStats.toResponse() = WrappedResponse(
     perfectMatchIds = perfectMatchIds.map { it.toString() },
     personality = personality?.let { WrappedPersonalityResponse(it.type.name, it.high, it.middle, it.low) },
     topMovieIds = topMovieIds.map { it.toString() },
+    bottomMovieIds = bottomMovieIds.map { it.toString() },
 )
 
 private fun WrappedStats.LabelCount.toResponse() = LabelCountResponse(label, count)

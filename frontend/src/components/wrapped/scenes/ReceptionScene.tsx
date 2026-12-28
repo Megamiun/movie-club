@@ -50,13 +50,15 @@ export function ReceptionScene({ story, companion }: { story: Story; companion: 
       person: them,
       liked: companion.ownPicksLiked,
       rated: companion.ownPicksRated,
-      text: `${them.firstName} on your picks`,
+      name: them.firstName,
+      picks: 'on your picks',
     },
     {
       person: story.me,
       liked: companion.theirPicksLiked,
       rated: companion.theirPicksRated,
-      text: `You on ${them.firstName}'s`,
+      name: 'You',
+      picks: `on ${them.firstName}'s picks`,
     },
   ].filter(({ rated }) => rated > 0)
   const results = [
@@ -67,7 +69,7 @@ export function ReceptionScene({ story, companion }: { story: Story; companion: 
   return (
     <SceneFrame kicker="Popcorn or tomatoes?" headline="Did your picks land?" headlineSize={12}>
       <Box sx={{ display: 'flex', gap: u(8) }}>
-        {sides.map(({ person, liked, rated, text }, index) => (
+        {sides.map(({ person, liked, rated, name, picks }, index) => (
           <Reveal
             key={person.id}
             delay={0.7 + index * 0.4}
@@ -77,7 +79,11 @@ export function ReceptionScene({ story, companion }: { story: Story; companion: 
             <Box sx={{ mt: u(2), fontFamily: DISPLAY_FONT, fontSize: u(11), lineHeight: 1.2 }}>
               <CountUp to={Math.round((liked / rated) * 100)} delay={1 + index * 0.4} />%
             </Box>
-            <strong>{text}</strong>
+            <strong>
+              {name}
+              <br />
+              {picks}
+            </strong>
             <Box sx={{ opacity: 0.8 }}>
               liked {liked} of {rated}
             </Box>

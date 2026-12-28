@@ -41,7 +41,6 @@ class WrappedCalculatorTest {
         assertNull(stats.taste)
         assertNull(stats.moods)
         assertNull(stats.era)
-        assertNull(stats.quote)
         assertNull(stats.personality)
         assertEquals(emptyList(), stats.companions)
         assertEquals(emptyList(), stats.splits)
@@ -217,14 +216,54 @@ class WrappedCalculatorTest {
     }
 
     @Test
+    fun `the longest and shortest movies ignore unknown runtimes`() {
+        val short = movie(runtime = 51)
+        val long = movie(runtime = 200)
+
+        val totals = calculate(listOf(movie(), short, long).map { pick(it, me to (0 to 0)) }).totals
+
+        assertEquals(short.id to long.id, totals.shortestMovieId to totals.longestMovieId)
+    }
+
+    @Test
+    fun `poster urls follow the order the movies were watched in`() {
+        val meetings = listOf(3, 1, 2).map { month ->
+            meeting(LocalDate(2026, month, 1), pick(movie().copy(posterUrl = "$month"), me to (0 to 0)))
+        }
+
+        assertEquals(listOf("1", "2", "3"), calculator(meetings).calculate().posterUrls)
+    }
+
+    @Test
     fun `the era covers only the member's own picks`() {
         val oldest = movie(year = 1960)
         val newest = movie(year = 2020)
         val era = calculate(listOf(oldest, newest, movie(chosenBy = friend, year = 1920)).map { pick(it, me to (0 to 0)) }).era!!
 
         assertEquals(1990, era.averageYear)
-        assertEquals(oldest.id to newest.id, era.oldestMovieId to era.newestMovieId)
+        assertEquals(listOf(oldest.id, newest.id), era.milestoneIds)
         assertEquals(listOf("1960", "2020"), era.decades.map { it.label })
+    }
+
+    @Test
+    fun `era milestones split the picks into quarters`() {
+        val movies = (0..8).map { movie(year = 1980 + it) }
+
+        val era = calculate(movies.shuffled().map { pick(it, me to (0 to 0)) }).era!!
+
+        assertEquals(listOf(0, 2, 4, 6, 8).map { movies[it].id }, era.milestoneIds)
+    }
+
+    @Test
+    fun `era stops between the oldest and newest show the highest ranked pick of their year`() {
+        val years = listOf(1980, 1980, 1990, 1990, 2000, 2000, 2010, 2010, 2010)
+        val movies = years.map { movie(year = it) }
+        val ranking = movies.reversed().map { it.globalMovieId }
+
+        val era = calculate(movies.map { pick(it, me to (0 to 0)) }, ranking = ranking).era!!
+
+        // The best of 2010 is also the newest pick, so its other stop falls to the runner-up.
+        assertEquals(listOf(0, 3, 5, 7, 8).map { movies[it].id }, era.milestoneIds)
     }
 
     @Test
@@ -244,18 +283,6 @@ class WrappedCalculatorTest {
         val stats = calculate(listOf("7.2", "7.4", "7.5").map { pick(movie(imdb = it), me to (0 to 0)) })
 
         assertNull(stats.championed)
-    }
-
-    @Test
-    fun `the quote is the member's longest comment and never someone else's`() {
-        val movie = movie()
-        val mine = MovieReviewRow(movie.globalMovieId, me, quality[0].id, sentiment[0].id, "  Mine  ")
-        val theirs = MovieReviewRow(movie.globalMovieId, friend, quality[0].id, sentiment[0].id, "A much longer comment")
-
-        val quote = calculate(listOf(MeetingMoviePick(movie, listOf(theirs, mine)))).quote!!
-
-        assertEquals("Mine", quote.text)
-        assertEquals(1, quote.commentCount)
     }
 
     @Test
@@ -284,6 +311,16 @@ class WrappedCalculatorTest {
     }
 
     @Test
+    fun `bottom movies start from the worst and never overlap the top ones`() {
+        val movies = List(10) { movie() }
+        val ranking = movies.map { it.globalMovieId }
+        val picks = movies.map { pick(it, me to (0 to 0)) }
+
+        assertEquals(movies.reversed().take(5).map { it.id }, calculate(picks, ranking = ranking).bottomMovieIds)
+        assertEquals(emptyList(), calculate(picks.take(9), ranking = ranking).bottomMovieIds)
+    }
+
+    @Test
     fun `every referenced movie is included in the movie list`() {
         val picks = List(6) {
             pick(
@@ -293,16 +330,16 @@ class WrappedCalculatorTest {
             )
         }
         val stats = calculate(picks)
-        val referenced = stats.splits.map { it.movieId } + stats.director!!.movieIds + stats.perfectMatchIds + stats.topMovieIds +
+        val referenced = stats.splits.map { it.movieId } + stats.director!!.movieIds + stats.era!!.milestoneIds +
+            stats.perfectMatchIds + stats.topMovieIds +
             listOfNotNull(
                 stats.totals.longestMovieId,
+                stats.totals.shortestMovieId,
                 stats.headVsHeart?.movieId,
                 stats.championed?.movieId,
                 stats.dismissed?.movieId,
                 stats.hitMovieId,
                 stats.flopMovieId,
-                stats.era?.oldestMovieId,
-                stats.era?.newestMovieId,
             )
 
         assertEquals(emptySet(), referenced.toSet() - stats.movies.map { it.id }.toSet())
