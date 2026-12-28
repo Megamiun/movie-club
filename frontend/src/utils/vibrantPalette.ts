@@ -7,7 +7,7 @@ interface ColorStep {
   dark: string
 }
 
-/** Fixed order, never cycled -- a 9th category folds into "Other" ([OTHER_COLOR]) rather than reusing a hue. */
+/** Fixed order, never cycled -- a 13th category folds into "Other" ([OTHER_COLOR]) rather than reusing a hue. */
 const CATEGORICAL_PALETTE: ColorStep[] = [
   { light: '#2a78d6', dark: '#3987e5' }, // blue
   { light: '#eb6834', dark: '#d95926' }, // orange
@@ -17,6 +17,10 @@ const CATEGORICAL_PALETTE: ColorStep[] = [
   { light: '#008300', dark: '#008300' }, // green
   { light: '#4a3aa7', dark: '#9085e9' }, // violet
   { light: '#e34948', dark: '#e66767' }, // red
+  { light: '#7f4f24', dark: '#b9834f' }, // brown
+  { light: '#6aa300', dark: '#8cc63f' }, // lime
+  { light: '#4f6d8a', dark: '#7d9bbb' }, // slate
+  { light: '#0f5f6e', dark: '#3f94a3' }, // teal
 ]
 
 /** Muted, outside the categorical hue set -- for a folded "Other" bucket and "no data" buckets like "Not rated". */

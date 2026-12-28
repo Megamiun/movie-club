@@ -62,7 +62,19 @@ export function DashboardPeriodControls({
   const years = availableYears.length > 0 ? availableYears : [new Date().getFullYear()]
 
   return (
-    <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 3 }}>
+    <Stack
+      direction="row"
+      spacing={2}
+      sx={{
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        position: 'sticky',
+        top: 48,
+        zIndex: 1,
+        bgcolor: 'background.default',
+        pb: 3,
+      }}
+    >
       <ToggleButtonGroup size="small" exclusive value={period.mode} onChange={(_, value: DashboardPeriodMode | null) => value && period.setMode(value)}>
         {MODES.map((modeOption) => (
           <ToggleButton key={modeOption.value} value={modeOption.value}>

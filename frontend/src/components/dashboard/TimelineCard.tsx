@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { Box, Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import { useColorScheme } from '@mui/material/styles'
 import type { Bucket } from '../../api/types'
 import { useMovieHighlightTitle } from '../../hooks/useMovieHighlightTitle'
@@ -72,19 +72,23 @@ export function TimelineCard({ buckets, emptyMessage, club, selectedChooser }: P
             colorOf={(bucket) => sequentialColor(bucket.count / maxCount, resolvedMode)}
             selectedChooser={selectedChooser}
           />
-          <Stack direction="row" spacing={3} sx={{ mt: 1, flexWrap: 'wrap' }}>
+          <Box sx={{ mt: 2 }}>
             {oldest && (
-              <Typography variant="body2">
-                Oldest: {oldestTitle} ({oldest.label})
+              <Typography variant="body2" color="text.secondary">
+                <Box component="span" sx={{ fontWeight: 600 }}>Oldest:</Box> {oldestTitle} ({oldest.label})
               </Typography>
             )}
             {newest && (
-              <Typography variant="body2">
-                Newest: {newestTitle} ({newest.label})
+              <Typography variant="body2" color="text.secondary">
+                <Box component="span" sx={{ fontWeight: 600 }}>Newest:</Box> {newestTitle} ({newest.label})
               </Typography>
             )}
-            {favoriteDecade && <Typography variant="body2">Favorite decade: {favoriteDecade.label}</Typography>}
-          </Stack>
+            {favoriteDecade && (
+              <Typography variant="body2" color="text.secondary">
+                <Box component="span" sx={{ fontWeight: 600 }}>Favorite decade:</Box> {favoriteDecade.label}
+              </Typography>
+            )}
+          </Box>
         </>
       )}
     </Paper>

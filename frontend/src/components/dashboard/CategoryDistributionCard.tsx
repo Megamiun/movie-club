@@ -1,5 +1,6 @@
-import { Paper, Stack, Typography } from '@mui/material'
+import { Box, Paper, Stack, Typography } from '@mui/material'
 import { useColorScheme } from '@mui/material/styles'
+import type { ReactNode } from 'react'
 import type { Bucket } from '../../api/types'
 import { mergeChooserCounts, rankBuckets } from '../../utils/chooserCounts'
 import { categoricalColor, MAX_CATEGORICAL_SERIES, OTHER_COLOR } from '../../utils/vibrantPalette'
@@ -20,6 +21,8 @@ interface Props {
   /** Re-ranks the buckets by the selected member's own count. For count-ranked distributions only; fixed-order ones
    * (rating options, IMDb bands) keep their order. */
   orderByChooser?: boolean
+  footer?: ReactNode
+  hideMutedCounts?: boolean
 }
 
 /** Folds anything past the palette's size into one "Other" bucket (merged counts and movie lists) rather than
@@ -47,6 +50,8 @@ export function CategoryDistributionCard({
   selectedChooser,
   memberFiltered = false,
   orderByChooser = false,
+  footer,
+  hideMutedCounts = false,
 }: Props) {
   const { mode } = useColorScheme()
   const resolvedMode = mode === 'dark' ? 'dark' : 'light'
@@ -65,7 +70,7 @@ export function CategoryDistributionCard({
   const real = buckets.filter((bucket) => !mutedLabels.includes(bucket.label))
   const muted = buckets.filter((bucket) => mutedLabels.includes(bucket.label))
   const ranked = orderByChooser && selectedChooser ? rankBuckets(real, selectedChooser.memberId) : real
-  const folded = foldToOther(ranked, MAX_CATEGORICAL_SERIES)
+  const folded = foldToOther(ranked, MAX_CATEGORICAL_SERIES + 1)
   const displayBuckets = [...folded, ...muted]
   const neutralLabels = new Set([...mutedLabels, 'Other'])
 
@@ -84,8 +89,14 @@ export function CategoryDistributionCard({
       <Typography variant="h6" gutterBottom>
         {title}
       </Typography>
-      <BucketBarChart buckets={chartBuckets} colorOf={(_, index) => colors[index]} selectedChooser={selectedChooser} showRatio={memberFiltered} />
-      {muted.length > 0 && (
+      <BucketBarChart
+        buckets={chartBuckets}
+        colorOf={(_, index) => colors[index]}
+        selectedChooser={selectedChooser}
+        showRatio={memberFiltered}
+        height={Math.max(280, chartBuckets.length * 32 + 40)}
+      />
+      {!hideMutedCounts && muted.length > 0 && (
         <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
           {muted.map((bucket) => (
             <Typography key={bucket.label} variant="caption" color="text.secondary">
@@ -94,6 +105,7 @@ export function CategoryDistributionCard({
           ))}
         </Stack>
       )}
+      {footer && <Box sx={{ mt: 2 }}>{footer}</Box>}
     </Paper>
   )
 }

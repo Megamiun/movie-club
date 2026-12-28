@@ -29,16 +29,44 @@ function TitleList({ movies, club }: { movies: MovieHighlight[]; club: LanguageP
   )
 }
 
-function TimeStatRow({ minutes, chosenBy }: { minutes: number; chosenBy?: string }) {
+function TimeStatRow({ minutes, totalMinutes, chosenBy }: { minutes: number; totalMinutes?: number; chosenBy?: string }) {
   const days = minutes / 60 / 24
   const weeks = minutes / 60 / 24 / 7
+  const withTotal = (personal: string, total: string | null) =>
+    total == null ? (
+      personal
+    ) : (
+      <>
+        {personal}
+        <Box component="span" sx={{ color: 'text.disabled' }}>
+          /{total}
+        </Box>
+      </>
+    )
   const label = (metric: string) => (chosenBy ? `${metric} chosen by ${chosenBy}` : metric)
+  const totalDays = totalMinutes != null ? totalMinutes / 60 / 24 : null
+  const totalWeeks = totalMinutes != null ? totalMinutes / 60 / 24 / 7 : null
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 2 }}>
-      <StatCard label={label('Minutes')} value={minutes.toLocaleString()} />
-      <StatCard label={label('Hours')} value={formatDuration(minutes)} />
-      <StatCard label={label('Days')} value={days.toFixed(1)} subtitle={`${Math.floor(days)}d ${Math.round((days % 1) * 24)}h`} />
-      <StatCard label={label('Weeks')} value={weeks.toFixed(2)} subtitle={weeksContext(weeks)} />
+      <StatCard
+        label={label('Minutes')}
+        value={withTotal(minutes.toLocaleString(), totalMinutes != null ? totalMinutes.toLocaleString() : null)}
+      />
+      <StatCard
+        label={label('Hours')}
+        value={withTotal((minutes / 60).toFixed(1), totalMinutes != null ? (totalMinutes / 60).toFixed(1) : null)}
+        subtitle={`${Math.floor(minutes / 60)}h ${minutes % 60}m`}
+      />
+      <StatCard
+        label={label('Days')}
+        value={withTotal(days.toFixed(1), totalDays != null ? totalDays.toFixed(1) : null)}
+        subtitle={`${Math.floor(days)}d ${Math.round((days % 1) * 24)}h`}
+      />
+      <StatCard
+        label={label('Weeks')}
+        value={withTotal(weeks.toFixed(2), totalWeeks != null ? totalWeeks.toFixed(2) : null)}
+        subtitle={weeksContext(weeks)}
+      />
     </Box>
   )
 }
@@ -78,8 +106,11 @@ export function DurationStatsCard({
         How much time have we spent watching?
       </Typography>
       <Stack spacing={2}>
-        <TimeStatRow minutes={totalRuntimeMinutes} />
-        {chosenBy && chosenRuntimeMinutes != null && <TimeStatRow minutes={chosenRuntimeMinutes} chosenBy={chosenBy} />}
+        <TimeStatRow
+          minutes={chosenBy && chosenRuntimeMinutes != null ? chosenRuntimeMinutes : totalRuntimeMinutes}
+          totalMinutes={chosenBy && chosenRuntimeMinutes != null ? totalRuntimeMinutes : undefined}
+          chosenBy={chosenBy && chosenRuntimeMinutes != null ? chosenBy : undefined}
+        />
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
           <StatCard label={chosenBy ? `Longest movie chosen by ${chosenBy}` : 'Longest movie'} value={<TitleList movies={longestMovies} club={club} />} subtitle={longestMovies[0]?.detail} />
           <StatCard label={chosenBy ? `Shortest movie chosen by ${chosenBy}` : 'Shortest movie'} value={<TitleList movies={shortestMovies} club={club} />} subtitle={shortestMovies[0]?.detail} />

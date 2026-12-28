@@ -20,14 +20,22 @@ import type { ClubOutletContext } from '../layout/ClubOutletContext'
 import type { DashboardStats, RatingScale } from '../api/types'
 import type { LanguagePreferences } from '../utils/title'
 
-function ImdbSummaryLine({ stats, club }: { stats: DashboardStats; club: LanguagePreferences }) {
+function ImdbSummary({ stats, club }: { stats: DashboardStats; club: LanguagePreferences }) {
   const highestTitle = useMovieHighlightTitle(stats.highestImdbMovies[0], club)
   const lowestTitle = useMovieHighlightTitle(stats.lowestImdbMovies[0], club)
   if (stats.averageImdbRating == null) return null
   return (
-    <Typography variant="body2" color="text.secondary">
-      Average IMDb rating: {stats.averageImdbRating.toFixed(1)} · Highest: {highestTitle} · Lowest: {lowestTitle}
-    </Typography>
+    <>
+      <Typography variant="body2" color="text.secondary">
+        <Box component="span" sx={{ fontWeight: 600 }}>Average:</Box> {stats.averageImdbRating.toFixed(1)}
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        <Box component="span" sx={{ fontWeight: 600 }}>Highest:</Box> {highestTitle} ({stats.highestImdbMovies[0]?.detail})
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        <Box component="span" sx={{ fontWeight: 600 }}>Lowest:</Box> {lowestTitle} ({stats.lowestImdbMovies[0]?.detail})
+      </Typography>
+    </>
   )
 }
 
@@ -154,10 +162,11 @@ export function DashboardPage() {
               title="IMDb ratings"
               buckets={stats.imdbBuckets}
               mutedLabels={['No IMDb rating']}
+              hideMutedCounts
               memberFiltered={memberId !== null}
               emptyMessage="No IMDb ratings for this period."
+              footer={<ImdbSummary stats={stats} club={club} />}
             />
-            <ImdbSummaryLine stats={stats} club={club} />
 
             {!memberId && <UnanimousPicksBanner picks={stats.unanimousTopPicks} club={club} />}
 

@@ -117,7 +117,8 @@ class DashboardService(
             }.map { it.movie }
         }
         val (longest, shortest) = runtimeExtremes(durationMovies)
-        val (highestImdb, lowestImdb) = imdbExtremes(movies)
+        val imdbMovies = if (memberId == null) movies else durationMovies
+        val (highestImdb, lowestImdb) = imdbExtremes(imdbMovies)
 
         return DashboardStats(
             movieCount = movies.size,
@@ -134,7 +135,7 @@ class DashboardService(
             qualityDistribution = ratingDistribution(picks, qualityOptions) { it.qualityOptionId },
             sentimentDistribution = ratingDistribution(picks, sentimentOptions) { it.sentimentOptionId },
             imdbBuckets = imdbBuckets(movies),
-            averageImdbRating = average(movies.mapNotNull { it.imdbRating?.toDouble() }),
+            averageImdbRating = average(imdbMovies.mapNotNull { it.imdbRating?.toDouble() }),
             highestImdbMovies = highestImdb,
             lowestImdbMovies = lowestImdb,
             memberProfiles = roster.map { member -> buildMemberProfile(member, picks, qualityOptions) },
