@@ -40,14 +40,18 @@ export type ShareBlock =
   | { kind: 'sides'; sides: ShareSide[] }
   | { kind: 'stats'; stats: { figure: string; label: string; color?: string }[] }
   | { kind: 'bars'; bars: ShareBar[] }
-  | { kind: 'text'; lead?: string; text: string; boxed?: boolean }
+  /** `minLines` keeps space for a longer text, and a hidden one draws nothing but keeps its space: pictures next to a text
+   * then stay the same size. */
+  | { kind: 'text'; lead?: string; text: string; minLines?: number; hidden?: boolean }
   | { kind: 'ranking'; entries: RankingEntry[]; color: string }
+  /** A ranking without films. */
+  | { kind: 'unranked'; color: string }
   | { kind: 'mood'; moods: Moods; color: string }
   | { kind: 'streak'; streak: MoodStreak }
   | { kind: 'bubbles'; signature: ColoredGenre; others: ColoredGenre[] }
   | { kind: 'timeline'; movies: StoryMovie[] }
   | { kind: 'stamps'; stamps: Stamp[]; color: string }
-  | { kind: 'fan'; movies: StoryMovie[] }
+  | { kind: 'spread'; movies: StoryMovie[] }
   | { kind: 'split'; movie: StoryMovie }
   | {
       kind: 'typeCard'
@@ -62,7 +66,7 @@ export type ShareBackdrop =
   | { kind: 'collage'; posterUrls: string[] }
   /** Shows every one of these posters uncovered, in order, with nothing but the headline above them. */
   | { kind: 'wall'; posterUrls: string[] }
-  | { kind: 'crack' }
+  | { kind: 'crack'; hasClosingLine: boolean }
   | { kind: 'circles'; colors: [string, string] }
 
 export interface ShareCard {
@@ -79,7 +83,7 @@ export function posterUrlsOf(card: ShareCard): string[] {
   const movies = card.blocks.flatMap((block): StoryMovie[] => {
     switch (block.kind) {
       case 'posters':
-      case 'fan':
+      case 'spread':
       case 'timeline':
         return block.movies
       case 'films':

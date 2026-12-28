@@ -1,5 +1,5 @@
 import { canvasToPng, drawPoster, loadCorsImage, loadPoster } from '../../utils/canvas'
-import { CRACK } from './crack'
+import { CRACK, crackFade } from './crack'
 import { WALL_YEAR, wallHeader, wallRows } from './posterGrid'
 import { sizeBlock } from './shareBlocks'
 import { peopleOf, posterUrlsOf, type ShareCard } from './shareCard'
@@ -45,7 +45,7 @@ export async function drawShareCard(card: ShareCard, colors: [string, string]): 
   } else if (card.backdrop?.kind === 'wall') {
     drawWall(pen, card.headline ?? '', loaded)
   } else {
-    if (card.backdrop?.kind === 'crack') drawCrack(ctx)
+    if (card.backdrop?.kind === 'crack') drawCrack(ctx, card.backdrop.hasClosingLine)
     if (card.backdrop?.kind === 'circles') drawCircles(ctx, card.backdrop.colors)
     drawStack(pen, card)
   }
@@ -87,13 +87,13 @@ function drawBackground(ctx: CanvasRenderingContext2D, colors: [string, string])
   ctx.restore()
 }
 
-/** Starts under the title, so that the crack never strikes through it. */
-function drawCrack(ctx: CanvasRenderingContext2D) {
+function drawCrack(ctx: CanvasRenderingContext2D, hasClosingLine: boolean) {
   ctx.save()
   ctx.scale(WIDTH / 100, HEIGHT / 178)
-  const fade = ctx.createLinearGradient(0, 38, 0, 60)
-  fade.addColorStop(0, 'rgba(255, 255, 255, 0)')
-  fade.addColorStop(1, 'rgba(255, 255, 255, 0.85)')
+  const fade = ctx.createLinearGradient(0, 0, 0, 178)
+  for (const { at, opacity } of crackFade(hasClosingLine)) {
+    fade.addColorStop(at, `rgba(255, 255, 255, ${opacity * 0.85})`)
+  }
   ctx.strokeStyle = fade
   ctx.lineWidth = 0.9
   ctx.shadowColor = '#ffffff'
@@ -116,24 +116,39 @@ function drawCircles(ctx: CanvasRenderingContext2D, colors: [string, string]) {
   ctx.restore()
 }
 
-/** Kicker and headline. The headline takes a second line when it contains a line break, or when one line would make it
- * small. */
+/** The space for a headline: one line of the largest size, or two smaller ones. */
+const HEADLINE_HEIGHT = 230
+const LARGEST = 170
+const SMALLEST_LINE = 95
+
+/** Kicker and headline. Every headline takes the same height, whatever its length, so that the pictures below don't change
+ * size with it. One that brings its own line break is taller, but always the same. */
 function drawTitle(pen: SharePen, card: ShareCard, top: number): number {
   const kickerFont = body(44, 500)
   const y = pen.lines(pen.wrap(card.kicker, kickerFont, INNER), WIDTH / 2, top, kickerFont, 58) + 16
   if (card.headline === null) return y
   const text = card.headline.toUpperCase()
-  for (const { maxLines, smallest } of [
-    { maxLines: 1, smallest: 115 },
-    { maxLines: 2, smallest: 60 },
-  ]) {
-    for (let size = 170; size >= smallest; size -= 5) {
-      const lines = pen.wrap(text, display(size), INNER)
-      const fits = lines.length <= maxLines && lines.every((line) => pen.width(line, display(size)) <= INNER)
-      if (fits) return pen.lines(lines, WIDTH / 2, y, display(size), size * 1.18)
-    }
+  const fits = (lines: string[], size: number) => lines.every((line) => pen.width(line, display(size)) <= INNER)
+  const draw = (lines: string[], size: number) => pen.lines(lines, WIDTH / 2, y, display(size), size * 1.18)
+
+  const ownLines = text.split('\n')
+  let size = LARGEST
+  while (size > SMALLEST_LINE && !fits(ownLines, size)) size -= 5
+  if (ownLines.length > 1) return draw(ownLines, size)
+  if (fits(ownLines, size)) {
+    draw(ownLines, size)
+  } else {
+    let lines: string[]
+    do {
+      size -= 5
+      lines = pen.wrap(text, display(size), INNER, 2)
+    } while (
+      size > 60 &&
+      (!fits(lines, size) || lines.length * size * 1.18 > HEADLINE_HEIGHT || lines.at(-1)?.endsWith('…'))
+    )
+    draw(lines, size)
   }
-  return pen.lines(pen.wrap(text, display(60), INNER, 3), WIDTH / 2, y, display(60), 72)
+  return y + HEADLINE_HEIGHT
 }
 
 /** The headline, then the blocks. Blocks that can grow share the room that is left, and what remains after that goes

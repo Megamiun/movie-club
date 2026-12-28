@@ -4,21 +4,25 @@ import { Portrait } from '../Portrait'
 import { Reveal } from '../Reveal'
 import { SceneFrame } from '../SceneFrame'
 import type { Story, StoryPerson } from '../story'
-import { u } from '../units'
+import { DISPLAY_FONT, u } from '../units'
 
-/** The way out: watch it again, keep it, or open somebody else's. */
+/** The way out: watch it again, keep it, or open somebody else's or another year's. */
 export function ClosingScene({
   story,
   others,
+  otherYears,
   onReplay,
   onSave,
   onOpen,
+  onOpenYear,
 }: {
   story: Story
   others: StoryPerson[]
+  otherYears: number[]
   onReplay: () => void
   onSave: (onProgress: (done: number, total: number) => void) => Promise<void>
   onOpen: (memberId: string) => void
+  onOpenYear: (year: number) => void
 }) {
   const [saving, setSaving] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -59,6 +63,28 @@ export function ClosingScene({
             ))}
           </Box>
         </>
+      )}
+      {otherYears.length > 0 && (
+        <Reveal delay={1} sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: u(3) }}>
+          {otherYears.map((year) => (
+            <ButtonBase
+              key={year}
+              onClick={() => onOpenYear(year)}
+              aria-label={`${year} Wrapped`}
+              sx={{
+                px: u(6),
+                py: u(2),
+                borderRadius: 99,
+                bgcolor: 'rgba(255, 255, 255, 0.14)',
+                fontFamily: DISPLAY_FONT,
+                fontSize: u(7),
+                lineHeight: 1.2,
+              }}
+            >
+              {year}
+            </ButtonBase>
+          ))}
+        </Reveal>
       )}
       <Reveal delay={1.1} sx={{ mt: u(4), display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1 }}>
         <Button variant="contained" onClick={onReplay}>

@@ -89,7 +89,7 @@ export function DashboardPage() {
     async () => (viewer ? wrappedApi.listYears(club.id) : []),
     [club.id, viewer?.id],
   )
-  const wrappedYear = wrappedYears?.find((year) => period.mode !== 'year' || year === period.year)
+  const shownWrappedYears = (wrappedYears ?? []).filter((year) => period.mode !== 'year' || year === period.year)
   const {
     data: stats,
     loading,
@@ -107,6 +107,7 @@ export function DashboardPage() {
     silentReload()
     silentReloadScales()
   }, 7500)
+  const wrappedOwner = memberName ? `${memberName.split(' ')[0]}'s` : 'Your'
   const emojisOf = (type: RatingScale['type']) =>
     Object.fromEntries(
       (scales ?? [])
@@ -125,16 +126,21 @@ export function DashboardPage() {
         memberId={memberId}
         onMemberChange={setMemberId}
       />
-      {wrappedYear && (
-        <Button
-          component={Link}
-          to={`/clubs/${club.id}/wrapped/${wrappedYear}${memberId ? `?member=${memberId}` : ''}`}
-          variant="contained"
-          startIcon={<AutoAwesomeIcon />}
-          sx={{ mb: 3 }}
-        >
-          {memberName ? `${memberName.split(' ')[0]}'s` : 'Your'} {wrappedYear} Wrapped
-        </Button>
+      {shownWrappedYears.length > 0 && (
+        <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1, mb: 3 }}>
+          {shownWrappedYears.map((year, index) => (
+            <Button
+              key={year}
+              component={Link}
+              to={`/clubs/${club.id}/wrapped/${year}${memberId ? `?member=${memberId}` : ''}`}
+              variant={index === 0 ? 'contained' : 'outlined'}
+              startIcon={index === 0 && <AutoAwesomeIcon />}
+              aria-label={`${wrappedOwner} ${year} Wrapped`}
+            >
+              {index === 0 ? `${wrappedOwner} ${year} Wrapped` : year}
+            </Button>
+          ))}
+        </Stack>
       )}
       <AsyncState loading={loading} error={error}>
         {stats && (

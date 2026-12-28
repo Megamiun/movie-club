@@ -26,7 +26,6 @@ private const val MIN_GENRE_RATINGS = 5
 private const val MIN_MOOD_MONTHS = 3
 private const val MIN_SHARED_MOVIES = 5
 private const val MIN_PERSONALITY_RATINGS = 10
-private const val MAX_GENRES = 6
 private const val MAX_SPLITS = 5
 private const val RANKING_SIZE = 5
 private const val QUARTERS = 4
@@ -46,9 +45,9 @@ private const val ROUNDING_TOLERANCE = 1e-9
 class WrappedCalculator(
     private val memberId: Uuid,
     private val companionIds: List<Uuid>,
-    scales: List<RatingScaleWithOptions>,
+    private val scales: List<RatingScaleWithOptions>,
     private val yearMeetings: List<MeetingWithPicks>,
-    earlierMeetings: List<MeetingWithPicks>,
+    private val earlierMeetings: List<MeetingWithPicks>,
     private val rankedGlobalIds: List<Uuid>,
     private val placedGlobalIds: List<Uuid>,
 ) {
@@ -59,6 +58,7 @@ class WrappedCalculator(
     private val watched = yearPicks.filter { it.reviewOf(memberId) != null }
     private val monthByPick = yearMeetings.flatMap { meeting -> meeting.movies.map { it.movie.id to meeting.date.month.number } }.toMap()
     private val earlierYearByPick = earlierMeetings.flatMap { meeting -> meeting.movies.map { it.movie.id to meeting.date.year } }.toMap()
+    private val rankById = rankedGlobalIds.withIndex().associate { it.value to it.index }
     private val watchedBefore = earlierMeetings
         .flatMap { it.movies }
         .distinctBy { it.movie.globalMovieId }
@@ -72,9 +72,9 @@ class WrappedCalculator(
         val splits = splits()
         val matches = perfectMatches()
         val placed = placedMovies()
-        val top = placed.take(RANKING_SIZE)
-        // Skipped when too few are placed to have a bottom that isn't also the top.
-        val bottom = if (placed.size >= RANKING_SIZE * 2) placed.takeLast(RANKING_SIZE).reversed() else emptyList()
+        val top = placed.take(minOf(RANKING_SIZE, (placed.size + 1) / 2))
+        val bottom = bottomOf(placed)
+        val history = history()
         val moods = moods()
         val era = era()
         val championed = championed()
@@ -85,6 +85,9 @@ class WrappedCalculator(
 
         val referencedIds = buildSet {
             addAll(unrated)
+            addAll(watched.map { it.movie.id })
+            addAll(director?.earlierMovieIds.orEmpty())
+            addAll(history.flatMap { it.perfectMatchIds + listOfNotNull(it.topMovieId, it.bottomMovieId, it.widestSplit?.movieId) })
             addAll(
                 listOfNotNull(
                     totals.longestMovieId,
@@ -105,7 +108,7 @@ class WrappedCalculator(
         }
 
         return WrappedStats(
-            movies = yearPicks.map { it.movie }.filter { it.id in referencedIds },
+            movies = (earlierMeetings.flatMap { it.movies } + yearPicks).map { it.movie }.filter { it.id in referencedIds },
             posterUrls = watched.mapNotNull { it.movie.posterUrl },
             unratedMovieIds = unrated,
             totals = totals,
@@ -124,9 +127,50 @@ class WrappedCalculator(
             splits = splits,
             perfectMatchIds = matches,
             personality = personality(),
-            placedMovieCount = placed.size,
+            placedMovieIds = placed.map { it.movieId },
             top = top,
             bottom = bottom,
+            watched = watched.map { WrappedStats.WatchedMovie(it.movie.id, monthByPick.getValue(it.movie.id), it.reviewOf(memberId)!!) },
+            history = history,
+        )
+    }
+
+    private fun history(): List<WrappedStats.YearSummary> = earlierMeetings
+        .groupBy { it.date.year }
+        .toSortedMap()
+        .mapNotNull { (year, meetings) ->
+            WrappedCalculator(
+                memberId,
+                companionIds,
+                scales,
+                meetings,
+                earlierMeetings.filter { it.date.year < year },
+                rankedGlobalIds,
+                placedGlobalIds,
+            ).summarize(year)
+        }
+
+    private fun summarize(year: Int): WrappedStats.YearSummary? {
+        if (watched.isEmpty()) return null
+        val habits = ratingHabits()
+        val taste = taste()
+        val director = director()
+        val placed = placedMovies()
+        return WrappedStats.YearSummary(
+            year = year,
+            movieCount = watched.size,
+            runtimeMinutes = watched.sumOf { it.movie.runtimeMinutes ?: 0 },
+            quality = habits.quality,
+            sentiment = habits.sentiment,
+            averagePickYear = era()?.averageYear,
+            signatureGenre = (taste?.signatureGenre ?: taste?.genres?.firstOrNull())?.label,
+            countries = passport()?.countries.orEmpty(),
+            directorName = director?.name,
+            directorMovieCount = director?.movieIds?.size,
+            widestSplit = splits().firstOrNull(),
+            perfectMatchIds = perfectMatches(),
+            topMovieId = placed.firstOrNull()?.movieId,
+            bottomMovieId = bottomOf(placed).firstOrNull()?.movieId,
         )
     }
 
@@ -195,7 +239,6 @@ class WrappedCalculator(
         val marks = (0..QUARTERS).map { dated[(dated.lastIndex * it / QUARTERS.toDouble()).roundToInt()] }.distinct()
         if (marks.size <= 2) return marks
 
-        val rankById = rankedGlobalIds.withIndex().associate { it.value to it.index }
         val byRank = dated.sortedBy { rankById[it.globalMovieId] ?: Int.MAX_VALUE }
         val shown = mutableSetOf(marks.first(), marks.last())
         val middle = marks.drop(1).dropLast(1).map { mark ->
@@ -243,8 +286,13 @@ class WrappedCalculator(
             .filter { it.key != null && it.value.size >= MIN_DIRECTOR_MOVIES }
             .maxWithOrNull(compareBy({ it.value.size }, { averageScore(it.value) }))
             ?: return null
-        return WrappedStats.Director(name!!, picks.sortedByDescending { ownScore(it) }.map { it.movie.id })
+        val earlier = watchedBefore.filter { it.movie.director == name }
+        return WrappedStats.Director(name!!, bestFirst(picks), bestFirst(earlier))
     }
+
+    /** In the order of the member's own ranking. */
+    private fun bestFirst(picks: List<MeetingMoviePick>): List<Uuid> =
+        picks.sortedBy { rankById[it.movie.globalMovieId] ?: Int.MAX_VALUE }.map { it.movie.id }
 
     private fun averageScore(picks: List<MeetingMoviePick>): Double = picks.map { ownScore(it) }.average()
 
@@ -273,7 +321,7 @@ class WrappedCalculator(
             .map { it.key }
         return WrappedStats.Taste(
             pickCount = own.size,
-            genres = ownGenres.take(MAX_GENRES).map { withLean(it) },
+            genres = ownGenres.map { withLean(it) },
             signatureGenre = signature?.let { withLean(it) },
             lovedGenre = rankedGenres.firstOrNull(),
             leastLovedGenre = rankedGenres.lastOrNull().takeIf { rankedGenres.size > 1 },
@@ -327,23 +375,28 @@ class WrappedCalculator(
         )
     }.sortedByDescending { it.closeness }
 
-    /** Widest disagreements first. Ties go to the member's own picks, so both sides of one split open on different movies. */
-    private fun splits(): List<WrappedStats.Split> = watched
-        .mapNotNull { pick ->
-            val own = pick.reviewOf(memberId)!!
-            companionIds
-                .mapNotNull { id -> pick.reviewOf(id) }
-                .mapNotNull { theirs -> gapBetween(own, theirs)?.let { gap -> Triple(pick.movie, theirs, gap) } }
-                .maxByOrNull { it.third }
-                ?.let { (movie, theirs, gap) -> WrappedStats.Split(movie.id, theirs.memberId, own, theirs) to (gap to movie) }
-        }
-        .filter { (_, ranking) -> ranking.first.isNotable() }
-        .sortedWith(
-            compareByDescending<Pair<WrappedStats.Split, Pair<Double, MovieRow>>> { it.second.first }
-                .thenByDescending { it.second.second.chosenById == memberId },
-        )
-        .take(MAX_SPLITS)
-        .map { it.first }
+    /** Widest disagreements first. Ties go to the member's own picks, so both sides of one split open on different movies.
+     * Everybody's widest pick has a place, before a second one by the same person. */
+    private fun splits(): List<WrappedStats.Split> {
+        val ranked = watched
+            .mapNotNull { pick -> widestSplitOf(pick)?.let { (split, gap) -> Triple(split, gap, pick.movie.chosenById) } }
+            .filter { (_, gap) -> gap.isNotable() }
+            .sortedWith(
+                compareByDescending<Triple<WrappedStats.Split, Double, Uuid?>> { it.second }
+                    .thenByDescending { it.third == memberId },
+            )
+        val kept = (ranked.distinctBy { it.third } + ranked).distinct().take(MAX_SPLITS).toSet()
+        return ranked.filter { it in kept }.map { it.first }
+    }
+
+    private fun widestSplitOf(pick: MeetingMoviePick): Pair<WrappedStats.Split, Double>? {
+        val own = pick.reviewOf(memberId)!!
+        return companionIds
+            .mapNotNull { id -> pick.reviewOf(id) }
+            .mapNotNull { theirs -> gapBetween(own, theirs)?.let { gap -> theirs to gap } }
+            .maxByOrNull { it.second }
+            ?.let { (theirs, gap) -> WrappedStats.Split(pick.movie.id, theirs.memberId, own, theirs) to gap }
+    }
 
     /** 0 for identical ratings, 1 for opposite ends. Only scales both members used count. */
     private fun gapBetween(a: MovieReviewRow, b: MovieReviewRow): Double? {
@@ -382,6 +435,10 @@ class WrappedCalculator(
         }
         return WrappedStats.Personality(type, high, middle, low)
     }
+
+    /** With too few placed for a full top and bottom, each gets half, and the top gets the odd one. */
+    private fun bottomOf(placed: List<WrappedStats.OwnRating>): List<WrappedStats.OwnRating> =
+        placed.takeLast(minOf(RANKING_SIZE, placed.size / 2)).reversed()
 
     private fun placedMovies(): List<WrappedStats.OwnRating> {
         val pickByGlobalId = watched.associateBy { it.movie.globalMovieId }

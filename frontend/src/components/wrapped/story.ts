@@ -29,12 +29,6 @@ export interface Story {
 /** `iris` and `curtain` are the film-projector ones; every kind falls back to a fade under reduced motion. */
 export type SceneEntrance = 'fade' | 'iris' | 'curtain' | 'rise' | 'wipe' | 'zoom'
 
-export interface SceneDetail {
-  text: string
-  value?: string
-  to?: string
-}
-
 export interface StoryScene {
   id: string
   /** Milliseconds before moving on. Null waits for the viewer. */
@@ -45,8 +39,8 @@ export interface StoryScene {
   colors: [string, string]
   backdropUrl?: string
   content: ReactNode
-  /** The desktop side panel: the fuller list behind the scene. */
-  details?: { title: string; items: SceneDetail[] }
+  /** The desktop side panel: what the scene leaves out. */
+  details?: { title: string; content: ReactNode }
   /** Without one, the scene can't be shared. */
   share?: ShareCard
 }

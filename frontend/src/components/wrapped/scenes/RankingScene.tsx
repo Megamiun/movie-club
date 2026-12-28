@@ -3,6 +3,7 @@ import { EMOJI_BADGE } from '../../../utils/canvas'
 import { BURST_OPACITY, emojiBurst } from '../emojiBurst'
 import { MotionBox } from '../MotionBox'
 import { Poster } from '../Poster'
+import { Reveal } from '../Reveal'
 import { SceneFrame } from '../SceneFrame'
 import { DARK, NUMERAL_OVERLAP, RATING_BADGE } from '../sharePen'
 import type { Story, StoryMovie } from '../story'
@@ -12,6 +13,8 @@ const STEP = 0.7
 const POSTER_WIDTH = 63
 const SMALL_WIDTH = 18
 const BURST_COUNT = 48
+/** Where emojis appear: 0 is the poster's centre, 1 its edge. */
+const BURST_START = 0.8
 /** How far emojis fly upwards compared with the other directions, so that they only brush the header. */
 const UPWARD = 0.62
 
@@ -23,7 +26,19 @@ export interface RankingEntry {
 }
 
 /** Counts up to the first entry, which gets the spotlight. */
-export function RankingScene({ story, kicker, entries }: { story: Story; kicker: string; entries: RankingEntry[] }) {
+export function RankingScene({
+  story,
+  kicker,
+  entries,
+  scolding,
+}: {
+  story: Story
+  kicker: string
+  entries: RankingEntry[]
+  /** For a member who ranked too few films. A hidden one only keeps its space, so that the best and the worst are the same
+   * size. */
+  scolding?: { lead: string; text: string; hidden?: boolean }
+}) {
   const [{ movie: star, position, emojis }, ...others] = entries
   const starDelay = 0.8 + others.length * STEP
 
@@ -67,6 +82,21 @@ export function RankingScene({ story, kicker, entries }: { story: Story; kicker:
           </MotionBox>
         ))}
       </Box>
+      {scolding && (
+        <Reveal
+          delay={starDelay + 1.2}
+          sx={{
+            position: 'relative',
+            zIndex: 1,
+            fontSize: u(4.4),
+            lineHeight: 1.35,
+            visibility: scolding.hidden ? 'hidden' : undefined,
+          }}
+        >
+          {scolding.lead}
+          <Box sx={{ fontSize: u(6), fontWeight: 800 }}>{scolding.text}</Box>
+        </Reveal>
+      )}
     </SceneFrame>
   )
 }
@@ -159,7 +189,12 @@ function Burst({ emojis, delay }: { emojis: string[]; delay: number }) {
         return (
           <MotionBox
             key={index}
-            initial={{ x: percent(piece.edgeX * 0.3), y: percent(piece.edgeY * 0.3), scale: 0, opacity: 0 }}
+            initial={{
+              x: percent(piece.edgeX * BURST_START),
+              y: percent(piece.edgeY * BURST_START),
+              scale: 0,
+              opacity: 0,
+            }}
             animate={{
               x: percent(endX),
               y: percent(endY),

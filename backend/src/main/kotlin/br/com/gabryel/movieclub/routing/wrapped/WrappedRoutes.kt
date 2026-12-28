@@ -14,6 +14,7 @@ import io.ktor.server.auth.authenticate
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
+import kotlin.uuid.Uuid
 
 fun Route.wrappedRoutes(wrappedService: WrappedService) {
     authenticate("auth-jwt") {
@@ -61,7 +62,7 @@ private fun WrappedStats.toResponse() = WrappedResponse(
         )
     },
     passport = passport?.let { WrappedPassportResponse(it.countries.map { country -> country.toResponse() }, it.newCountries) },
-    director = director?.let { WrappedDirectorResponse(it.name, it.movieIds.map { id -> id.toString() }) },
+    director = director?.let { WrappedDirectorResponse(it.name, it.movieIds.toStrings(), it.earlierMovieIds.toStrings()) },
     taste = taste?.let {
         WrappedTasteResponse(
             pickCount = it.pickCount,
@@ -87,20 +88,37 @@ private fun WrappedStats.toResponse() = WrappedResponse(
             theirPicksLiked = it.theirPicksLiked,
         )
     },
-    splits = splits.map {
-        WrappedSplitResponse(
-            it.movieId.toString(),
-            it.companionId.toString(),
-            it.ownReview.toRating(),
-            it.companionReview.toRating(),
-        )
-    },
+    splits = splits.map { it.toResponse() },
     perfectMatchIds = perfectMatchIds.map { it.toString() },
     personality = personality?.let { WrappedPersonalityResponse(it.type.name, it.high, it.middle, it.low) },
-    placedMovieCount = placedMovieCount,
+    placedMovieIds = placedMovieIds.toStrings(),
     top = top.map { it.toResponse() },
     bottom = bottom.map { it.toResponse() },
+    watched = watched.map { WatchedMovieResponse(it.movieId.toString(), it.month, it.review.toRating()) },
+    history = history.map { it.toResponse() },
 )
+
+private fun WrappedStats.YearSummary.toResponse() = WrappedYearSummaryResponse(
+    year = year,
+    movieCount = movieCount,
+    runtimeMinutes = runtimeMinutes,
+    quality = quality.map { it.toResponse() },
+    sentiment = sentiment.map { it.toResponse() },
+    averagePickYear = averagePickYear,
+    signatureGenre = signatureGenre,
+    countries = countries.map { it.toResponse() },
+    directorName = directorName,
+    directorMovieCount = directorMovieCount,
+    widestSplit = widestSplit?.toResponse(),
+    perfectMatchIds = perfectMatchIds.toStrings(),
+    topMovieId = topMovieId?.toString(),
+    bottomMovieId = bottomMovieId?.toString(),
+)
+
+private fun WrappedStats.Split.toResponse() =
+    WrappedSplitResponse(movieId.toString(), companionId.toString(), ownReview.toRating(), companionReview.toRating())
+
+private fun List<Uuid>.toStrings() = map { it.toString() }
 
 private fun WrappedStats.LabelCount.toResponse() = LabelCountResponse(label, count)
 

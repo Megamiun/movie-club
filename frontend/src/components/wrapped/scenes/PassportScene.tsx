@@ -27,7 +27,7 @@ export function PassportScene({ story, passport }: { story: Story; passport: Pas
       headlineSize={18}
     >
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, auto)', gap: u(3), justifyContent: 'center' }}>
-        {stamps.map(({ code, flag, name, note, isNew, isRound, tilt }, index) => (
+        {stamps.map(({ code, flag, name, note, isNew, isLong, isRound, tilt }, index) => (
           <MotionBox
             key={code}
             initial={{ scale: 2.4, opacity: 0, rotate: tilt * 3 }}
@@ -51,7 +51,7 @@ export function PassportScene({ story, passport }: { story: Story; passport: Pas
             }}
           >
             <Box sx={{ fontSize: u(8.5), lineHeight: 1.1 }}>{flag}</Box>
-            <Box sx={{ maxWidth: u(22) }}>{name}</Box>
+            <Box sx={{ maxWidth: u(22), fontSize: isLong ? u(2.6) : undefined }}>{name}</Box>
             {note}
           </MotionBox>
         ))}

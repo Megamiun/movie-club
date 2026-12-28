@@ -22,7 +22,7 @@ export function RatingsScene({
   const total = counts.reduce((sum, item) => sum + item.count, 0)
 
   return (
-    <SceneFrame kicker={kicker} headline={story.option(favorite.optionId)?.label}>
+    <SceneFrame kicker={kicker} headline={story.option(favorite.optionId)?.label ?? ''} isVariable>
       <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', gap: u(1.5) }}>
         {counts.map(({ optionId, count }, index) => {
           const option = story.option(optionId)

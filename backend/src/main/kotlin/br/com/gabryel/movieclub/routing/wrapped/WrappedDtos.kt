@@ -64,7 +64,7 @@ data class WrappedEraResponse(
 data class WrappedPassportResponse(val countries: List<LabelCountResponse>, val newCountries: List<String>)
 
 @Serializable
-data class WrappedDirectorResponse(val name: String, val movieIds: List<String>)
+data class WrappedDirectorResponse(val name: String, val movieIds: List<String>, val earlierMovieIds: List<String>)
 
 @Serializable
 data class WrappedGenreResponse(val label: String, val count: Int, val leaningMemberId: String, val lean: Double)
@@ -104,6 +104,27 @@ data class WrappedSplitResponse(
 data class WrappedPersonalityResponse(val type: String, val high: Int, val middle: Int, val low: Int)
 
 @Serializable
+data class WatchedMovieResponse(val movieId: String, val month: Int, val rating: WrappedRatingResponse)
+
+@Serializable
+data class WrappedYearSummaryResponse(
+    val year: Int,
+    val movieCount: Int,
+    val runtimeMinutes: Int,
+    val quality: List<OptionCountResponse>,
+    val sentiment: List<OptionCountResponse>,
+    val averagePickYear: Int?,
+    val signatureGenre: String?,
+    val countries: List<LabelCountResponse>,
+    val directorName: String?,
+    val directorMovieCount: Int?,
+    val widestSplit: WrappedSplitResponse?,
+    val perfectMatchIds: List<String>,
+    val topMovieId: String?,
+    val bottomMovieId: String?,
+)
+
+@Serializable
 data class WrappedResponse(
     val movies: List<WrappedMovieResponse>,
     val posterUrls: List<String>,
@@ -124,7 +145,9 @@ data class WrappedResponse(
     val splits: List<WrappedSplitResponse>,
     val perfectMatchIds: List<String>,
     val personality: WrappedPersonalityResponse?,
-    val placedMovieCount: Int,
+    val placedMovieIds: List<String>,
     val top: List<WrappedOwnRatingResponse>,
     val bottom: List<WrappedOwnRatingResponse>,
+    val watched: List<WatchedMovieResponse>,
+    val history: List<WrappedYearSummaryResponse>,
 )

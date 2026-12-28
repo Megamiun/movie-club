@@ -7,7 +7,7 @@ import kotlin.uuid.Uuid
 /** One member's year in the club. Every section is null or empty when the year has too little data for it. Movie ids
  * are pick ids ([MovieRow.id]) and always resolve within [movies]. [posterUrls] follow the order the movies were watched
  * in, [top] goes best first and [bottom] worst first, both out of
- * the [placedMovieCount] movies the member placed in their ranking by hand. */
+ * [placedMovieIds], the movies the member placed in their ranking by hand, best first. [history] has the earlier years, oldest first. */
 data class WrappedStats(
     val movies: List<MovieRow>,
     val posterUrls: List<String>,
@@ -28,9 +28,11 @@ data class WrappedStats(
     val splits: List<Split>,
     val perfectMatchIds: List<Uuid>,
     val personality: Personality? = null,
-    val placedMovieCount: Int,
+    val placedMovieIds: List<Uuid>,
     val top: List<OwnRating>,
     val bottom: List<OwnRating>,
+    val watched: List<WatchedMovie>,
+    val history: List<YearSummary>,
 ) {
     data class Totals(
         val movieCount: Int,
@@ -61,7 +63,8 @@ data class WrappedStats(
 
     data class Passport(val countries: List<LabelCount>, val newCountries: List<String>)
 
-    data class Director(val name: String, val movieIds: List<Uuid>)
+    /** [earlierMovieIds] are from earlier years. Both lists go best first. */
+    data class Director(val name: String, val movieIds: List<Uuid>, val earlierMovieIds: List<Uuid>)
 
     /** [leaningMemberId] is the member whose picks this genre belongs to the most, given how many movies each member picked.
      * [lean] is 0 when they picked no more than their share of it, and 1 when they picked all of it. */
@@ -91,6 +94,26 @@ data class WrappedStats(
     )
 
     data class Split(val movieId: Uuid, val companionId: Uuid, val ownReview: MovieReviewRow, val companionReview: MovieReviewRow)
+
+    data class WatchedMovie(val movieId: Uuid, val month: Int, val review: MovieReviewRow)
+
+    /** An earlier year, for comparing. */
+    data class YearSummary(
+        val year: Int,
+        val movieCount: Int,
+        val runtimeMinutes: Int,
+        val quality: List<OptionCount>,
+        val sentiment: List<OptionCount>,
+        val averagePickYear: Int? = null,
+        val signatureGenre: String? = null,
+        val countries: List<LabelCount>,
+        val directorName: String? = null,
+        val directorMovieCount: Int? = null,
+        val widestSplit: Split? = null,
+        val perfectMatchIds: List<Uuid>,
+        val topMovieId: Uuid? = null,
+        val bottomMovieId: Uuid? = null,
+    )
 
     data class Personality(val type: PersonalityType, val high: Int, val middle: Int, val low: Int)
 }

@@ -16,7 +16,7 @@ import {
 } from './sharePen'
 import {
   bubblesBlock,
-  fanBlock,
+  spreadBlock,
   moodBlock,
   splitBlock,
   stampsBlock,
@@ -48,6 +48,8 @@ export function sizeBlock(pen: SharePen, block: ShareBlock): SizedBlock {
       return textBlock(pen, block)
     case 'ranking':
       return rankingBlock(pen, block)
+    case 'unranked':
+      return unrankedBlock(pen, block)
     case 'verdicts':
       return verdictsBlock(pen, block)
     case 'mood':
@@ -60,8 +62,8 @@ export function sizeBlock(pen: SharePen, block: ShareBlock): SizedBlock {
       return timelineBlock(pen, block)
     case 'stamps':
       return stampsBlock(pen, block)
-    case 'fan':
-      return fanBlock(pen, block)
+    case 'spread':
+      return spreadBlock(pen, block)
     case 'split':
       return splitBlock(pen, block)
     case 'typeCard':
@@ -90,14 +92,17 @@ function postersBlock(pen: SharePen, { movies }: BlockOf<'posters'>): SizedBlock
   }
 }
 
+/** Titles always get this many lines, so the posters above them don't change size. */
+const TITLE_LINES = 2
+
 function filmsBlock(pen: SharePen, { films }: BlockOf<'films'>): SizedBlock {
   const slot = INNER / films.length
   const textWidth = slot - 40
-  const captions = films.map((film) => pen.wrap(film.movie.title, body(40, 800), textWidth, 2))
+  const captions = films.map((film) => pen.wrap(film.movie.title, body(40, 800), textWidth, TITLE_LINES))
   const titleLines = Math.max(...captions.map((lines) => lines.length))
   const hasFigure = films.some((film) => film.figure)
   const badgeRows = Math.max(...films.map((film) => film.badges?.filter(Boolean).length ?? 0))
-  const caption = 30 + 50 + (hasFigure ? 110 : 0) + titleLines * 50 + (badgeRows > 0 ? 18 + badgeRows * BADGE_STEP : 0)
+  const caption = 30 + 50 + (hasFigure ? 110 : 0) + TITLE_LINES * 50 + (badgeRows > 0 ? 18 + badgeRows * BADGE_STEP : 0)
 
   return {
     minHeight: caption + 260,
@@ -217,18 +222,39 @@ function barsBlock(pen: SharePen, { bars }: BlockOf<'bars'>): SizedBlock {
   }
 }
 
-function textBlock(pen: SharePen, { lead, text, boxed }: BlockOf<'text'>): SizedBlock {
+function textBlock(pen: SharePen, { lead, text, minLines = 0, hidden }: BlockOf<'text'>): SizedBlock {
   const leadLines = lead ? pen.wrap(lead, body(38, 500), INNER) : []
-  const font = body(boxed ? 44 : 52, 800)
-  const lines = pen.wrap(text, font, INNER - (boxed ? 100 : 0))
-  const padding = boxed ? 32 : 0
-  return fixed(leadLines.length * 52 + lines.length * 66 + padding * 2, (top) => {
-    if (boxed) {
-      const width = Math.max(...lines.map((line) => pen.width(line, font))) + 100
-      pen.panel(CENTER - width / 2, top, width, lines.length * 66 + padding * 2, 32, 'rgba(12, 10, 20, 0.85)')
+  const font = body(52, 800)
+  const lines = pen.wrap(text, font, INNER)
+  return fixed(leadLines.length * 52 + Math.max(minLines, lines.length) * 66, (top) => {
+    if (hidden) return
+    const y = pen.lines(leadLines, CENTER, top, body(38, 500), 52, SOFT)
+    pen.lines(lines, CENTER, y + 4, font, 66)
+  })
+}
+
+function unrankedBlock(pen: SharePen, { color }: BlockOf<'unranked'>): SizedBlock {
+  const big = 500
+  const small = 180
+  const gap = 56
+  const blank = (centerX: number, top: number, width: number, ink: string) =>
+    pen.scoped(() => {
+      const { ctx } = pen
+      ctx.strokeStyle = ink
+      ctx.lineWidth = 6
+      ctx.setLineDash([22, 16])
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)'
+      ctx.beginPath()
+      ctx.roundRect(centerX - width / 2, top, width, width * 1.5, 22)
+      ctx.fill()
+      ctx.stroke()
+      pen.middleText('?', centerX, top + width * 0.75, display(width * 0.6), ink, 'center')
+    })
+  return fixed(big * 1.5 + gap + small * 1.5, (top) => {
+    blank(CENTER, top, big, color)
+    for (const slot of [-1.5, -0.5, 0.5, 1.5]) {
+      blank(CENTER + slot * (small + gap), top + big * 1.5 + gap, small, 'rgba(255, 255, 255, 0.5)')
     }
-    const y = pen.lines(leadLines, CENTER, top + padding, body(38, 500), 52, SOFT)
-    pen.lines(lines, CENTER, y + (boxed ? 8 : 4), font, 66)
   })
 }
 

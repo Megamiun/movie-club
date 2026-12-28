@@ -14,7 +14,12 @@ export function TasteScene({ story, taste }: { story: Story; taste: Taste }) {
   const signature = taste.signatureGenre ?? taste.genres[0]
 
   return (
-    <SceneFrame kicker="Nobody in the club picks this like you do" headline={signature.label} headlineSize={17}>
+    <SceneFrame
+      kicker="Nobody in the club picks this like you do"
+      headline={signature.label}
+      headlineSize={17}
+      isVariable
+    >
       <Reveal delay={0.8} sx={{ fontSize: u(4.8), fontWeight: 600 }}>
         {signature.count} of the {taste.pickCount} films you picked
       </Reveal>

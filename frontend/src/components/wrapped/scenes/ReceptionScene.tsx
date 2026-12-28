@@ -103,7 +103,14 @@ export function ReceptionScene({ story, companion }: { story: Story; companion: 
               <Box sx={{ opacity: 0.8 }}>{label}</Box>
               <Box
                 component="strong"
-                sx={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' }}
+                sx={{
+                  minHeight: u(3.6 * 1.5 * 2),
+                  lineHeight: 1.5,
+                  display: '-webkit-box',
+                  WebkitBoxOrient: 'vertical',
+                  WebkitLineClamp: 2,
+                  overflow: 'hidden',
+                }}
               >
                 {movie.title}
               </Box>

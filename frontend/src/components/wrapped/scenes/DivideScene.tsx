@@ -1,7 +1,7 @@
 import { Box } from '@mui/material'
 import { motion } from 'motion/react'
 import type { WrappedSplit } from '../../../api/types'
-import { CRACK } from '../crack'
+import { CRACK, crackFade } from '../crack'
 import { MotionBox } from '../MotionBox'
 import { Portrait } from '../Portrait'
 import { Poster } from '../Poster'
@@ -40,7 +40,9 @@ export function DivideScene({
           width: '100%',
           height: '100%',
           filter: 'drop-shadow(0 0 6px #fff)',
-          maskImage: 'linear-gradient(transparent 22%, #000 32%)',
+          maskImage: `linear-gradient(${crackFade(twist !== undefined)
+            .map(({ at, opacity }) => `rgba(0, 0, 0, ${opacity}) ${at * 100}%`)
+            .join(', ')})`,
         }}
         aria-hidden
       >
@@ -55,7 +57,7 @@ export function DivideScene({
           transition={{ delay: 1.4, duration: 0.45, ease: 'easeIn' }}
         />
       </Box>
-      <SceneFrame kicker={kicker} headline={movie.title} headlineSize={movie.title.length > 22 ? 9 : 14}>
+      <SceneFrame kicker={kicker} headline={movie.title} isVariable>
         <MotionBox
           initial={{ scale: 0.7, opacity: 0, rotate: 0 }}
           animate={{ scale: 1, opacity: 1, rotate: [0, 0, -3, 3, -2, 0] }}
@@ -92,22 +94,23 @@ export function DivideScene({
             </MotionBox>
           ))}
         </Box>
-        {twist && (
-          <Reveal
-            delay={4}
-            sx={{
-              px: u(4),
-              py: u(2),
-              borderRadius: u(3),
-              bgcolor: 'rgba(12, 10, 20, 0.8)',
-              fontSize: u(4.6),
-              fontWeight: 700,
-              textWrap: 'balance',
-            }}
-          >
-            {twist}
-          </Reveal>
-        )}
+        {/* Keeps the height of two lines even without a closing line, so every divide has the same poster size. */}
+        <Box sx={{ minHeight: u(4.6 * 1.5 * 2) }}>
+          {twist && (
+            <Reveal
+              delay={4}
+              sx={{
+                lineHeight: 1.5,
+                fontSize: u(4.6),
+                fontWeight: 700,
+                whiteSpace: 'pre-line',
+                textWrap: 'balance',
+              }}
+            >
+              {twist}
+            </Reveal>
+          )}
+        </Box>
       </SceneFrame>
     </>
   )

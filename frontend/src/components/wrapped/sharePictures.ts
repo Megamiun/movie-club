@@ -1,3 +1,4 @@
+import { directorSpread } from './directorSpread'
 import { contrastTextColor } from '../../utils/color'
 import type { ColoredGenre } from './genreColor'
 import { stopLabel, stopY, TIMELINE, timelineHeight } from './eraTimeline'
@@ -9,7 +10,6 @@ import { monthName } from './units'
 
 /** Pixels in one of the stage units the slides are laid out in. */
 const UNIT = WIDTH / 100
-const FAN_SLOTS = [0, -1, 1, -2, 2]
 const radians = (degrees: number) => (degrees * Math.PI) / 180
 
 const picture = (pen: SharePen, height: number, draw: () => void) => sizedPicture(pen, CENTER, height, draw)
@@ -171,10 +171,11 @@ export function stampsBlock(pen: SharePen, { stamps, color }: BlockOf<'stamps'>)
             4,
           )
         }
-        const name = pen.wrap(stamp.name.toUpperCase(), body(32, 800), 220, 2)
+        const nameFont = body(stamp.isLong ? 27 : 32, 800)
+        const name = pen.wrap(stamp.name.toUpperCase(), nameFont, 220, 2)
         const top = -(100 + name.length * 38 + 40) / 2
         pen.middleText(stamp.flag, 0, top + 46, body(88), '#ffffff', 'center')
-        const y = pen.lines(name, 0, top + 100, body(32, 800), 38, ink)
+        const y = pen.lines(name, 0, top + 100, nameFont, 38, ink)
         pen.text(stamp.note.toUpperCase(), 0, y, body(32, 800), { color: ink })
       })
     }),
@@ -182,19 +183,17 @@ export function stampsBlock(pen: SharePen, { stamps, color }: BlockOf<'stamps'>)
 }
 
 /** The favourite goes on last, in the middle and on top. */
-export function fanBlock(pen: SharePen, { movies }: BlockOf<'fan'>): SizedBlock {
-  const width = 44 * UNIT
-  const box = 72 * UNIT
-  return picture(pen, box * 1.06, () =>
-    movies
-      .slice(0, FAN_SLOTS.length)
-      .map((movie, index) => ({ movie, slot: FAN_SLOTS[index] }))
+export function spreadBlock(pen: SharePen, { movies }: BlockOf<'spread'>): SizedBlock {
+  const { width, height, positions, poseAt } = directorSpread(movies.length)
+  return picture(pen, height * 1.08 * UNIT, () =>
+    positions
+      .map((position, index) => ({ ...poseAt(position), movie: movies[index] }))
       .toReversed()
-      .forEach(({ movie, slot }) =>
+      .forEach(({ movie, x, y, tilt }) =>
         pen.scoped(() => {
-          pen.ctx.translate(slot * 0.3 * width, Math.abs(slot) * 0.06 * box + box * 1.2)
-          pen.ctx.rotate(radians(slot * 11))
-          pen.poster(movie, -width / 2, -box * 1.2, width)
+          pen.ctx.translate(x * UNIT, (y + height / 2) * UNIT)
+          pen.ctx.rotate(radians(tilt))
+          pen.poster(movie, (-width / 2) * UNIT, (-height / 2) * UNIT, width * UNIT)
         }),
       ),
   )

@@ -369,33 +369,47 @@ by ktlint. This section covers what ktlint can't check.
   the top third of the sentiment scale and "disliked" the bottom third.
 - **Missing data**: a section without enough data is null, and `buildScenes` leaves its scene out. Only the opening and
   the totals always show.
-- **Top and bottom five**: only movies the member placed in their ranking by hand, never the estimated ones. The bottom
-  is skipped under ten placed movies, where it would overlap the top.
+- **Top and bottom five**: only movies the member placed in their ranking by hand, never the estimated ones. Under
+  ten placed movies, the top and the bottom get half each, and the first of the two slides scolds the member for it. With
+  none placed, `UnrankedScene` takes the place of both.
 - **Genre colors**: a genre's bubble goes from grey to a member's color the more it is theirs, measured against how many
   movies each member picked (`GenreCount.lean`, `genreColor.ts`). It can be another member's color.
-- **Splits**: ties go to the member's own picks, so the two sides of one disagreement open on different movies.
-- **Don't compare reactions across years.** The best sentiment option was barely used before 2026, so a trend would only
-  show that people started using it.
+- **Splits**: ties go to the member's own picks, so the two sides of one disagreement open on different movies. The two
+  divide slides show films picked by different people whenever each has one with a wide enough gap.
+- **Don't describe a trend in reactions across years.** The best sentiment option was barely used before 2026, so a trend
+  would mostly show that people started using it. The sentiment panel puts the years side by side, without saying so.
 - **Player** (`components/wrapped/StoryPlayer.tsx`): phone portrait is the design target. Wider windows get a 9:16 stage
   with side buttons, and from 1100 px a member switcher and each scene's `details` panel.
   - Scenes are sized with `u()` (stage units, 100 wide by 178 tall), never pixels. `FitBox` scales a scene's picture down
     when a long title leaves too little room.
   - Text that only just fits on one line should always take two, so a longer name or number doesn't change the layout.
     `SceneFrame` does this for kickers. Elsewhere, put the break in by hand.
+  - Text that comes from the data must not change the size of the picture next to it. `SceneFrame` gives the small line the
+    height of two, and `isVariable` fits a name or title into one fixed height. Closing lines and captions reserve their
+    longest form. Share images do the same (`HEADLINE_HEIGHT`, `minLines`, `hidden`).
   - The progress bar's CSS animation is the only clock. Its `animationend` moves the story on, so pausing the animation
     pauses the story. Reduced motion turns auto-advance off.
 - **Ending**: the movie wall waits for a tap. `WrappedPage` then adds `ClosingScene` (watch again, save every
-  share image as one PDF, other members' Wrappeds), which has no share image of its own.
+  share image as one PDF, other members' Wrappeds, other years), which has no share image of its own.
 - **Adding a scene**: a component in `components/wrapped/scenes/`, plus an entry in `buildScenes.tsx` with its `details`
   and `share` card.
+- **Details panels** (desktop only) show what the slide leaves out. Build them from `components/wrapped/details/`: `BarList`,
+  `ShareStack`, `MovieList`, `PosterRow`, `SplitList`, `ScaleLadders`, and `Section` with `YearRows` for earlier years. They
+  are sized in pixels, not `u()`, and have to work from about 260 px wide. The story pauses while the pointer is over the
+  panel.
+- **Earlier years** in the panels come from `history`, one `YearSummary` per earlier year the member rated movies in.
+- **Tooltips** in the panels (`Hint`) are for what a chart draws but doesn't write out. Don't repeat a printed value in one.
 - **Share images** should look like their slide, not like a summary of it. A `ShareCard` is a headline, a stack of
   `ShareBlock`s, and an optional backdrop. `renderShareCard` lays the blocks out, `shareBlocks.ts` draws the general ones,
   and `sharePictures.ts` the ones that repeat a slide's picture. Geometry that both sides need lives in its own module
-  (`eraTimeline.ts`, `moodLine.ts`, `posterGrid.ts`, `stamps.ts`, `crack.ts`, `emojiBurst.ts`),
+  (`eraTimeline.ts`, `moodLine.ts`, `posterGrid.ts`, `stamps.ts`, `crack.ts`, `emojiBurst.ts`,
+  `directorSpread.ts`),
   so change it there.
 - **Photos in share images** are drawn on a canvas, so the photo bucket needs its CORS rule (`infra/s3_photos.tf`).
   Without it, they show initials.
-- **Entry points**: a dismissible banner on Meetings until 31 January (`WrappedBanner`), and a Dashboard button.
+- **Entry points**: a dismissible banner on Meetings until 31 January (`WrappedBanner`), and a Dashboard button
+  for each finished year in the chosen period. Inside a Wrapped, `YearSwitcher` (desktop) and the closing slide lead to the
+  other years.
 
 ## Schedule Model
 

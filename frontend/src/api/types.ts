@@ -409,6 +409,10 @@ export interface WrappedOwnRating {
   rating: WrappedRating
 }
 
+export interface WatchedMovie extends WrappedOwnRating {
+  month: number
+}
+
 export interface LabelCount {
   label: string
   count: number
@@ -442,6 +446,23 @@ export interface WrappedSplit {
   companionRating: WrappedRating
 }
 
+export interface WrappedYearSummary {
+  year: number
+  movieCount: number
+  runtimeMinutes: number
+  quality: OptionCount[]
+  sentiment: OptionCount[]
+  averagePickYear?: number
+  signatureGenre?: string
+  countries: LabelCount[]
+  directorName?: string
+  directorMovieCount?: number
+  widestSplit?: WrappedSplit
+  perfectMatchIds: string[]
+  topMovieId?: string
+  bottomMovieId?: string
+}
+
 export type PersonalityType = 'ALL_OR_NOTHING' | 'ENTHUSIAST' | 'TOUGH_CROWD' | 'HEAD_OVER_HEART' | 'FAIR_JUDGE'
 
 /** One member's year. The API omits empty sections, so everything optional here is a scene that may not exist. */
@@ -468,7 +489,8 @@ export interface WrappedStats {
   /** `milestoneIds` split the picks into quarters by release year, oldest first: five of them, or fewer with few picks. */
   era?: { averageYear: number; decades: LabelCount[]; milestoneIds: string[] }
   passport?: { countries: LabelCount[]; newCountries: string[] }
-  director?: { name: string; movieIds: string[] }
+  /** `earlierMovieIds` are from earlier years. Both lists go best first. */
+  director?: { name: string; movieIds: string[]; earlierMovieIds: string[] }
   taste?: {
     pickCount: number
     genres: GenreCount[]
@@ -485,9 +507,13 @@ export interface WrappedStats {
   splits: WrappedSplit[]
   perfectMatchIds: string[]
   personality?: { type: PersonalityType; high: number; middle: number; low: number }
-  /** How many of the year's movies the member placed in their ranking by hand. Only those can be in the lists below. */
-  placedMovieCount: number
+  /** The year's movies the member placed in their ranking by hand, best first. Only those can be in the lists below. */
+  placedMovieIds: string[]
   top: WrappedOwnRating[]
   /** Worst first. */
   bottom: WrappedOwnRating[]
+  /** Every movie the member rated, in the order they were watched. */
+  watched: WatchedMovie[]
+  /** The earlier years, oldest first. */
+  history: WrappedYearSummary[]
 }

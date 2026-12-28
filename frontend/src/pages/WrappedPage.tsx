@@ -13,6 +13,7 @@ import { ClosingScene } from '../components/wrapped/scenes/ClosingScene'
 import { createStory, type StoryScene } from '../components/wrapped/story'
 import { StoryPlayer } from '../components/wrapped/StoryPlayer'
 import { UnratedGate } from '../components/wrapped/UnratedGate'
+import { YearSwitcher } from '../components/wrapped/YearSwitcher'
 import { useAsync } from '../hooks/useAsync'
 
 const MIN_MOVIES = 5
@@ -53,15 +54,18 @@ export function WrappedPage() {
   const [run, setRun] = useState(0)
 
   const { data, error } = useAsync(async () => {
-    const [club, scales, stats] = await Promise.all([
+    const [club, scales, stats, years] = await Promise.all([
       clubsApi.get(clubId),
       clubsApi.getRatingScales(clubId),
       wrappedApi.get(clubId, year, memberId),
+      wrappedApi.listYears(clubId),
     ])
-    return { club, memberId, story: createStory(club, scales, stats, year, memberId) }
+    return { club, memberId, year, years, story: createStory(club, scales, stats, year, memberId) }
   }, [clubId, year, memberId])
 
   const close = () => navigate(`/clubs/${clubId}/dashboard`)
+  const showYear = (other: number) =>
+    navigate(`/clubs/${clubId}/wrapped/${other}?member=${memberId}`, { replace: true })
   const showMember = (id: string) => setSearchParams({ member: id }, { replace: true })
 
   const people = data ? data.club.members.map((m) => data.story.person(m.memberId)) : []
@@ -77,8 +81,8 @@ export function WrappedPage() {
       </Message>
     )
   }
-  // `useAsync` keeps the previous member's data while the next one loads.
-  if (!data || data.memberId !== memberId) {
+  // `useAsync` keeps the previous story's data while the next one loads.
+  if (!data || data.memberId !== memberId || data.year !== year) {
     return (
       <Message>
         <CircularProgress color="inherit" />
@@ -114,9 +118,11 @@ export function WrappedPage() {
       <ClosingScene
         story={story}
         others={people.filter((person) => person.id !== memberId)}
+        otherYears={data.years.filter((other) => other !== year)}
         onReplay={() => setRun((r) => r + 1)}
         onSave={(onProgress) => saveStoryPdf(scenes, label, onProgress)}
         onOpen={showMember}
+        onOpenYear={showYear}
       />
     ),
   }
@@ -127,7 +133,12 @@ export function WrappedPage() {
       scenes={[...scenes, closing]}
       label={label}
       footer={`${story.clubName} · ${year}`}
-      aside={<MemberSwitcher people={people} selectedId={memberId} onSelect={showMember} />}
+      aside={
+        <>
+          <MemberSwitcher people={people} selectedId={memberId} onSelect={showMember} />
+          {data.years.length > 1 && <YearSwitcher years={data.years} selected={year} onSelect={showYear} />}
+        </>
+      }
       onClose={close}
     />
   )

@@ -16,6 +16,7 @@ import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -147,6 +148,16 @@ class WrappedCalculatorTest {
 
         assertEquals(listOf(mine.id, theirs.id), calculate(picks).splits.map { it.movieId })
         assertEquals(listOf(theirs.id, mine.id), calculate(picks, member = friend, companions = listOf(me)).splits.map { it.movieId })
+    }
+
+    @Test
+    fun `everybody's widest split is listed, even behind five wider ones by somebody else`() {
+        val mine = List(6) { pick(movie(chosenBy = me), me to (0 to 0), friend to (5 to 5)) }
+        val theirs = movie(chosenBy = friend)
+
+        val splits = calculate(mine + pick(theirs, me to (0 to 0), friend to (3 to 3))).splits.map { it.movieId }
+
+        assertEquals(mine.take(4).map { it.movie.id } + theirs.id, splits)
     }
 
     @Test
@@ -324,7 +335,7 @@ class WrappedCalculatorTest {
 
     @Test
     fun `top movies follow the ranking, limited to this year's five best`() {
-        val movies = List(7) { movie() }
+        val movies = List(10) { movie() }
         val ranking = listOf(Uuid.random()) + movies.reversed().map { it.globalMovieId }
 
         val stats = calculate(movies.map { pick(it, me to (0 to 0)) }, ranking = ranking)
@@ -339,7 +350,21 @@ class WrappedCalculatorTest {
         val picks = movies.map { pick(it, me to (0 to 0)) }
 
         assertEquals(movies.reversed().take(5).map { it.id }, calculate(picks, ranking = ranking).bottom.map { it.movieId })
-        assertEquals(emptyList(), calculate(picks.take(9), ranking = ranking).bottom.map { it.movieId })
+    }
+
+    @Test
+    fun `a short ranking is split in half, and the top gets the odd one`() {
+        val movies = List(7) { movie() }
+        val ranking = movies.map { it.globalMovieId }
+        val picks = movies.map { pick(it, me to (0 to 0)) }
+
+        val seven = calculate(picks, ranking = ranking)
+        assertEquals(movies.take(4).map { it.id }, seven.top.map { it.movieId })
+        assertEquals(movies.takeLast(3).reversed().map { it.id }, seven.bottom.map { it.movieId })
+
+        val one = calculate(picks, ranking = ranking, placed = ranking.take(1))
+        assertEquals(listOf(movies.first().id), one.top.map { it.movieId })
+        assertEquals(emptyList(), one.bottom)
     }
 
     @Test
@@ -349,12 +374,22 @@ class WrappedCalculatorTest {
         val picks = movies.map { pick(it, me to (0 to 0)) }
 
         val few = calculate(picks, ranking = ranking, placed = ranking.take(3))
-        assertEquals(movies.take(3).map { it.id }, few.top.map { it.movieId })
-        assertEquals(emptyList(), few.bottom.map { it.movieId })
+        assertEquals(movies.take(2).map { it.id }, few.top.map { it.movieId })
+        assertEquals(listOf(movies[2].id), few.bottom.map { it.movieId })
 
         val enough = calculate(picks, ranking = ranking, placed = ranking.take(10))
         assertEquals(movies.subList(5, 10).reversed().map { it.id }, enough.bottom.map { it.movieId })
-        assertEquals(10, enough.placedMovieCount)
+        assertEquals(movies.take(10).map { it.id }, enough.placedMovieIds)
+    }
+
+    @Test
+    fun `the director's movies follow the member's ranking, not the ratings`() {
+        val movies = List(3) { movie(director = "Someone") }
+        val picks = movies.mapIndexed { index, movie -> pick(movie, me to (index to index)) }
+
+        val stats = calculate(picks, ranking = listOf(movies[1], movies[2], movies[0]).map { it.globalMovieId })
+
+        assertEquals(listOf(movies[1].id, movies[2].id, movies[0].id), stats.director?.movieIds)
     }
 
     @Test
@@ -366,6 +401,36 @@ class WrappedCalculatorTest {
 
         assertEquals(listOf(0, 0, 1, 1, 2).map { quality[it].id to sentiment[it].id }, stats.top.map { it.optionIds() })
         assertEquals(listOf(4, 4, 3, 3, 2).map { quality[it].id to sentiment[it].id }, stats.bottom.map { it.optionIds() })
+    }
+
+    @Test
+    fun `history sums up each earlier year with ratings, oldest first`() {
+        val first = List(2) { movie(runtime = 100, director = "Someone", countries = listOf("US")) }
+        val second = List(12) { movie(runtime = 90, director = "Someone") }
+        val current = List(2) { movie(director = "Someone") }
+
+        fun picks(movies: List<MovieRow>) = movies.map { pick(it, me to (0 to 0)) }.toTypedArray()
+
+        val stats = calculator(
+            year = listOf(meeting(LocalDate(2026, 1, 3), *picks(current))),
+            earlier = listOf(
+                meeting(LocalDate(2025, 1, 3), *picks(second)),
+                meeting(LocalDate(2024, 1, 3), *picks(first)),
+                meeting(LocalDate(2023, 1, 3), pick(movie(), friend to (0 to 0))),
+            ),
+            ranking = (second + first).map { it.globalMovieId },
+        ).calculate()
+
+        assertEquals(listOf(2024, 2025), stats.history.map { it.year })
+        assertEquals(listOf(2, 12), stats.history.map { it.movieCount })
+        assertEquals(200, stats.history.first().runtimeMinutes)
+        assertEquals(listOf(2, 12), stats.history.map { it.quality.first().count })
+        assertEquals(listOf(2, 12), stats.history.map { it.sentiment.first().count })
+        assertEquals(listOf("US"), stats.history.first().countries.map { it.label })
+        assertEquals(listOf(first.first().id, second.first().id), stats.history.map { it.topMovieId })
+        assertEquals(listOf(first.last().id, second.last().id), stats.history.map { it.bottomMovieId })
+        assertEquals((first + second).map { it.id }.toSet(), stats.director!!.earlierMovieIds.toSet())
+        assertTrue(stats.movies.map { it.id }.containsAll(stats.director.earlierMovieIds))
     }
 
     @Test

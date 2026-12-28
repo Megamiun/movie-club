@@ -37,6 +37,15 @@ const ENTRANCES: Record<SceneEntrance, { from: TargetAndTransition; to: TargetAn
   zoom: { from: { opacity: 0, scale: 1.3 }, to: { opacity: 1, scale: 1 } },
 }
 
+/** Both sides give way equally, so the stage stays in the middle. */
+const asideSx = {
+  display: 'none',
+  position: 'relative',
+  width: 360,
+  minWidth: 0,
+  [PANEL_QUERY]: { display: 'block' },
+}
+
 const controlSx = { color: 'inherit', '& svg': { filter: 'drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6))' } }
 
 interface Props {
@@ -56,6 +65,7 @@ export function StoryPlayer({ scenes, label, footer, aside, onClose }: Props) {
   const [paused, setPaused] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [reading, setReading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const scene = scenes[index]
   const entrance = ENTRANCES[reducedMotion ? 'fade' : scene.entrance]
@@ -71,7 +81,7 @@ export function StoryPlayer({ scenes, label, footer, aside, onClose }: Props) {
   const next = useCallback(() => move(1), [move])
   const previous = useCallback(() => move(-1), [move])
   const { holding, handlers } = useStoryGestures({ onNext: next, onPrevious: previous, onClose })
-  const stopped = paused || holding || hidden || sharing
+  const stopped = paused || holding || hidden || sharing || reading
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.key === 'ArrowRight') next()
@@ -136,6 +146,7 @@ export function StoryPlayer({ scenes, label, footer, aside, onClose }: Props) {
           alignItems: 'center',
           justifyContent: 'center',
           gap: 2,
+          [PANEL_QUERY]: { px: 2 },
         }}
       >
         <Box
@@ -144,11 +155,7 @@ export function StoryPlayer({ scenes, label, footer, aside, onClose }: Props) {
           <Backdrop key={scene.id} colors={scene.colors} posterUrl={scene.backdropUrl} />
         </Box>
 
-        {aside && (
-          <Box sx={{ display: 'none', position: 'relative', width: 300, [PANEL_QUERY]: { display: 'block' } }}>
-            {aside}
-          </Box>
-        )}
+        {aside && <Box sx={asideSx}>{aside}</Box>}
         <SideButton label="Previous" disabled={index === 0} onClick={previous}>
           <ChevronLeftIcon fontSize="large" />
         </SideButton>
@@ -174,13 +181,16 @@ export function StoryPlayer({ scenes, label, footer, aside, onClose }: Props) {
               borderRadius: 4,
               boxShadow: '0 30px 90px rgba(0, 0, 0, 0.6)',
             },
+            // On a narrow window the stage shrinks before the panels get too thin to read.
+            [PANEL_QUERY]: { height: 'min(calc(100dvh - 32px), 1200px, calc((100vw - 730px) * 16 / 9))' },
           }}
         >
           <Box sx={{ position: 'absolute', inset: 0, isolation: 'isolate' }}>
-            <AnimatePresence initial={false}>
+            <AnimatePresence>
               <MotionBox
                 key={scene.id}
-                initial={entrance.from}
+                // Not `initial={false}` on AnimatePresence: that would also skip the animations inside the first scene.
+                initial={step === 0 ? false : entrance.from}
                 animate={entrance.to}
                 exit={{ opacity: 0.999 }}
                 transition={{ duration: reducedMotion ? 0.3 : 0.7, ease: [0.65, 0, 0.35, 1] }}
@@ -275,7 +285,7 @@ export function StoryPlayer({ scenes, label, footer, aside, onClose }: Props) {
           <ChevronRightIcon fontSize="large" />
         </SideButton>
         {aside && (
-          <Box sx={{ display: 'none', position: 'relative', width: 300, [PANEL_QUERY]: { display: 'block' } }}>
+          <Box sx={asideSx} onPointerEnter={() => setReading(true)} onPointerLeave={() => setReading(false)}>
             {scene.details && <SceneDetails key={scene.id} {...scene.details} />}
           </Box>
         )}
