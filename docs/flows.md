@@ -138,8 +138,7 @@ Meetings anchor movies and series episode picks.
      never-yet-refreshed episode has no `mediaItemId` yet for the consolidated route to address.
 2. **Bulk TV Season Import**:
    - `POST /series/{seriesId}/import-seasons` (fetches all seasons and episode metadata from TMDB in bulk).
-3. **CSV Imports**:
-   - `POST /clubs/{clubId}/import` (`multipart/form-data`) with `type` set to `movies`, `series`, `reserve` (watchlist), or `comments`. Several `file` parts can be sent in one request.
+
 
 ---
 
