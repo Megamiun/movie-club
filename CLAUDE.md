@@ -385,6 +385,8 @@ by ktlint. This section covers what ktlint can't check.
   movies each member picked (`GenreCount.lean`, `genreColor.ts`). It can be another member's color.
 - **Splits**: ties go to the member's own picks, so the two sides of one disagreement open on different movies. The two
   divide slides show films picked by different people whenever each has one with a wide enough gap.
+- **Personality**: `WrappedCalculator.personality()` tries the types in order, and the first that fits wins. All or Nothing
+  and The Superfan are meant to be rare. The ones next to them (Yes or No, The Enthusiast) take whoever only just misses.
 - **Don't describe a trend in reactions across years.** The best sentiment option was barely used before 2026, so a trend
   would mostly show that people started using it. The sentiment panel puts the years side by side, without saying so.
 - **Player** (`components/wrapped/StoryPlayer.tsx`): phone portrait is the design target. Wider windows get a 9:16 stage

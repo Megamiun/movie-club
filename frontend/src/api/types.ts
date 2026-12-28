@@ -459,7 +459,15 @@ export interface WrappedYearSummary {
   bottomMovieId?: string
 }
 
-export type PersonalityType = 'ALL_OR_NOTHING' | 'ENTHUSIAST' | 'TOUGH_CROWD' | 'HEAD_OVER_HEART' | 'FAIR_JUDGE'
+export type PersonalityType =
+  | 'ALL_OR_NOTHING'
+  | 'YES_OR_NO'
+  | 'SUPERFAN'
+  | 'ENTHUSIAST'
+  | 'TOUGH_CROWD'
+  | 'HEAD_OVER_HEART'
+  | 'DIPLOMAT'
+  | 'FAIR_JUDGE'
 
 /** One member's year. The API omits empty sections, so everything optional here is a scene that may not exist. */
 export interface WrappedStats {

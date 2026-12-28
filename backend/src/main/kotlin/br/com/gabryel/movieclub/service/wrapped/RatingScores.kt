@@ -30,4 +30,6 @@ class RatingScores(scale: RatingScaleWithOptions? = null) {
     }
 
     fun isBest(optionId: Uuid?): Boolean = rankById[optionId] == 0
+
+    fun isExtreme(optionId: Uuid?): Boolean = isBest(optionId) || rankById[optionId] == rankById.size - 1
 }

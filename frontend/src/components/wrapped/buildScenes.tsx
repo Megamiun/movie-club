@@ -59,21 +59,34 @@ const MAX_BUBBLES = 6
 const FULL_RANKING = 10
 const MUTED_BAR = '#b9b3d6'
 
+/** The line breaks keep every name two lines tall, so that all the cards look alike. */
 const PERSONALITIES: Record<PersonalityType, { name: string; description: string }> = {
   ALL_OR_NOTHING: {
-    name: 'All or Nothing',
+    name: 'All or\nNothing',
     description: 'You love it or you are done with it. "It was fine" is not in your vocabulary.',
   },
+  YES_OR_NO: {
+    name: 'Yes\nor No',
+    description: 'You always pick a side, and you rarely need to shout about it.',
+  },
+  SUPERFAN: {
+    name: 'The\nSuperfan',
+    description: 'You do not just like films, you adore them. The trophies are running out.',
+  },
   ENTHUSIAST: {
-    name: 'The Enthusiast',
+    name: 'The\nEnthusiast',
     description: 'Press play and you will find something to like. Every club needs one.',
   },
-  TOUGH_CROWD: { name: 'Tough Crowd', description: 'Your applause has to be earned, and few films manage it.' },
+  TOUGH_CROWD: { name: 'Tough\nCrowd', description: 'Your applause has to be earned, and few films manage it.' },
   HEAD_OVER_HEART: {
-    name: 'Two Minds',
+    name: 'Two\nMinds',
     description: 'How good it was and how it made you feel are two separate verdicts.',
   },
-  FAIR_JUDGE: { name: 'The Fair Judge', description: 'You use the whole scale, and you mean every step of it.' },
+  DIPLOMAT: {
+    name: 'The\nDiplomat',
+    description: 'Never too high, never too low. You save the big words for special occasions.',
+  },
+  FAIR_JUDGE: { name: 'The\nFair Judge', description: 'You use the whole scale, and you mean every step of it.' },
 }
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
@@ -883,7 +896,7 @@ export function buildScenes(story: Story): StoryScene[] {
       share: {
         kicker: 'All my ratings add up to a type. Mine is',
         headline: null,
-        summary: `${name}. ${description}`,
+        summary: `${name.replace('\n', ' ')}. ${description}`,
         blocks: [
           {
             kind: 'typeCard',

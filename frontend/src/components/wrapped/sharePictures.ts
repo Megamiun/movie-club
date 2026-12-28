@@ -226,10 +226,10 @@ export function typeCardBlock(pen: SharePen, { person, name, description, stats 
       pen.ctx.shadowBlur = 100
       pen.panel(-width / 2, 0, width, height, 56, person.color)
     })
-    pen.person(person, 0, 260, 165, color)
+    pen.person(person, 0, 225, 145, color)
     const title = pen.wrap(name.toUpperCase(), display(140), width - 100)
     const text = pen.wrap(description, body(48, 600), width - 140)
-    const top = 460 + (height - 460 - 230 - title.length * 160 - text.length * 64) / 2
+    const top = 400 + (height - 400 - 230 - title.length * 160 - text.length * 64) / 2
     const y = pen.lines(title, 0, top - 20, display(140), 160, color)
     pen.lines(text, 0, y + 20, body(48, 600), 64, color)
     stats.forEach(({ figure, label }, index) => {

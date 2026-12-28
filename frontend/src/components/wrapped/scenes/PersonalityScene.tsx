@@ -94,7 +94,15 @@ export function PersonalityScene({
             <Box sx={{ borderRadius: '50%', border: `${u(1)} solid`, borderColor: 'currentColor' }}>
               <Portrait person={story.me} size={29} ring={false} />
             </Box>
-            <Box sx={{ fontFamily: DISPLAY_FONT, fontSize: u(12.5), lineHeight: 1.1, textTransform: 'uppercase' }}>
+            <Box
+              sx={{
+                fontFamily: DISPLAY_FONT,
+                fontSize: u(12.5),
+                lineHeight: 1.1,
+                textTransform: 'uppercase',
+                whiteSpace: 'pre-line',
+              }}
+            >
               {name}
             </Box>
             <Box sx={{ fontSize: u(4.6), fontWeight: 600, textWrap: 'balance' }}>{description}</Box>

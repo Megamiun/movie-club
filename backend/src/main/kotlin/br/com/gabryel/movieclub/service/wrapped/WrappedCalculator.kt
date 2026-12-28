@@ -8,10 +8,13 @@ import br.com.gabryel.movieclub.service.MeetingMoviePick
 import br.com.gabryel.movieclub.service.MeetingWithPicks
 import br.com.gabryel.movieclub.service.RatingScaleWithOptions
 import br.com.gabryel.movieclub.service.wrapped.PersonalityType.ALL_OR_NOTHING
+import br.com.gabryel.movieclub.service.wrapped.PersonalityType.DIPLOMAT
 import br.com.gabryel.movieclub.service.wrapped.PersonalityType.ENTHUSIAST
 import br.com.gabryel.movieclub.service.wrapped.PersonalityType.FAIR_JUDGE
 import br.com.gabryel.movieclub.service.wrapped.PersonalityType.HEAD_OVER_HEART
+import br.com.gabryel.movieclub.service.wrapped.PersonalityType.SUPERFAN
 import br.com.gabryel.movieclub.service.wrapped.PersonalityType.TOUGH_CROWD
+import br.com.gabryel.movieclub.service.wrapped.PersonalityType.YES_OR_NO
 import br.com.gabryel.movieclub.service.wrapped.RatingTier.HIGH
 import br.com.gabryel.movieclub.service.wrapped.RatingTier.LOW
 import br.com.gabryel.movieclub.service.wrapped.RatingTier.MIDDLE
@@ -384,20 +387,29 @@ class WrappedCalculator(
         }
         .map { it.movie.id }
 
+    /** The first type that fits wins. An extreme is the best or the worst option of either scale. */
     private fun personality(): WrappedStats.Personality? {
-        val tiers = watched.mapNotNull { it.sentimentTierOf(memberId) }
+        val reviews = watched.map { it.reviewOf(memberId)!! }
+        val tiers = reviews.mapNotNull { sentiment.tier(it.sentimentOptionId) }
         if (tiers.size < MIN_PERSONALITY_RATINGS) return null
         val high = tiers.count { it == HIGH }
         val middle = tiers.count { it == MIDDLE }
         val low = tiers.count { it == LOW }
 
-        val tornShare = watched.count { headHeartGap(it.reviewOf(memberId)!!)?.let { gap -> abs(gap).isNotable() } ?: false }.toDouble() /
-            watched.size
+        val takesSides = sentiment.hasMiddleTier && middle.shareOf(tiers) <= 0.03 && low.shareOf(tiers) >= 0.15
+        val lovedShare = reviews.count { sentiment.isBest(it.sentimentOptionId) }.shareOf(tiers)
+        val extremeShare = reviews
+            .count { quality.isExtreme(it.qualityOptionId) || sentiment.isExtreme(it.sentimentOptionId) }
+            .shareOf(reviews)
+        val tornShare = reviews.count { headHeartGap(it)?.let { gap -> abs(gap).isNotable() } ?: false }.shareOf(reviews)
         val type = when {
-            sentiment.hasMiddleTier && middle.shareOf(tiers) <= 0.03 && low.shareOf(tiers) >= 0.15 -> ALL_OR_NOTHING
+            takesSides && extremeShare >= 0.5 -> ALL_OR_NOTHING
+            takesSides -> YES_OR_NO
+            high.shareOf(tiers) >= 0.9 && lovedShare >= 0.25 -> SUPERFAN
             high.shareOf(tiers) >= 0.85 -> ENTHUSIAST
             high.shareOf(tiers) <= 0.45 -> TOUGH_CROWD
             tornShare >= 0.2 -> HEAD_OVER_HEART
+            extremeShare <= 0.15 -> DIPLOMAT
             else -> FAIR_JUDGE
         }
         return WrappedStats.Personality(type, high, middle, low)

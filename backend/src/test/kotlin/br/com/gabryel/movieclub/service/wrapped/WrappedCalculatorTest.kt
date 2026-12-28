@@ -10,7 +10,13 @@ import br.com.gabryel.movieclub.service.MeetingMoviePick
 import br.com.gabryel.movieclub.service.MeetingWithPicks
 import br.com.gabryel.movieclub.service.RatingScaleWithOptions
 import br.com.gabryel.movieclub.service.wrapped.PersonalityType.ALL_OR_NOTHING
+import br.com.gabryel.movieclub.service.wrapped.PersonalityType.DIPLOMAT
 import br.com.gabryel.movieclub.service.wrapped.PersonalityType.ENTHUSIAST
+import br.com.gabryel.movieclub.service.wrapped.PersonalityType.FAIR_JUDGE
+import br.com.gabryel.movieclub.service.wrapped.PersonalityType.HEAD_OVER_HEART
+import br.com.gabryel.movieclub.service.wrapped.PersonalityType.SUPERFAN
+import br.com.gabryel.movieclub.service.wrapped.PersonalityType.TOUGH_CROWD
+import br.com.gabryel.movieclub.service.wrapped.PersonalityType.YES_OR_NO
 import kotlinx.datetime.LocalDate
 import java.math.BigDecimal
 import kotlin.test.Test
@@ -212,13 +218,34 @@ class WrappedCalculatorTest {
     }
 
     @Test
-    fun `personality separates never lukewarm from always pleased`() {
-        val allOrNothing = List(8) { pick(movie(), me to (0 to 0)) } + List(4) { pick(movie(), me to (0 to 4)) }
-        val enthusiast = List(11) { pick(movie(), me to (0 to 1)) } + pick(movie(), me to (0 to 2))
+    fun `somebody who always takes a side needs extremes on half of the movies to be all or nothing`() {
+        assertEquals(ALL_OR_NOTHING, personalityOf(8 to (0 to 0), 4 to (1 to 4)))
+        assertEquals(ALL_OR_NOTHING, personalityOf(6 to (1 to 0), 2 to (1 to 1), 4 to (2 to 4)))
+        assertEquals(YES_OR_NO, personalityOf(5 to (1 to 0), 3 to (1 to 1), 4 to (2 to 4)))
+    }
 
-        assertEquals(ALL_OR_NOTHING, calculate(allOrNothing).personality?.type)
-        assertEquals(ENTHUSIAST, calculate(enthusiast).personality?.type)
-        assertNull(calculate(enthusiast.take(9)).personality)
+    @Test
+    fun `a superfan likes nearly everything and loves a quarter of it`() {
+        assertEquals(SUPERFAN, personalityOf(3 to (1 to 0), 9 to (1 to 1)))
+        assertEquals(ENTHUSIAST, personalityOf(2 to (1 to 0), 10 to (1 to 1)))
+        assertEquals(ENTHUSIAST, personalityOf(8 to (1 to 0), 6 to (1 to 1), 2 to (2 to 2)))
+    }
+
+    @Test
+    fun `without a stronger trait, staying away from the extremes makes a diplomat`() {
+        assertEquals(DIPLOMAT, personalityOf(7 to (1 to 1), 4 to (2 to 2), 1 to (0 to 1)))
+        assertEquals(FAIR_JUDGE, personalityOf(6 to (1 to 1), 4 to (2 to 2), 2 to (0 to 1)))
+    }
+
+    @Test
+    fun `harsh and torn members keep their own types`() {
+        assertEquals(TOUGH_CROWD, personalityOf(5 to (1 to 1), 7 to (3 to 3)))
+        assertEquals(HEAD_OVER_HEART, personalityOf(8 to (1 to 1), 4 to (0 to 2)))
+    }
+
+    @Test
+    fun `too few reactions make no type`() {
+        assertNull(personalityOf(9 to (0 to 0)))
     }
 
     @Test
@@ -470,6 +497,10 @@ class WrappedCalculatorTest {
 
         assertEquals(emptySet(), referenced.toSet() - stats.movies.map { it.id }.toSet())
     }
+
+    /** Each rating is a number of movies, and the quality and sentiment option they all got. */
+    private fun personalityOf(vararg ratings: Pair<Int, Pair<Int, Int>>): PersonalityType? =
+        calculate(ratings.flatMap { (count, rating) -> List(count) { pick(movie(), me to rating) } }).personality?.type
 
     private fun calculate(
         picks: List<MeetingMoviePick>,
