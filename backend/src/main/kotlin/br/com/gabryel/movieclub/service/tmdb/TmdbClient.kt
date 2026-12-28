@@ -247,9 +247,7 @@ data class TmdbEpisodeDetails(
     val director: String? get() = crew.firstOrNull { it.job == "Director" }?.name
     val directorTmdbId: Int? get() = crew.firstOrNull { it.job == "Director" }?.id
 
-    /** Only populated via [TmdbClient.getEpisodeDetails] -- the bulk `/tv/{id}/season/{n}` listing
-     * [TmdbClient.getSeasonDetails] uses for CSV/series import has no per-episode external ids, so a
-     * freshly-imported episode only gets this once [br.com.gabryel.movieclub.service.EpisodeService.refreshMetadata] runs on it. */
+    /** Only populated via [TmdbClient.getEpisodeDetails]. The bulk season listing has no per-episode external ids. */
     val imdbId: String? get() = externalIds?.imdbId
 
     fun toMetadata(fetchedAt: Instant = Clock.System.now()) = TmdbEpisodeMetadata(

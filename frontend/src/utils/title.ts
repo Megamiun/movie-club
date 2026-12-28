@@ -35,9 +35,8 @@ function isIgnoredLanguage(languageCode: string, ignoredLanguages: string[]): bo
 
 /**
  * Whether resolving [media]'s title would actually need its `translations` list -- mirrors `resolveTitle`'s own
- * short-circuit without duplicating the full resolution. Used to decide whether a pick from the meetings/calendar
- * response (which ships an empty `translations` placeholder, see MeetingDtos.kt's includeTranslations) needs its
- * full list backfilled from the movie/series' detail endpoint.
+ * short-circuit without duplicating the full resolution. Decides whether a meetings or calendar pick, which ships
+ * an empty `translations` placeholder, needs its list fetched from the detail endpoint.
  */
 export function needsTranslations(media: TitledMedia, club: LanguagePreferences): boolean {
   if (media.displayTitlePreference === 'CUSTOM' && media.customTitle) return false

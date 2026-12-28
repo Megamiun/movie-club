@@ -30,10 +30,7 @@ class WatchlistService(
     private val seriesService: SeriesService,
     private val auditLogService: AuditLogService,
 ) {
-    /** Adding is always by [tmdbId] -- there's no freeform title entry, since a MediaItem only ever exists from a
-     * successful TMDB lookup. [targetMemberId] defaults to [actingMemberId] but isn't restricted to it -- any club
-     * member may add to any other member's watchlist, a shared/collaboratively curated list; only [deleteEntry]
-     * stays owner-only. */
+    /** Any club member may add to any member's list. Only [deleteEntry] is owner-only. */
     suspend fun addEntry(
         clubId: Uuid,
         actingMemberId: Uuid,
@@ -67,29 +64,6 @@ class WatchlistService(
         return enrichCatalogTitle(entry)
     }
 
-    /** Best-effort variant for CSV import, which only has a bare title (no `tmdbId`) -- takes the top TMDB search
-     * result as a best guess, or null (caller skips-with-warning) if TMDB has no match. */
-    suspend fun addEntryByTitleSearch(
-        clubId: Uuid,
-        actingMemberId: Uuid,
-        type: MediaItemType,
-        title: String,
-    ): WatchlistEntryRow? {
-        clubService.requireMembership(clubId, actingMemberId)
-
-        val mediaItem = when (type) {
-            MOVIE -> tmdbClient.searchMovies(title).firstOrNull()?.id?.let { fetchMovieMediaItem(it) }
-            SERIES -> tmdbClient.searchTv(title).firstOrNull()?.id?.let { fetchSeriesMediaItem(it) }
-            EPISODE -> throw BadRequestException("Episodes cannot be added to the watchlist yet")
-        } ?: return null
-
-        return enrichCatalogTitle(watchlistRepository.create(clubId, actingMemberId, mediaItem.id))
-    }
-
-    /** Delegates to [MovieService]/[SeriesService] rather than a bare `mediaItemRepository.findOrCreate`, so a
-     * Watchlist-only add also gets a real catalog row -- without one, the entry had no
-     * `originalLanguage`/`translations` for [enrichCatalogTitles], so the club's language preferences were
-     * silently never applied to it. */
     private suspend fun fetchMovieMediaItem(tmdbId: Int): MediaItemRow = movieService.findOrCreateCatalogMediaItem(tmdbId)
 
     private suspend fun fetchSeriesMediaItem(tmdbId: Int): MediaItemRow = seriesService.findOrCreateCatalogMediaItem(tmdbId)
@@ -99,16 +73,7 @@ class WatchlistService(
         return enrichCatalogTitles(watchlistRepository.listByClub(clubId).filter { scope.canSeeWatchlistOf(it.memberId) })
     }
 
-    /** Moves [entryId] directly to [targetPosition] (a 0-based index into its own owner's list, clamped to that
-     * list's bounds) in one call -- among entries of the same [WatchlistEntryRow.memberId] only (movies and series
-     * share one mixed, ordered list per member, not separate ones by type). Every sibling
-     * between the entry's old and new position shifts by one slot to make room, the same "these ids, in this
-     * order, become positions 0..N-1" idiom `ClubService.assignContiguousPositions` already uses for rating-option
-     * reorder -- replaced an earlier adjacent-only swap (`MoveDirection` UP/DOWN) that made the frontend replay one
-     * call per slot to drag an entry any real distance. Unlike [deleteEntry], any club member may reorder --
-     * reordering was already documented as not owner-restricted before per-member lists existed (a shared,
-     * collaboratively prioritized list), and that's preserved here even though it now means reordering someone
-     * else's own list. */
+    /** Moves [entryId] to [targetPosition] in its owner's mixed movie/series list, clamped to bounds. Any club member may reorder. */
     suspend fun moveEntry(entryId: Uuid, actingMemberId: Uuid, targetPosition: Int): WatchlistEntryRow {
         val entry = watchlistRepository.findById(entryId) ?: throw NotFoundException("Watchlist entry not found")
         clubService.requireMembership(entry.clubId, actingMemberId)
@@ -157,14 +122,7 @@ class WatchlistService(
         )
     }
 
-    /** Adds [entryId]'s movie straight to [meetingId], then removes the watchlist entry -- unlike [deleteEntry],
-     * deliberately *not* owner-restricted: any club member may schedule a movie sitting in someone else's
-     * Watchlist onto a meeting, the same way any member can already add a movie to a meeting from scratch. Done
-     * as one atomic service call (unlike the owner's own watchlist-to-meeting move, which the frontend still
-     * composes from separate add + delete calls) specifically because a non-owner's delete would otherwise hit
-     * [requireOwnedEntry]'s ownership check on the second call -- there's no clean way to compose this one from
-     * the existing per-call endpoints without either loosening [deleteEntry] itself (dropping the ownership
-     * check for every caller, not just this flow) or adding a bypass flag a client could otherwise abuse. */
+    /** Like [deleteEntry], but any club member may schedule an entry onto a meeting. Atomic, so the owner check can't fail between add and delete. */
     suspend fun moveEntryToMeeting(entryId: Uuid, meetingId: Uuid, actingMemberId: Uuid): MovieRow {
         val entry = watchlistRepository.findById(entryId) ?: throw NotFoundException("Watchlist entry not found")
         clubService.requireMembership(entry.clubId, actingMemberId)
@@ -187,18 +145,7 @@ class WatchlistService(
         return entry
     }
 
-    /** Fills in [WatchlistEntryRow.originalLanguage]/[WatchlistEntryRow.translations] from the entry's underlying
-     * Movie/Series catalog row (see [MovieRepository.findCatalogTitleInfoByMediaItemIds]) -- neither the
-     * `WatchlistEntries`/`MediaItems` join `ExposedWatchlistRepository` itself does can supply these (repositories
-     * don't depend on each other), so this cross-entity composition lives here, same as any other in this
-     * codebase. Batched across every entry at once rather than per-entry, to avoid a query per row when listing a
-     * whole club's watchlist.
-     *
-     * An entry whose MediaItem has no matching catalog row yet ([MediaItemType.EPISODE] always, or a MOVIE/SERIES
-     * entry added before [fetchMovieMediaItem]/[fetchSeriesMediaItem] started creating one) is *not* just left
-     * blank -- [backfillMissingCatalogRows] creates the missing row on the spot (best-effort, same find-or-create
-     * [addEntry] itself uses), so the watchlist always shows real language-resolved data on the very next load
-     * rather than staying permanently broken until someone happens to remove and re-add the entry. */
+    /** Fills language fields from each entry's catalog row, creating any missing row so titles resolve on the next load. */
     private suspend fun enrichCatalogTitles(entries: List<WatchlistEntryRow>): List<WatchlistEntryRow> {
         val movieMediaItemIds = entries.filter { it.type == MOVIE }.map { it.mediaItemId }
         val seriesMediaItemIds = entries.filter { it.type == SERIES }.map { it.mediaItemId }
@@ -228,13 +175,7 @@ class WatchlistService(
         }
     }
 
-    /** Runs [fetchMovieMediaItem]/[fetchSeriesMediaItem] again for each entry in [missing] purely for its
-     * find-or-create side effect (a fresh catalog row) -- concurrently, since a full club watchlist can have
-     * dozens of these at once (the pre-fix backlog) and each is its own TMDB/OMDb round trip; a serial loop would
-     * make one page load take as long as backfilling the whole club. Best-effort per entry (`runCatching`), same
-     * posture as every other TMDB call in this app that must never block on a transient upstream hiccup -- a
-     * failure here just leaves that one entry blank for this load, same as before this method existed, and it's
-     * retried the next time anyone loads the watchlist. */
+    /** Re-runs find-or-create for [missing] entries concurrently. Best-effort per entry. */
     private suspend fun backfillMissingCatalogRows(missing: List<WatchlistEntryRow>) = coroutineScope {
         missing.map { entry ->
             async {

@@ -44,10 +44,8 @@ private sealed class Candidate(val row: RefreshCandidateRow) {
  * are queried independently then merged and re-sorted by shared priority before the budget is applied, so a
  * stale movie doesn't lose out just because episodes outnumber movies.
  *
- * Also merges in `MovieRepository`/`SeriesRepository.findWatchlistOnlyCandidates` -- MediaItems referenced only
- * by a Watchlist entry with no Movie/Series catalog row at all (legacy entries predating `WatchlistService`'s
- * find-or-create fix). `findRefreshCandidates` alone can't see these since it only refreshes rows that already
- * exist in `Movies`/`Series`.
+ * Also includes MediaItems referenced only by a Watchlist entry with no Movie/Series catalog row, which
+ * `findRefreshCandidates` can't see.
  *
  * Priority: not-yet-released rows sort last regardless of anything else, then no-rating rows, then oldest-fetched
  * first. A row fetched more recently than [staleAfter] ago is excluded unless released within

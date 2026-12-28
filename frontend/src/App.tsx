@@ -29,9 +29,7 @@ import { clubsApi } from './api/clubs'
 import { AsyncState } from './components/AsyncState'
 import { useAsync } from './hooks/useAsync'
 
-/** Lands on the last-visited club ("last visited" doubles as "home", updated by `ClubLayout` on every club-scoped
- * visit). On a device with nothing stored yet, or if the remembered club is no longer one the member belongs to,
- * falls back to their first club; a member with no clubs is asked to create one. */
+/** Redirects to the last-visited club, or to the first club if that one is gone. Members with no clubs are asked to create one. */
 function HomeRedirect() {
   const { data: clubs, loading, error } = useAsync(() => clubsApi.list(), [])
   if (!clubs) return <AsyncState loading={loading} error={error}>{null}</AsyncState>

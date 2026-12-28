@@ -275,8 +275,7 @@ class DashboardService(
 
     private fun average(values: List<Double>): Double? = if (values.isEmpty()) null else values.average()
 
-    // No [MovieRow.translations] here -- the same highlight repeats across several buckets, and a translations
-    // list can run to ~80 entries. The frontend backfills it lazily via `useTranslations` for the few it renders.
+    // Omits translations: a highlight repeats across buckets and each list can run to ~80 entries.
     private fun MovieRow.toHighlight(detail: String? = null) = MovieHighlight(
         movieId = id,
         originalTitle = originalTitle,

@@ -306,9 +306,7 @@ export interface WatchlistEntry {
   position: number
 }
 
-/** Same raw title fields as other movie references, minus `translations` (backfilled lazily via
- * `useTranslations` only when rendered), so a highlight's title resolves through `resolveTitle` like every
- * other movie title instead of ignoring the club's language preferences. */
+/** Movie reference without `translations`, which the frontend backfills when it renders the title. */
 export interface MovieHighlight {
   movieId: string
   originalTitle: string

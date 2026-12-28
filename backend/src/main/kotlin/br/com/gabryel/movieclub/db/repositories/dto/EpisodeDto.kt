@@ -52,7 +52,7 @@ data class EpisodeReviewRow(
 )
 
 /** Non-user-entered fields TMDB fills on an episode -- unlike Movie/Series, an episode has no title split, so
- * `title` stays whatever the user/CSV entered. See
+ * `title` stays whatever the user entered. See
  * [br.com.gabryel.movieclub.service.tmdb.TmdbEpisodeDetails.toMetadata]. */
 data class TmdbEpisodeMetadata(
     val airDate: LocalDate? = null,

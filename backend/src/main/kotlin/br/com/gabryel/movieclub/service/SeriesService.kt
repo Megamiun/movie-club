@@ -79,8 +79,7 @@ class SeriesService(
         return createFromTmdb(clubId, actingMemberId, tmdbId)
     }
 
-    /** Populates the full Season/Episode catalog right away via [importSeasonsAndEpisodes], best-effort -- a TMDB
-     * hiccup shouldn't fail the add, since that import is safe to re-run later to pick up what didn't come through. */
+    /** Imports all seasons and episodes now. Best-effort, so a TMDB hiccup doesn't fail the add. */
     private suspend fun createFromTmdb(clubId: Uuid, actingMemberId: Uuid, tmdbId: Int): SeriesRow {
         val details = tmdbClient.getTvDetails(tmdbId)
         val imdbId = details.externalIds?.imdbId
@@ -97,10 +96,7 @@ class SeriesService(
         return series
     }
 
-    /** Ensures a MediaItem *and* the shared Series catalog row exist for [tmdbId] without adding it to any club --
-     * used for a Watchlist-only add (`WatchlistService.fetchSeriesMediaItem`), so `resolveTitle`'s language
-     * resolution has `originalLanguage`/`translations` to work with. Skips [importSeasonsAndEpisodes]: a Watchlist
-     * entry isn't a followed series, just a MediaItem reference. */
+    /** Ensures the MediaItem and Series catalog row exist for [tmdbId] without following the series. */
     suspend fun findOrCreateCatalogMediaItem(tmdbId: Int): MediaItemRow {
         val details = tmdbClient.getTvDetails(tmdbId)
         val imdbId = details.externalIds?.imdbId
@@ -113,8 +109,7 @@ class SeriesService(
         return mediaItem
     }
 
-    /** Same as [findOrCreateCatalogMediaItem], for a caller that only has [imdbId] and a possibly-null [knownTmdbId]
-     * -- see [MovieService.refreshByImdbId]'s doc. */
+    /** See [MovieService.refreshByImdbId]. */
     suspend fun refreshByImdbId(imdbId: String, knownTmdbId: String? = null): MediaItemRow {
         val tmdbId = knownTmdbId?.toIntOrNull()
             ?: tmdbClient.findTvByImdbId(imdbId)?.id
@@ -135,8 +130,7 @@ class SeriesService(
         return seriesRepository.updateTmdbMetadata(seriesId, metadata, mediaItem.id)
     }
 
-    /** Unlike director resolution, skips the IMDB-id lookup -- nothing yet reads a creator's IMDB id, so the extra
-     * [TmdbClient.getPersonExternalIds] round trip isn't worth it. TMDB's own creator id still dedupes the person row. */
+    /** Skips the IMDB-id lookup directors get, since nothing reads a creator's IMDB id. */
     private fun resolveCreatorPersonId(details: TmdbTvDetails): Uuid? {
         val creatorName = details.creator ?: return null
         return personRepository.findOrCreate(creatorName, details.creatorTmdbId?.toString()).id
@@ -158,9 +152,7 @@ class SeriesService(
         imdbRating = imdbRating,
     )
 
-    /** Bulk-imports every season/episode TMDB knows about for this series, including ones the club never watched.
-     * Idempotent: re-running only inserts what's missing, never duplicates or renumbers an existing row -- title
-     * identity is checked before number for every candidate (see below). Returns the count of rows created. */
+    /** Idempotent bulk import of every season and episode TMDB knows about. Returns the rows created. */
     suspend fun importSeasonsAndEpisodes(seriesId: Uuid, actingMemberId: Uuid): Int {
         val series = requireSeriesAccess(seriesId, actingMemberId)
         val tmdbId = series.tmdbId?.toIntOrNull()
@@ -174,23 +166,16 @@ class SeriesService(
                 ?: seasonRepository.create(series.globalSeriesId, seasonSummary.seasonNumber).also { created++ }
 
             val tmdbEpisodes = tmdbClient.getSeasonDetails(tmdbId, seasonSummary.seasonNumber).episodes
-            // OMDb is the numbering source of truth: some shows' TMDB entries number episodes by original
-            // broadcast order rather than release order (e.g. Cowboy Bebop), which OMDb doesn't share. A TMDB
-            // episode with no confident OMDb match falls back to TMDB's own number.
+            // OMDb numbering is authoritative: TMDB can number by broadcast order (Cowboy Bebop).
             val omdbEpisodes = omdbClient.getSeasonEpisodes(series.imdbId, seasonSummary.seasonNumber).orEmpty()
             val omdbMatches = matchOmdbEpisodes(tmdbEpisodes, omdbEpisodes)
 
-            // Snapshotted once before the loop, not re-queried per episode: a two-parter's halves (e.g. "Jupiter
-            // Jazz (1)"/"(2)") score above TITLE_MATCH_THRESHOLD against each other, so comparing against a sibling
-            // created earlier in this same run silently treats the second half as a duplicate of the first (a real
-            // bug caught against Cowboy Bebop). Numbers used this run are still tracked separately below, since an
-            // unmatched entry's own TMDB number can still collide with another entry's freshly-corrected one.
+            // Snapshot before the loop: two-parter halves score as duplicates of each other.
             val episodesInSeason = episodeRepository.listBySeason(season.id)
             val numbersUsedThisRun = mutableSetOf<Int>()
 
             tmdbEpisodes.forEach episodeEntry@{ episodeEntry ->
-                // Title identity always wins over number: an already-existing row is never treated as new just
-                // because the number computed below doesn't match it.
+                // Title identity wins over number.
                 val alreadyExists = episodesInSeason.any { existing ->
                     existing.title != null && episodeTitleSimilarity(existing.title, episodeEntry.name) >= TITLE_MATCH_THRESHOLD
                 }
@@ -201,8 +186,7 @@ class SeriesService(
 
                 fun numberTaken(n: Int) = episodesInSeason.any { it.number == n } || n in numbersUsedThisRun
 
-                // Falls back to the TMDB number on a collision rather than failing the whole import -- (season,
-                // number) is a real DB uniqueness constraint.
+                // Fall back to the TMDB number on a (season, number) collision.
                 val number = if (numberTaken(correctedNumber)) episodeEntry.episodeNumber else correctedNumber
                 if (numberTaken(number)) return@episodeEntry
                 numbersUsedThisRun += number
@@ -247,8 +231,7 @@ class SeriesService(
         return seriesRepository.updateDisplayTitle(seriesId, customTitle, preference, languageCode)
     }
 
-    /** Ratings are per member per global series, so writes take the global id and only require that the acting
-     * member is in some club following it -- the club is never a write parameter. */
+    /** Writes only require that the acting member follows the series through some club. */
     fun rate(
         globalSeriesId: Uuid,
         actingMemberId: Uuid,
@@ -266,10 +249,7 @@ class SeriesService(
         return updated
     }
 
-    /** Sets only the quality rating, leaving sentiment/comment untouched -- same atomic-upsert reasoning as
-     * [MovieService.rateQuality]. [targetMemberId] isn't restricted to the acting member: any club member may
-     * correct another's quality/sentiment pick. [rate] (comment-inclusive) has no such parameter, keeping comments
-     * self-only. */
+    /** Sets only the quality rating. Any club member may correct another member's rating. */
     fun rateQuality(
         globalSeriesId: Uuid,
         actingMemberId: Uuid,
@@ -285,7 +265,7 @@ class SeriesService(
         return updated
     }
 
-    /** Same as [rateQuality], for the sentiment rating instead. */
+    /** Same as [rateQuality], for sentiment. */
     fun rateSentiment(
         globalSeriesId: Uuid,
         actingMemberId: Uuid,
@@ -301,8 +281,7 @@ class SeriesService(
         return updated
     }
 
-    /** Logs one history row per review field that actually changed -- see
-     * [br.com.gabryel.movieclub.service.MovieService.logReviewChanges]'s doc for the full rationale. */
+    /** Logs one history row per review field that changed. */
     private fun logReviewChanges(
         clubId: Uuid,
         globalSeriesId: Uuid,
@@ -349,15 +328,13 @@ class SeriesService(
         }
     }
 
-    /** Ratings are only visible from a club context: [clubId] scopes it, and [ReadScope] decides which of that
-     * club's members' ratings the viewer can see. */
+    /** Ratings are visible only from a club context, filtered by [ReadScope]. */
     fun listReviews(globalSeriesId: Uuid, clubId: Uuid, viewerMemberId: Uuid?): List<SeriesReviewRow> {
         val scope = clubService.readScope(clubId, viewerMemberId)
         return seriesRepository.listReviews(globalSeriesId).filter { scope.canSeeRatingsOf(it.memberId) }
     }
 
-    /** The acting member's own review -- an all-null placeholder, never a 404, when they haven't rated yet, so the
-     * frontend can always render a review-shaped object. */
+    /** The acting member's own review, or an all-null placeholder when unrated. */
     fun findReview(globalSeriesId: Uuid, clubId: Uuid, actingMemberId: Uuid): SeriesReviewRow {
         clubService.readScope(clubId, actingMemberId)
         return seriesRepository.findReview(globalSeriesId, actingMemberId)
@@ -376,13 +353,10 @@ class SeriesService(
     }
 }
 
-/** Below this, two titles are treated as unrelated rather than the same episode described slightly differently --
- * picked so formatting drift (e.g. "Jupiter Jazz (1)" vs "Jupiter Jazz: Part 1", 0.75) matches while a two-parter's
- * other half (0.4) doesn't. */
+/** Below this, two episode titles are treated as unrelated. */
 const val TITLE_MATCH_THRESHOLD = 0.5
 
-/** Token-set (Jaccard) similarity in `[0,1]` between two episode titles. Chosen over character-level distance
- * since the drift between TMDB/OMDb titles is whole inserted/reworded words ("(1)" vs ": Part 1"). */
+/** Token-set (Jaccard) similarity in `[0,1]` between two episode titles. */
 fun episodeTitleSimilarity(a: String, b: String): Double {
     val left = normalizeEpisodeTitle(a)
     val right = normalizeEpisodeTitle(b)
@@ -393,11 +367,7 @@ fun episodeTitleSimilarity(a: String, b: String): Double {
 private fun normalizeEpisodeTitle(title: String): Set<String> =
     title.lowercase().split(Regex("[^a-z0-9]+")).filterNot { it.isBlank() }.toSet()
 
-/** Pairs each TMDB season episode with the OMDb episode describing the same story, by title -- recovers OMDb's
- * canonical episode number and `imdb_id` for shows where TMDB's own numbering doesn't match. Greedy highest-
- * similarity-first assignment so no OMDb episode is claimed by two different TMDB episodes (relevant for
- * two-parters, whose titles are otherwise near-identical). A match below [TITLE_MATCH_THRESHOLD] is omitted
- * entirely; callers fall back to TMDB's own number for it. */
+/** Pairs each TMDB episode with the OMDb episode it describes, by title, greedily by similarity. Unmatched episodes are omitted. */
 fun matchOmdbEpisodes(
     tmdbEpisodes: List<TmdbEpisodeDetails>,
     omdbEpisodes: List<OmdbSeasonEpisode>,

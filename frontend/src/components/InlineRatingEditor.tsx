@@ -21,22 +21,7 @@ import type { RatingOption, RatingScale } from '../api/types'
 import { useRatingDisplay } from '../settings/RatingDisplayContext'
 import { strongPastelHex } from '../utils/pastelColor'
 
-/**
- * Quality and sentiment each fill their own half with that rating's color; the label shown (rank/label/initial/none)
- * follows [useRatingDisplay]. `description` and `initials` are explicit, separate choices rather than a responsive
- * fallback -- live testing found a full label only leaves room for one member's column on a 390px phone, but some
- * readers still want that trade-off deliberately rather than having it decided for them by screen width. Clicking
- * (when [editable]) opens quality/sentiment [Select]s that save immediately, plus a comment [TextField] (only when
- * [onSaveComment] is given *and* [commentEditable]) that saves on its own explicit button instead of per keystroke.
- * [editable] now lets any club member correct any member's quality/sentiment; [commentEditable] keeps a comment
- * self-only regardless. An unrated half renders no fill/text at all. Once both
- * halves are set the fill alone defines the box and the border is dropped; otherwise a dashed outline in the
- * member's color marks it as still clickable.
- *
- * Labels are laid out as a fixed 50/50 flex split independent of the background gradient -- letting label width
- * shrink with `gradientPercent` caused a long `description` label to overflow its own narrower half once a blend
- * was configured.
- */
+/** Quality and sentiment each fill half of the box with their color. Clicking (when [editable]) opens the editors. */
 export function InlineRatingEditor({
   scales,
   memberName,
@@ -57,8 +42,7 @@ export function InlineRatingEditor({
   qualityOptionId: string | null
   sentimentOptionId: string | null
   editable: boolean
-  /** Gates the comment sub-UI independently of [editable] -- a comment reads as someone's own words and stays
-   * self-only even though quality/sentiment are editable by any club member. */
+  /** Comments stay self-only, even though ratings are editable by any club member. */
   commentEditable?: boolean
   onSaveQuality: (optionId: string | null) => void
   onSaveSentiment: (optionId: string | null) => void
@@ -70,7 +54,7 @@ export function InlineRatingEditor({
   const [comment, setComment] = useState(initialComment ?? '')
   const [savingComment, setSavingComment] = useState(false)
   const { gradientPercent, fillWith } = useRatingDisplay()
-  // The anchored Popover is too cramped on a small portrait phone -- switch to a full-screen Dialog there instead.
+  // Full-screen Dialog on narrow portrait phones, where a Popover is too cramped.
   const isNarrowPortrait = useMediaQuery('(max-width: 600px) and (orientation: portrait)')
   const showComment = Boolean(onSaveComment) && commentEditable
   const quality = scales.find((s) => s.type === 'QUALITY')
@@ -88,9 +72,7 @@ export function InlineRatingEditor({
     return option.label
   }
 
-  // Sized to the widest content the scale could ever show, not just this cell's own option -- every
-  // InlineRatingEditor reads the same `scales`/`fillWith`, so every cell in a column computes the same width
-  // independently without needing a shared parent to measure.
+  // Sized to the widest label the scale can produce, so every cell in a column matches.
   const maxOptionContentLength = (scale: RatingScale | undefined): number => {
     if (!scale || fillWith === 'none') return 0
     if (fillWith === 'emoji') return 2
@@ -112,8 +94,7 @@ export function InlineRatingEditor({
     : resolvedMode === 'dark'
       ? 'rgba(255, 255, 255, 0.3)'
       : 'rgba(0, 0, 0, 0.18)'
-  // An unrated half is transparent, so the dashed outline stays until both are set -- otherwise it'd have neither
-  // fill nor border, leaving no visible click target.
+  // Unrated halves are transparent. The dashed outline keeps the box clickable until both are set.
   const border = bothSet ? 'none' : `1.75px dashed ${memberBorderColor}`
   const tooltip = (
     <Stack spacing={0.5} sx={{ py: 0.25 }}>
@@ -217,9 +198,7 @@ export function InlineRatingEditor({
           onClick={
             editable
               ? (e) => {
-                  // Re-seed from the latest `initialComment` on every open rather than once at mount, since
-                  // `comment`'s useState initializer never re-runs on its own -- also avoids a background poll
-                  // stomping on a comment already being typed.
+                  // Re-seed on each open so a background poll doesn't overwrite a comment being typed.
                   setComment(initialComment ?? '')
                   setAnchorEl(e.currentTarget)
                 }
@@ -229,9 +208,7 @@ export function InlineRatingEditor({
             position: 'relative',
             width: boxWidth,
             mx: align === 'center' ? 'auto' : 0,
-            // Safety net: a narrow phone with long Description-mode labels could make boxWidth wider than the
-            // viewport, and flexShrink:0 below won't shrink it on its own -- max-width still clamps it per the
-            // flexbox spec, avoiding a horizontal scrollbar.
+            // Clamp to the viewport so long labels can't cause a horizontal scrollbar.
             maxWidth: '100%',
             height: 20,
             borderRadius: 0.5,

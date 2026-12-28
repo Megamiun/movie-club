@@ -16,7 +16,7 @@ import io.ktor.server.routing.post
  * by TMDB's CORS-less CDN. Unauthenticated (posters are already public) but restricted to TMDB's image host to
  * avoid becoming an open SSRF proxy.
  *
- * `/refresh-metadata` consolidates what used to be three per-type routes -- see [MediaItemService] for why. */
+ * `/refresh-metadata` handles every type. See [MediaItemService]. */
 fun Route.mediaItemRoutes(tmdbClient: TmdbClient, mediaItemService: MediaItemService) {
     get("/media-items/image-proxy") {
         val url = call.request.queryParameters["url"] ?: throw BadRequestException("Missing url parameter")

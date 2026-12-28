@@ -42,7 +42,7 @@ class EpisodeService(
 ) {
     /** Unlike [MovieService.addMovie]/`SeriesService.addSeries`, TMDB enrichment here is always best-effort: an
      * episode has no id of its own to look up by, only the parent series' `tmdbId`, so a lookup failure never
-     * blocks creation. [meetingId], if given, is assigned right away -- "add and schedule in one step" (CSV import). */
+     * blocks creation. [meetingId], if given, is assigned right away. */
     suspend fun addEpisode(
         seasonId: Uuid,
         actingMemberId: Uuid,

@@ -38,9 +38,7 @@ import { useDateDisplay } from '../settings/DateDisplayContext'
 import { useMemberPhotos } from '../settings/MemberPhotoContext'
 import { initials } from '../utils/members'
 
-/** Every personal display preference (theme, member photos vs. initials, date format) used to be its own always-
- * visible toolbar icon -- now a single Edit icon opens this dialog with all three together, so the toolbar isn't
- * a growing row of one-off toggle icons as more preferences get added. */
+/** Personal display preferences: theme, member photos vs. initials, date format. */
 function SettingsDialog() {
   const [open, setOpen] = useState(false)
   const { mode, setMode } = useColorScheme()
