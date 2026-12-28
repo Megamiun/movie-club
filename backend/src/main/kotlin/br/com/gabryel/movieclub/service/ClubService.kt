@@ -69,6 +69,11 @@ class ReadScope(val viewerMemberId: Uuid?, memberships: Lazy<List<ClubMembership
 
     private val membershipById by lazy { memberships.value.associateBy { it.memberId } }
 
+    /** In rotation order. */
+    val membersWithVisibleRatings: List<Uuid> by lazy {
+        memberships.value.sortedBy { it.rotationOrder }.map { it.memberId }.filter { canSeeRatingsOf(it) }
+    }
+
     fun canSeeReviewsOf(memberId: Uuid): Boolean = !isAnonymous || membershipById[memberId]?.reviewsPublic == true
 
     /** A rating counts only if its member is in the club and has opted in, as with [canSeeReviewsOf]. */

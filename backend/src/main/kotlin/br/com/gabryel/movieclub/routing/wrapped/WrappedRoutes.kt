@@ -3,10 +3,10 @@ package br.com.gabryel.movieclub.routing.wrapped
 import br.com.gabryel.movieclub.db.repositories.dto.MovieReviewRow
 import br.com.gabryel.movieclub.db.repositories.dto.MovieRow
 import br.com.gabryel.movieclub.exception.BadRequestException
-import br.com.gabryel.movieclub.routing.actingMemberId
 import br.com.gabryel.movieclub.routing.toIntOrBadRequest
 import br.com.gabryel.movieclub.routing.toUuidOrBadRequest
 import br.com.gabryel.movieclub.routing.uuidPathParam
+import br.com.gabryel.movieclub.routing.viewerMemberId
 import br.com.gabryel.movieclub.service.wrapped.WrappedService
 import br.com.gabryel.movieclub.service.wrapped.WrappedStats
 import io.ktor.server.auth.authenticate
@@ -16,15 +16,17 @@ import io.ktor.server.routing.get
 import kotlin.uuid.Uuid
 
 fun Route.wrappedRoutes(wrappedService: WrappedService) {
-    authenticate("auth-jwt") {
+    authenticate("auth-jwt", optional = true) {
         get("/clubs/{clubId}/wrapped") {
-            call.respond(wrappedService.listYears(call.uuidPathParam("clubId"), call.actingMemberId()))
+            call.respond(wrappedService.listYears(call.uuidPathParam("clubId"), call.viewerMemberId()))
         }
 
         get("/clubs/{clubId}/wrapped/{year}") {
             val year = call.parameters["year"]?.toIntOrBadRequest() ?: throw BadRequestException("Missing year")
-            val viewerId = call.actingMemberId()
-            val memberId = call.request.queryParameters["memberId"]?.toUuidOrBadRequest() ?: viewerId
+            val viewerId = call.viewerMemberId()
+            val memberId = call.request.queryParameters["memberId"]?.toUuidOrBadRequest()
+                ?: viewerId
+                ?: throw BadRequestException("Missing memberId")
             call.respond(wrappedService.getWrapped(call.uuidPathParam("clubId"), viewerId, year, memberId).toResponse())
         }
     }

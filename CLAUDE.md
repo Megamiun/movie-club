@@ -363,8 +363,10 @@ by ktlint. This section covers what ktlint can't check.
 
 - A full-screen, tap-through story of one member's year, at `/clubs/:clubId/wrapped/:year?member=`. It is computed on
   every read, so changing an old rating changes an old Wrapped.
-- **Access**: members only, public clubs included. Any member can open another member's. A year opens the day after its
-  last meeting.
+- **Access**: any member can open another member's. Guests can too in a public club, by link or from the Dashboard, but only
+  for members with `reviews_public`. `WrappedService` drops reviews outside the viewer's `ReadScope` before anything is
+  worked out, so a private member never shows up in somebody else's comparisons. `WrappedPage` keeps `?member=` in the
+  address, so a shared link always opens the same person's. A year opens the day after its last meeting.
 - **What counts**: movies only, and only those the member rated. The page asks about unrated ones before it starts.
 - **Scores**: `RatingScores` maps each scale onto 0..1, best first, so clubs with different scale sizes work. "Liked" is
   the top third of the sentiment scale and "disliked" the bottom third.
@@ -414,7 +416,8 @@ by ktlint. This section covers what ktlint can't check.
   so change it there.
 - **Photos in share images** are drawn on a canvas, so the photo bucket needs its CORS rule (`infra/s3_photos.tf`).
   Without it, they show initials.
-- **Entry points**: a dismissible banner on Meetings until 31 January (`WrappedBanner`), and a Dashboard button
+- **Entry points**: a banner on Meetings until 15 January (`WrappedBanner`; closing it is remembered in
+  localStorage per member, club, and year; never for guests), and a Dashboard button
   for each finished year in the chosen period. Inside a Wrapped, `YearSwitcher` (desktop) and the closing slide lead to the
   other years.
 

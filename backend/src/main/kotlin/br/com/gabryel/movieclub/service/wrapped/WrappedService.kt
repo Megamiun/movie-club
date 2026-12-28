@@ -18,21 +18,23 @@ class WrappedService(
     private val rankingService: RankingService,
     private val today: () -> LocalDate = { Clock.System.now().toLocalDateTime(TimeZone.UTC).date },
 ) {
-    /** Years whose last meeting has already happened, newest first. */
-    fun listYears(clubId: Uuid, viewerMemberId: Uuid): List<Int> {
-        clubService.requireMembership(clubId, viewerMemberId)
+    /** Years whose last meeting has already happened, newest first. None when the viewer can't open anybody's. */
+    fun listYears(clubId: Uuid, viewerMemberId: Uuid?): List<Int> {
+        if (clubService.readScope(clubId, viewerMemberId).membersWithVisibleRatings.isEmpty()) return emptyList()
         return finishedYears(meetingRepository.listByClub(clubId).map { it.date })
     }
 
-    fun getWrapped(clubId: Uuid, viewerMemberId: Uuid, year: Int, memberId: Uuid = viewerMemberId): WrappedStats {
-        clubService.requireMembership(clubId, viewerMemberId)
-        val memberIds = clubService.rotationOrder(clubId)
-        if (memberId !in memberIds) throw NotFoundException("Member not found in this club")
+    /** Reviews the viewer can't see are dropped first, so another member's never show up in this one's Wrapped. */
+    fun getWrapped(clubId: Uuid, viewerMemberId: Uuid?, year: Int, memberId: Uuid): WrappedStats {
+        val scope = clubService.readScope(clubId, viewerMemberId)
+        val memberIds = scope.membersWithVisibleRatings
+        if (memberId !in memberIds) throw NotFoundException("There is no Wrapped to show for this member")
 
         val meetings = meetingRepository.listByClub(clubId)
         if (year !in finishedYears(meetings.map { it.date })) throw NotFoundException("There is no Wrapped for $year yet")
 
         val picked = meetingService.loadPicks(meetings.filter { it.date.year <= year }, includeEpisodes = false)
+            .map { it.visibleTo(scope) }
         val (inYear, earlier) = picked.partition { it.date.year == year }
         val scales = clubService.getRatingScales(clubId, viewerMemberId)
         val ranking = rankingService.rankPicks(clubId, memberId, picked.flatMap { it.movies }, scales)

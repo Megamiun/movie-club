@@ -84,11 +84,9 @@ function App() {
                   <Route
                     path="/clubs/:clubId/wrapped/:year"
                     element={
-                      <RequireAuth>
-                        <Suspense fallback={null}>
-                          <WrappedPage />
-                        </Suspense>
-                      </RequireAuth>
+                      <Suspense fallback={null}>
+                        <WrappedPage />
+                      </Suspense>
                     }
                   />
 

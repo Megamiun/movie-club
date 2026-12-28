@@ -45,7 +45,15 @@ data class MeetingWithPicks(
     val assignedMemberId: Uuid? = null,
     val movies: List<MeetingMoviePick>,
     val episodes: List<MeetingEpisodePick>,
-)
+) {
+    /** Anonymous viewers see less, never something different: reviews of members who opted out are dropped and the
+     * assigned member is hidden. Members get the meeting back unchanged. */
+    fun visibleTo(scope: ReadScope): MeetingWithPicks = copy(
+        assignedMemberId = if (scope.isAnonymous) null else assignedMemberId,
+        movies = movies.map { pick -> pick.copy(reviews = pick.reviews.filter { scope.canSeeReviewsOf(it.memberId) }) },
+        episodes = episodes.map { pick -> pick.copy(reviews = pick.reviews.filter { scope.canSeeReviewsOf(it.memberId) }) },
+    )
+}
 
 class MeetingService(
     private val meetingRepository: MeetingRepository,
@@ -168,14 +176,6 @@ class MeetingService(
         val scope = clubService.readScope(meeting.clubId, viewerMemberId)
         return loadPicks(listOf(meeting)).single().visibleTo(scope)
     }
-
-    /** Anonymous viewers see less, never something different: reviews of members who opted out are dropped and the
-     * assigned member is hidden. Members get the meeting back unchanged. */
-    private fun MeetingWithPicks.visibleTo(scope: ReadScope): MeetingWithPicks = copy(
-        assignedMemberId = if (scope.isAnonymous) null else assignedMemberId,
-        movies = movies.map { pick -> pick.copy(reviews = pick.reviews.filter { scope.canSeeReviewsOf(it.memberId) }) },
-        episodes = episodes.map { pick -> pick.copy(reviews = pick.reviews.filter { scope.canSeeReviewsOf(it.memberId) }) },
-    )
 
     fun postponeMeeting(meetingId: Uuid, actingMemberId: Uuid, newDate: LocalDate): MeetingRow {
         val meeting = requireMeetingAccess(meetingId, actingMemberId)

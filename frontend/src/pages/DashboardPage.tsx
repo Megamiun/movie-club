@@ -22,6 +22,7 @@ import { useSmartPolling } from '../hooks/useSmartPolling'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
 import type { DashboardStats, RatingScale } from '../api/types'
 import type { LanguagePreferences } from '../utils/title'
+import { visibleRatingMembers } from '../utils/members'
 
 function ImdbSummary({ stats, club }: { stats: DashboardStats; club: LanguagePreferences }) {
   const highestTitle = useMovieHighlightTitle(stats.highestImdbMovies[0], club)
@@ -85,11 +86,12 @@ export function DashboardPage() {
 
   const { data: years } = useAsync(() => meetingsApi.listYears(club.id), [club.id])
   const { member: viewer } = useAuth()
-  const { data: wrappedYears } = useAsync(
-    async () => (viewer ? wrappedApi.listYears(club.id) : []),
-    [club.id, viewer?.id],
+  const { data: wrappedYears } = useAsync(() => wrappedApi.listYears(club.id), [club.id, viewer?.id])
+  const hasWrapped =
+    !memberId || visibleRatingMembers(club.members, viewer !== null).some((member) => member.memberId === memberId)
+  const shownWrappedYears = (hasWrapped ? (wrappedYears ?? []) : []).filter(
+    (year) => period.mode !== 'year' || year === period.year,
   )
-  const shownWrappedYears = (wrappedYears ?? []).filter((year) => period.mode !== 'year' || year === period.year)
   const {
     data: stats,
     loading,
@@ -107,7 +109,7 @@ export function DashboardPage() {
     silentReload()
     silentReloadScales()
   }, 7500)
-  const wrappedOwner = memberName ? `${memberName.split(' ')[0]}'s` : 'Your'
+  const wrappedOwner = memberName ? `${memberName.split(' ')[0]}'s ` : viewer ? 'Your ' : ''
   const emojisOf = (type: RatingScale['type']) =>
     Object.fromEntries(
       (scales ?? [])
@@ -135,9 +137,9 @@ export function DashboardPage() {
               to={`/clubs/${club.id}/wrapped/${year}${memberId ? `?member=${memberId}` : ''}`}
               variant={index === 0 ? 'contained' : 'outlined'}
               startIcon={index === 0 && <AutoAwesomeIcon />}
-              aria-label={`${wrappedOwner} ${year} Wrapped`}
+              aria-label={`${wrappedOwner}${year} Wrapped`}
             >
-              {index === 0 ? `${wrappedOwner} ${year} Wrapped` : year}
+              {index === 0 ? `${wrappedOwner}${year} Wrapped` : year}
             </Button>
           ))}
         </Stack>

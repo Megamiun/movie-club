@@ -1,7 +1,7 @@
 import '@fontsource/anton/latin.css'
 import { Box, Button } from '@mui/material'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { clubsApi } from '../api/clubs'
 import type { WrappedStats } from '../api/types'
 import { wrappedApi } from '../api/wrapped'
@@ -17,6 +17,7 @@ import { StoryPlayer } from '../components/wrapped/StoryPlayer'
 import { UnratedGate } from '../components/wrapped/UnratedGate'
 import { YearSwitcher } from '../components/wrapped/YearSwitcher'
 import { useAsync } from '../hooks/useAsync'
+import { visibleRatingMembers } from '../utils/members'
 import { needsTranslations } from '../utils/title'
 import { fetchTranslations } from '../utils/translationsCache'
 
@@ -52,8 +53,8 @@ export function WrappedPage() {
   const year = Number(params.year)
   const { member } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
-  const memberId = searchParams.get('member') ?? member!.id
   const [startedFor, setStartedFor] = useState<string | null>(null)
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
   const [run, setRun] = useState(0)
@@ -67,11 +68,20 @@ export function WrappedPage() {
     ])
     return { club, scales, years }
   }, [clubId])
+  const openable = shared ? visibleRatingMembers(shared.club.members, member !== null) : []
+  const requestedId = searchParams.get('member')
+  const memberId = requestedId ?? member?.id ?? openable[0]?.memberId ?? null
   const { data: own, error: ownError } = useAsync(
-    async () => ({ memberId, year, stats: await wrappedApi.get(clubId, year, memberId) }),
+    async () => (memberId ? { memberId, year, stats: await wrappedApi.get(clubId, year, memberId) } : null),
     [clubId, year, memberId],
   )
-  const error = sharedError ?? ownError
+  const nobodyToShow = shared !== null && memberId === null ? 'There is no Wrapped to show in this club' : null
+  const error = sharedError ?? ownError ?? nobodyToShow
+
+  // The address says whose Wrapped it is, so that it opens the same one for whoever gets the link.
+  useEffect(() => {
+    if (!requestedId && memberId) setSearchParams({ member: memberId }, { replace: true })
+  }, [requestedId, memberId, setSearchParams])
 
   useEffect(() => {
     if (!shared || !own) return
@@ -100,7 +110,7 @@ export function WrappedPage() {
     navigate(`/clubs/${clubId}/wrapped/${other}?member=${memberId}`, { replace: true })
   const showMember = (id: string) => setSearchParams({ member: id }, { replace: true })
 
-  const people = shared ? shared.club.members.map((m) => toPerson(m, m.memberId)) : []
+  const people = openable.map((m) => toPerson(m, m.memberId))
   const me = people.find((person) => person.id === memberId)
   const scenes = useMemo(() => (story ? buildScenes(story) : []), [story])
 
@@ -108,7 +118,12 @@ export function WrappedPage() {
     return (
       <Message>
         {error}
-        <Button variant="contained" onClick={close}>
+        {!member && (
+          <Button variant="contained" component={Link} to="/login" state={{ from: location }}>
+            Log in
+          </Button>
+        )}
+        <Button variant={member ? 'contained' : 'text'} color={member ? 'primary' : 'inherit'} onClick={close}>
           Back to the club
         </Button>
       </Message>
@@ -127,7 +142,7 @@ export function WrappedPage() {
 
   const storyKey = `${clubId}-${year}-${memberId}`
   const asksForRatings =
-    story !== null && memberId === member!.id && story.stats.unratedMovieIds.length > 0 && startedFor !== storyKey
+    story !== null && memberId === member?.id && story.stats.unratedMovieIds.length > 0 && startedFor !== storyKey
   const loading = !story || loadedFor !== storyKey || asksForRatings
 
   const label = me ? `${me.firstName}'s ${year} Wrapped` : `${year} Wrapped`
