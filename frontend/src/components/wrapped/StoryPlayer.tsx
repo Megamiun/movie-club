@@ -5,7 +5,7 @@ import FullscreenIcon from '@mui/icons-material/Fullscreen'
 import IosShareIcon from '@mui/icons-material/IosShare'
 import PauseIcon from '@mui/icons-material/Pause'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
-import { Alert, Box, Button, CircularProgress, IconButton, Snackbar } from '@mui/material'
+import { Alert, Box, CircularProgress, IconButton, Snackbar } from '@mui/material'
 import { keyframes } from '@mui/material/styles'
 import { AnimatePresence, MotionConfig, useReducedMotion, type TargetAndTransition } from 'motion/react'
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
@@ -14,18 +14,14 @@ import { shareImage } from '../../utils/shareImage'
 import { Backdrop } from './Backdrop'
 import { MotionBox } from './MotionBox'
 import { SceneDetails } from './SceneDetails'
-import { Reveal } from './Reveal'
 import { renderShareCard } from './renderShareCard'
 import { posterUrlsOf } from './shareCard'
 import type { SceneEntrance, StoryScene } from './story'
-import { posterAt, u } from './units'
+import { posterAt } from './units'
 
 /** Below this the story is the whole screen. Above it, a 9:16 stage with controls around it. */
 const STAGE_QUERY = '@media (min-width: 701px), (min-aspect-ratio: 3/4)'
 const PANEL_QUERY = '@media (min-width: 1100px) and (min-height: 600px)'
-
-/** Once the last scene's countdown has played out. */
-const FINALE_BUTTONS_DELAY = 5
 
 const fill = keyframes`
   from { transform: scaleX(0); }
@@ -49,11 +45,10 @@ interface Props {
   footer: string
   /** Desktop only, beside the stage: the member switcher. */
   aside?: ReactNode
-  finale: { onReplay: () => void; other?: { name: string; onOpen: () => void } }
   onClose: () => void
 }
 
-export function StoryPlayer({ scenes, label, footer, aside, finale, onClose }: Props) {
+export function StoryPlayer({ scenes, label, footer, aside, onClose }: Props) {
   const reducedMotion = useReducedMotion() ?? false
   const rootRef = useRef<HTMLDivElement>(null)
   // `step` only ever grows, so the incoming scene always lands on top, going back included.
@@ -101,11 +96,12 @@ export function StoryPlayer({ scenes, label, footer, aside, finale, onClose }: P
 
   useEffect(() => {
     const upcoming = scenes[index + 1]
-    if (!upcoming) return
+    if (!upcoming?.share) return
     for (const url of posterUrlsOf(upcoming.share)) new Image().src = posterAt(url, 342)
   }, [scenes, index])
 
   const handleShare = async () => {
+    if (!scene.share) return
     setSharing(true)
     setError(null)
     try {
@@ -243,16 +239,18 @@ export function StoryPlayer({ scenes, label, footer, aside, finale, onClose }: P
                   '@container (max-width: 300px)': { visibility: 'hidden' },
                 }}
               >
-                {footer}
+                {!scene.ownsTopBar && footer}
               </Box>
               {!reducedMotion && (
                 <IconButton onClick={() => setPaused((p) => !p)} aria-label={paused ? 'Play' : 'Pause'} sx={controlSx}>
                   {paused ? <PlayArrowIcon fontSize="small" /> : <PauseIcon fontSize="small" />}
                 </IconButton>
               )}
-              <IconButton onClick={handleShare} disabled={sharing} aria-label="Share this slide" sx={controlSx}>
-                {sharing ? <CircularProgress size={18} color="inherit" /> : <IosShareIcon fontSize="small" />}
-              </IconButton>
+              {scene.share && (
+                <IconButton onClick={handleShare} disabled={sharing} aria-label="Share this slide" sx={controlSx}>
+                  {sharing ? <CircularProgress size={18} color="inherit" /> : <IosShareIcon fontSize="small" />}
+                </IconButton>
+              )}
               <IconButton
                 onClick={toggleFullscreen}
                 aria-label="Toggle full screen"
@@ -265,34 +263,11 @@ export function StoryPlayer({ scenes, label, footer, aside, finale, onClose }: P
               </IconButton>
             </Box>
           </Box>
-          {index === scenes.length - 1 && (
-            <Reveal
-              delay={FINALE_BUTTONS_DELAY}
-              sx={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                bottom: `calc(env(safe-area-inset-bottom) + ${u(6)})`,
-                display: 'flex',
-                justifyContent: 'center',
-                gap: 1,
-              }}
-            >
-              <Button size="small" variant="contained" onClick={finale.onReplay}>
-                Watch again
-              </Button>
-              {finale.other && (
-                <Button size="small" variant="contained" color="secondary" onClick={finale.other.onOpen}>
-                  {finale.other.name}&apos;s Wrapped
-                </Button>
-              )}
-            </Reveal>
-          )}
           <Box
             role="status"
             sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)' }}
           >
-            {`${index + 1} of ${scenes.length}: ${scene.share.kicker} ${scene.share.headline ?? ''}. ${scene.share.summary}`}
+            {`${index + 1} of ${scenes.length}${scene.share ? `: ${scene.share.kicker} ${scene.share.headline ?? ''}. ${scene.share.summary}` : ''}`}
           </Box>
         </Box>
 

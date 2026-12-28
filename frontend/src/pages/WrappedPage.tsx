@@ -8,7 +8,9 @@ import { useAuth } from '../auth/useAuth'
 import { Backdrop } from '../components/wrapped/Backdrop'
 import { buildScenes } from '../components/wrapped/buildScenes'
 import { MemberSwitcher } from '../components/wrapped/MemberSwitcher'
-import { createStory } from '../components/wrapped/story'
+import { saveStoryPdf } from '../components/wrapped/saveStoryPdf'
+import { ClosingScene } from '../components/wrapped/scenes/ClosingScene'
+import { createStory, type StoryScene } from '../components/wrapped/story'
 import { StoryPlayer } from '../components/wrapped/StoryPlayer'
 import { UnratedGate } from '../components/wrapped/UnratedGate'
 import { useAsync } from '../hooks/useAsync'
@@ -63,7 +65,6 @@ export function WrappedPage() {
   const showMember = (id: string) => setSearchParams({ member: id }, { replace: true })
 
   const people = data ? data.club.members.map((m) => data.story.person(m.memberId)) : []
-  const other = people.find((person) => person.id !== memberId)
   const scenes = useMemo(() => (data ? buildScenes(data.story) : []), [data])
 
   if (error) {
@@ -103,18 +104,31 @@ export function WrappedPage() {
     return <UnratedGate story={story} onStart={() => setStartedFor(storyKey)} onClose={close} />
   }
 
+  const label = `${story.me.firstName}'s ${year} Wrapped`
+  const closing: StoryScene = {
+    id: 'closing',
+    duration: null,
+    entrance: 'fade',
+    colors: [story.me.color, '#7c5cff'],
+    content: (
+      <ClosingScene
+        story={story}
+        others={people.filter((person) => person.id !== memberId)}
+        onReplay={() => setRun((r) => r + 1)}
+        onSave={(onProgress) => saveStoryPdf(scenes, label, onProgress)}
+        onOpen={showMember}
+      />
+    ),
+  }
+
   return (
     <StoryPlayer
       key={`${storyKey}-${run}`}
-      scenes={scenes}
-      label={`${story.me.firstName}'s ${year} Wrapped`}
+      scenes={[...scenes, closing]}
+      label={label}
       footer={`${story.clubName} · ${year}`}
       aside={<MemberSwitcher people={people} selectedId={memberId} onSelect={showMember} />}
       onClose={close}
-      finale={{
-        onReplay: () => setRun((r) => r + 1),
-        other: other && { name: other.firstName, onOpen: () => showMember(other.id) },
-      }}
     />
   )
 }

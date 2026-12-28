@@ -101,6 +101,29 @@ class WrappedCalculatorTest {
     }
 
     @Test
+    fun `a genre leans to whoever picks more than their share of it`() {
+        val mine = List(3) { movie(genres = listOf("Drama", "Fantasy")) } + movie(genres = listOf("Horror"))
+        val theirs = List(3) { movie(chosenBy = friend, genres = listOf("Drama")) } +
+            List(9) { movie(chosenBy = friend, genres = listOf("Fantasy", "Horror")) }
+
+        val genres = calculate((mine + theirs).map { pick(it, me to (0 to 0)) }).taste!!.genres.associateBy { it.label }
+
+        assertEquals(me, genres.getValue("Drama").leaningMemberId)
+        assertEquals(1.0 / 3, genres.getValue("Drama").lean, 1e-9)
+        assertEquals(0.0, genres.getValue("Fantasy").lean, 1e-9)
+        assertEquals(friend, genres.getValue("Horror").leaningMemberId)
+        assertEquals(0.6, genres.getValue("Horror").lean, 1e-9)
+    }
+
+    @Test
+    fun `every genre is fully the member's own when nobody else picked anything`() {
+        val taste = calculate(listOf(pick(movie(genres = listOf("Drama")), me to (0 to 0)))).taste!!
+
+        assertEquals(me, taste.genres.single().leaningMemberId)
+        assertEquals(1.0, taste.genres.single().lean)
+    }
+
+    @Test
     fun `head versus heart picks the widest gap between the member's own two ratings`() {
         val torn = movie()
         val stats = calculate(listOf(pick(movie(), me to (0 to 1)), pick(torn, me to (0 to 4)), pick(movie(), me to (2 to 4))))
@@ -211,8 +234,7 @@ class WrappedCalculatorTest {
         val moods = stats.moods!!
         assertEquals(listOf(1, 2, 3, 4), moods.months.map { it.month })
         assertEquals(0.0, moods.months.first().averageScore)
-        assertEquals(2, moods.likedStreak)
-        assertEquals(firstLiked.id to lastLiked.id, moods.streakStartId to moods.streakEndId)
+        assertEquals(listOf(firstLiked.id, lastLiked.id), moods.streakMovieIds)
     }
 
     @Test
@@ -307,7 +329,7 @@ class WrappedCalculatorTest {
 
         val stats = calculate(movies.map { pick(it, me to (0 to 0)) }, ranking = ranking)
 
-        assertEquals(movies.reversed().take(5).map { it.id }, stats.topMovieIds)
+        assertEquals(movies.reversed().take(5).map { it.id }, stats.top.map { it.movieId })
     }
 
     @Test
@@ -316,8 +338,34 @@ class WrappedCalculatorTest {
         val ranking = movies.map { it.globalMovieId }
         val picks = movies.map { pick(it, me to (0 to 0)) }
 
-        assertEquals(movies.reversed().take(5).map { it.id }, calculate(picks, ranking = ranking).bottomMovieIds)
-        assertEquals(emptyList(), calculate(picks.take(9), ranking = ranking).bottomMovieIds)
+        assertEquals(movies.reversed().take(5).map { it.id }, calculate(picks, ranking = ranking).bottom.map { it.movieId })
+        assertEquals(emptyList(), calculate(picks.take(9), ranking = ranking).bottom.map { it.movieId })
+    }
+
+    @Test
+    fun `movies the member never placed stay out of the top and the bottom`() {
+        val movies = List(12) { movie() }
+        val ranking = movies.map { it.globalMovieId }
+        val picks = movies.map { pick(it, me to (0 to 0)) }
+
+        val few = calculate(picks, ranking = ranking, placed = ranking.take(3))
+        assertEquals(movies.take(3).map { it.id }, few.top.map { it.movieId })
+        assertEquals(emptyList(), few.bottom.map { it.movieId })
+
+        val enough = calculate(picks, ranking = ranking, placed = ranking.take(10))
+        assertEquals(movies.subList(5, 10).reversed().map { it.id }, enough.bottom.map { it.movieId })
+        assertEquals(10, enough.placedMovieCount)
+    }
+
+    @Test
+    fun `top and bottom movies come with this member's own ratings`() {
+        val movies = List(10) { movie() }
+        val picks = movies.mapIndexed { index, movie -> pick(movie, friend to (2 to 2), me to (index / 2 to index / 2)) }
+
+        val stats = calculate(picks, ranking = movies.map { it.globalMovieId })
+
+        assertEquals(listOf(0, 0, 1, 1, 2).map { quality[it].id to sentiment[it].id }, stats.top.map { it.optionIds() })
+        assertEquals(listOf(4, 4, 3, 3, 2).map { quality[it].id to sentiment[it].id }, stats.bottom.map { it.optionIds() })
     }
 
     @Test
@@ -331,7 +379,7 @@ class WrappedCalculatorTest {
         }
         val stats = calculate(picks)
         val referenced = stats.splits.map { it.movieId } + stats.director!!.movieIds + stats.era!!.milestoneIds +
-            stats.perfectMatchIds + stats.topMovieIds +
+            stats.perfectMatchIds + stats.top.map { it.movieId } +
             listOfNotNull(
                 stats.totals.longestMovieId,
                 stats.totals.shortestMovieId,
@@ -350,7 +398,15 @@ class WrappedCalculatorTest {
         member: Uuid = me,
         companions: List<Uuid> = listOf(friend),
         ranking: List<Uuid> = emptyList(),
-    ) = calculator(listOf(meeting(LocalDate(2026, 1, 3), *picks.toTypedArray())), emptyList(), member, companions, ranking).calculate()
+        placed: List<Uuid> = ranking,
+    ) = calculator(
+        listOf(meeting(LocalDate(2026, 1, 3), *picks.toTypedArray())),
+        emptyList(),
+        member,
+        companions,
+        ranking,
+        placed,
+    ).calculate()
 
     private fun calculator(
         year: List<MeetingWithPicks>,
@@ -358,7 +414,8 @@ class WrappedCalculatorTest {
         member: Uuid = me,
         companions: List<Uuid> = listOf(friend),
         ranking: List<Uuid> = emptyList(),
-    ) = WrappedCalculator(member, companions, scales, year, earlier, ranking)
+        placed: List<Uuid> = ranking,
+    ) = WrappedCalculator(member, companions, scales, year, earlier, ranking, placed)
 
     private fun meeting(date: LocalDate, vararg picks: MeetingMoviePick) =
         MeetingWithPicks(Uuid.random(), Uuid.random(), date, movies = picks.toList(), episodes = emptyList())
@@ -375,6 +432,8 @@ class WrappedCalculatorTest {
             )
         },
     )
+
+    private fun WrappedStats.OwnRating.optionIds() = review.qualityOptionId to review.sentimentOptionId
 
     private fun options(count: Int): List<RatingOptionRow> {
         val scaleId = Uuid.random()

@@ -1,9 +1,9 @@
 import { canvasToPng, drawPoster, loadCorsImage, loadPoster } from '../../utils/canvas'
 import { CRACK } from './crack'
+import { WALL_YEAR, wallHeader, wallRows } from './posterGrid'
 import { sizeBlock } from './shareBlocks'
 import { peopleOf, posterUrlsOf, type ShareCard } from './shareCard'
 import { body, display, HEIGHT, INNER, SharePen, WIDTH, type Images } from './sharePen'
-import type { StoryPerson } from './story'
 import { posterAt } from './units'
 
 /** Clear of the bars Instagram lays over the top and bottom of a Story. */
@@ -11,11 +11,16 @@ const TOP = 220
 const BOTTOM = 1720
 const MIN_GAP = 56
 const MAX_GAP = 110
-/** The strip across the middle of a collage that holds the headline. */
-const COLLAGE_BAND = 640
+/** The opening slide's tilt. */
+const COLLAGE_TILT = (-9 * Math.PI) / 180
+const COLLAGE_GAP = 14
 
 /** Draws one scene as a 1080x1920 PNG (Instagram Stories' 9:16). */
 export async function renderShareCard(card: ShareCard, colors: [string, string]): Promise<Blob> {
+  return canvasToPng(await drawShareCard(card, colors))
+}
+
+export async function drawShareCard(card: ShareCard, colors: [string, string]): Promise<HTMLCanvasElement> {
   const canvas = document.createElement('canvas')
   canvas.width = WIDTH
   canvas.height = HEIGHT
@@ -25,7 +30,7 @@ export async function renderShareCard(card: ShareCard, colors: [string, string])
   const [images, collage] = await Promise.all([
     loadImages(card),
     Promise.all(
-      (card.backdrop?.kind === 'collage' ? card.backdrop.posterUrls : []).map((url) =>
+      (card.backdrop && 'posterUrls' in card.backdrop ? card.backdrop.posterUrls : []).map((url) =>
         loadPoster(posterAt(url, 185)).catch(() => null),
       ),
     ),
@@ -34,15 +39,17 @@ export async function renderShareCard(card: ShareCard, colors: [string, string])
   const pen = new SharePen(ctx, images)
   drawBackground(ctx, colors)
 
+  const loaded = collage.filter((image) => image !== null)
   if (card.backdrop?.kind === 'collage') {
-    const loaded = collage.filter((image) => image !== null)
-    drawCollage(pen, card, card.backdrop.person, loaded)
+    drawCollage(pen, card.headline ?? '', loaded)
+  } else if (card.backdrop?.kind === 'wall') {
+    drawWall(pen, card.headline ?? '', loaded)
   } else {
     if (card.backdrop?.kind === 'crack') drawCrack(ctx)
     if (card.backdrop?.kind === 'circles') drawCircles(ctx, card.backdrop.colors)
     drawStack(pen, card)
   }
-  return canvasToPng(canvas)
+  return canvas
 }
 
 /** A missing image must not cost the member the whole picture, so it is null and the pen draws a stand-in. */
@@ -111,7 +118,7 @@ function drawCircles(ctx: CanvasRenderingContext2D, colors: [string, string]) {
 
 /** Kicker and headline. The headline takes a second line when it contains a line break, or when one line would make it
  * small. */
-function drawTitle(pen: SharePen, card: ShareCard, top: number, largest: number): number {
+function drawTitle(pen: SharePen, card: ShareCard, top: number): number {
   const kickerFont = body(44, 500)
   const y = pen.lines(pen.wrap(card.kicker, kickerFont, INNER), WIDTH / 2, top, kickerFont, 58) + 16
   if (card.headline === null) return y
@@ -120,7 +127,7 @@ function drawTitle(pen: SharePen, card: ShareCard, top: number, largest: number)
     { maxLines: 1, smallest: 115 },
     { maxLines: 2, smallest: 60 },
   ]) {
-    for (let size = largest; size >= smallest; size -= 5) {
+    for (let size = 170; size >= smallest; size -= 5) {
       const lines = pen.wrap(text, display(size), INNER)
       const fits = lines.length <= maxLines && lines.every((line) => pen.width(line, display(size)) <= INNER)
       if (fits) return pen.lines(lines, WIDTH / 2, y, display(size), size * 1.18)
@@ -132,7 +139,7 @@ function drawTitle(pen: SharePen, card: ShareCard, top: number, largest: number)
 /** The headline, then the blocks. Blocks that can grow share the room that is left, and what remains after that goes
  * between them. */
 function drawStack(pen: SharePen, card: ShareCard) {
-  const top = drawTitle(pen, card, TOP, 170) + 50
+  const top = drawTitle(pen, card, TOP) + 50
   const blocks = card.blocks.map((block) => sizeBlock(pen, block))
   const room = BOTTOM - top
   const needed = blocks.reduce((sum, block) => sum + block.minHeight, 0) + MIN_GAP * (blocks.length - 1)
@@ -155,38 +162,74 @@ function drawStack(pen: SharePen, card: ShareCard) {
   })
 }
 
-/** Every poster of the year, in rows above and below the headline. */
-function drawCollage(pen: SharePen, card: ShareCard, person: StoryPerson, posters: HTMLImageElement[]) {
-  const space = HEIGHT - COLLAGE_BAND
-  const rows = collageRows(posters.length, space)
-  const above = Math.ceil(rows / 2)
-  const rowHeight = space / rows
-  let next = 0
-  for (let row = 0; row < rows; row++) {
-    const inRow = Math.ceil((posters.length - next) / (rows - row))
-    const width = WIDTH / inRow
-    const top = row * rowHeight + (row >= above ? COLLAGE_BAND : 0)
-    for (let column = 0; column < inRow; column++) {
-      drawPoster(pen.ctx, posters[next++], column * width + 4, top + 4, width - 8, rowHeight - 8, 10)
+/** The opening slide's tilted wall, dimmed behind the headline. */
+function drawCollage(pen: SharePen, headline: string, posters: HTMLImageElement[]) {
+  const { ctx } = pen
+  const { cells, width } = collageCells(posters.length)
+  pen.scoped(() => {
+    ctx.translate(WIDTH / 2, HEIGHT / 2)
+    ctx.rotate(COLLAGE_TILT)
+    ctx.globalAlpha = 0.45
+    if (posters.length > 0) {
+      cells.forEach(({ x, y }, index) =>
+        drawPoster(
+          ctx,
+          posters[index % posters.length],
+          x - width / 2,
+          y - width * 0.75,
+          width,
+          width * 1.5,
+          width / 12,
+        ),
+      )
     }
-  }
-
-  const center = above * rowHeight + COLLAGE_BAND / 2
-  pen.person(person, WIDTH / 2, center - 158, 125)
-  drawTitle(pen, card, center + 2, 200)
+  })
+  pen.scoped(() => {
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.85)'
+    ctx.shadowBlur = 90
+    pen.middleText(headline, WIDTH / 2, HEIGHT / 2, display(302), '#ffffff', 'center')
+  })
 }
 
-/** The number of rows that leaves the posters closest to their own 2:3 shape. */
-function collageRows(count: number, space: number): number {
-  let best = 1
-  let bestError = Infinity
-  for (let rows = 1; rows <= count; rows++) {
-    const aspect = WIDTH / (count / rows) / (space / rows)
-    const error = Math.abs(Math.log(aspect / (2 / 3)))
-    if (error < bestError) {
-      best = rows
-      bestError = error
-    }
+/** The wall slide: edge to edge, in watching order, down to the bottom of the image. */
+function drawWall(pen: SharePen, headline: string, posters: HTMLImageElement[]) {
+  const yearSize = (WALL_YEAR * WIDTH) / 100
+  const { rows, height } = wallRows(posters, (HEIGHT - wallHeader(yearSize)) / WIDTH)
+  let end = HEIGHT / WIDTH - height
+  pen.middleText(headline, WIDTH / 2, (end * WIDTH) / 2, display(yearSize), '#ffffff', 'center')
+  for (const row of rows) {
+    // Whole pixels, so that no seams show between posters.
+    const top = Math.round(end * WIDTH)
+    end += row.height
+    const bottom = Math.round(end * WIDTH)
+    const edge = (column: number) => Math.round((column * WIDTH) / row.items.length)
+    row.items.forEach((poster, column) =>
+      drawPoster(pen.ctx, poster, edge(column), top, edge(column + 1) - edge(column), bottom - top, 0),
+    )
   }
-  return best
+}
+
+/** The centres of a staggered grid that covers the tilted image. The ones in plain view come first, and there are at
+ * least [count] of them, so every poster is seen before any repeats at the edges. */
+function collageCells(count: number): { cells: { x: number; y: number }[]; width: number } {
+  const reach = Math.hypot(WIDTH, HEIGHT) / 2
+  for (let width = 270; ; width -= 3) {
+    const stepX = width + COLLAGE_GAP
+    const stepY = width * 1.5 + COLLAGE_GAP
+    const columns = Math.ceil(reach / stepX)
+    const rows = Math.ceil(reach / stepY) + 1
+    const visible: { x: number; y: number }[] = []
+    const cut: { x: number; y: number }[] = []
+    for (let row = -rows; row <= rows; row++) {
+      for (let column = -columns; column <= columns; column++) {
+        const x = column * stepX
+        const y = (row + (column % 2 === 0 ? 0 : 0.5)) * stepY
+        const screenX = x * Math.cos(COLLAGE_TILT) - y * Math.sin(COLLAGE_TILT)
+        const screenY = x * Math.sin(COLLAGE_TILT) + y * Math.cos(COLLAGE_TILT)
+        const isVisible = Math.abs(screenX) < WIDTH / 2 - width / 4 && Math.abs(screenY) < HEIGHT / 2 - width / 4
+        ;(isVisible ? visible : cut).push({ x, y })
+      }
+    }
+    if (visible.length >= count || width <= 60) return { cells: [...visible, ...cut], width }
+  }
 }

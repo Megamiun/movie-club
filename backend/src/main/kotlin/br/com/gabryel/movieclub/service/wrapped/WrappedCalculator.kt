@@ -41,7 +41,8 @@ private const val NOTABLE_GAP = 0.4
 private const val ROUNDING_TOLERANCE = 1e-9
 
 /** Works out [memberId]'s year. A movie counts as watched once that member has rated it. [companionIds] are the club's
- * other members, [rankedGlobalIds] the member's own ranking, best first. */
+ * other members, [rankedGlobalIds] the member's own ranking, best first.
+ * [placedGlobalIds] are the part of it they ordered by hand, without the estimated rest. */
 class WrappedCalculator(
     private val memberId: Uuid,
     private val companionIds: List<Uuid>,
@@ -49,6 +50,7 @@ class WrappedCalculator(
     private val yearMeetings: List<MeetingWithPicks>,
     earlierMeetings: List<MeetingWithPicks>,
     private val rankedGlobalIds: List<Uuid>,
+    private val placedGlobalIds: List<Uuid>,
 ) {
     private val quality = RatingScores(scales.find { it.type == QUALITY })
     private val sentiment = RatingScores(scales.find { it.type == SENTIMENT })
@@ -69,10 +71,10 @@ class WrappedCalculator(
         val headVsHeart = headVsHeart()
         val splits = splits()
         val matches = perfectMatches()
-        val ranked = rankedMovies()
-        val top = ranked.take(RANKING_SIZE)
-        // Skipped when the year is too short to have a bottom that isn't also its top.
-        val bottom = if (ranked.size >= RANKING_SIZE * 2) ranked.takeLast(RANKING_SIZE).reversed() else emptyList()
+        val placed = placedMovies()
+        val top = placed.take(RANKING_SIZE)
+        // Skipped when too few are placed to have a bottom that isn't also the top.
+        val bottom = if (placed.size >= RANKING_SIZE * 2) placed.takeLast(RANKING_SIZE).reversed() else emptyList()
         val moods = moods()
         val era = era()
         val championed = championed()
@@ -87,8 +89,6 @@ class WrappedCalculator(
                 listOfNotNull(
                     totals.longestMovieId,
                     totals.shortestMovieId,
-                    moods?.streakStartId,
-                    moods?.streakEndId,
                     headVsHeart?.movieId,
                     championed?.movieId,
                     dismissed?.movieId,
@@ -96,12 +96,12 @@ class WrappedCalculator(
                     flop?.first?.movie?.id,
                 ),
             )
+            addAll(moods?.streakMovieIds.orEmpty())
             addAll(era?.milestoneIds.orEmpty())
             addAll(director?.movieIds.orEmpty())
             addAll(splits.map { it.movieId })
             addAll(matches)
-            addAll(top)
-            addAll(bottom)
+            addAll((top + bottom).map { it.movieId })
         }
 
         return WrappedStats(
@@ -124,8 +124,9 @@ class WrappedCalculator(
             splits = splits,
             perfectMatchIds = matches,
             personality = personality(),
-            topMovieIds = top,
-            bottomMovieIds = bottom,
+            placedMovieCount = placed.size,
+            top = top,
+            bottom = bottom,
         )
     }
 
@@ -165,8 +166,7 @@ class WrappedCalculator(
             .map { (month, picks) -> WrappedStats.MonthMood(month, picks.size, averageScore(picks)) }
             .sortedBy { it.month }
         if (months.size < MIN_MOOD_MONTHS) return null
-        val streak = longestLikedStreak()
-        return WrappedStats.Moods(months, streak.size, streak.firstOrNull()?.movie?.id, streak.lastOrNull()?.movie?.id)
+        return WrappedStats.Moods(months, longestLikedStreak().map { it.movie.id })
     }
 
     private fun longestLikedStreak(): List<MeetingMoviePick> {
@@ -273,11 +273,25 @@ class WrappedCalculator(
             .map { it.key }
         return WrappedStats.Taste(
             pickCount = own.size,
-            genres = ownGenres.take(MAX_GENRES),
-            signatureGenre = signature,
+            genres = ownGenres.take(MAX_GENRES).map { withLean(it) },
+            signatureGenre = signature?.let { withLean(it) },
             lovedGenre = rankedGenres.firstOrNull(),
             leastLovedGenre = rankedGenres.lastOrNull().takeIf { rankedGenres.size > 1 },
         )
+    }
+
+    private fun withLean(genre: WrappedStats.LabelCount): WrappedStats.GenreCount {
+        val picksByMember = watched.groupingBy { it.movie.chosenById }.eachCount()
+        val genrePicks = watched.filter { genre.label in it.movie.genre.orEmpty() }
+        val (leaningId, lean) = genrePicks
+            .groupingBy { it.movie.chosenById }
+            .eachCount()
+            .mapValues { (id, count) ->
+                val expected = picksByMember.getValue(id).shareOf(watched)
+                if (expected == 1.0) 1.0 else ((count.shareOf(genrePicks) - expected) / (1 - expected)).coerceAtLeast(0.0)
+            }
+            .maxBy { it.value }
+        return WrappedStats.GenreCount(genre.label, genre.count, leaningId, lean)
     }
 
     private fun headVsHeart(): WrappedStats.OwnRating? = watched
@@ -369,9 +383,9 @@ class WrappedCalculator(
         return WrappedStats.Personality(type, high, middle, low)
     }
 
-    private fun rankedMovies(): List<Uuid> {
-        val pickIdByGlobalId = watched.associate { it.movie.globalMovieId to it.movie.id }
-        return rankedGlobalIds.mapNotNull { pickIdByGlobalId[it] }
+    private fun placedMovies(): List<WrappedStats.OwnRating> {
+        val pickByGlobalId = watched.associateBy { it.movie.globalMovieId }
+        return placedGlobalIds.mapNotNull { pickByGlobalId[it]?.toOwnRating() }
     }
 
     private fun countLabels(movies: List<MovieRow>, values: (MovieRow) -> List<String>?): List<WrappedStats.LabelCount> = movies

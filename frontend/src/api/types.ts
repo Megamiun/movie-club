@@ -414,6 +414,12 @@ export interface LabelCount {
   count: number
 }
 
+export interface GenreCount extends LabelCount {
+  leaningMemberId: string
+  /** 0 when that member picked no more than their share of the genre, 1 when they picked all of it. */
+  lean: number
+}
+
 export interface OptionCount {
   optionId: string
   count: number
@@ -456,9 +462,8 @@ export interface WrappedStats {
   ratingHabits: { quality: OptionCount[]; sentiment: OptionCount[] }
   moods?: {
     months: { month: number; movieCount: number; averageScore: number }[]
-    likedStreak: number
-    streakStartId?: string
-    streakEndId?: string
+    /** The longest run of liked movies, in the order they were watched. */
+    streakMovieIds: string[]
   }
   /** `milestoneIds` split the picks into quarters by release year, oldest first: five of them, or fewer with few picks. */
   era?: { averageYear: number; decades: LabelCount[]; milestoneIds: string[] }
@@ -466,8 +471,8 @@ export interface WrappedStats {
   director?: { name: string; movieIds: string[] }
   taste?: {
     pickCount: number
-    genres: LabelCount[]
-    signatureGenre?: LabelCount
+    genres: GenreCount[]
+    signatureGenre?: GenreCount
     lovedGenre?: string
     leastLovedGenre?: string
   }
@@ -480,7 +485,9 @@ export interface WrappedStats {
   splits: WrappedSplit[]
   perfectMatchIds: string[]
   personality?: { type: PersonalityType; high: number; middle: number; low: number }
-  topMovieIds: string[]
+  /** How many of the year's movies the member placed in their ranking by hand. Only those can be in the lists below. */
+  placedMovieCount: number
+  top: WrappedOwnRating[]
   /** Worst first. */
-  bottomMovieIds: string[]
+  bottom: WrappedOwnRating[]
 }

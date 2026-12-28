@@ -7,8 +7,12 @@ import { Reveal } from '../Reveal'
 import type { Story } from '../story'
 import { DISPLAY_FONT, posterAt, u } from '../units'
 
-const COLUMNS = 6
-const ROWS = 5
+/** Every poster passes by in these. The tilt hides most of the column on either side of them, so those two only repeat
+ * posters. */
+const INNER_COLUMNS = 5
+/** Enough to cover the tallest phones without a gap when the wall loops. */
+const MIN_ROWS = 10
+const SECONDS_PER_ROW = 6
 const DIM_DELAY = 1.3
 
 const scroll = keyframes`
@@ -16,14 +20,23 @@ const scroll = keyframes`
   to { transform: translateY(-50%); }
 `
 
+/** The outer columns run half the wall ahead, so a repeat stays far from the original. */
+function posterSlot(column: number, row: number, rows: number): number {
+  if (column === 0) return (row + Math.floor(rows / 2)) * INNER_COLUMNS + 3
+  if (column > INNER_COLUMNS) return (row + Math.floor(rows / 2)) * INNER_COLUMNS + 1
+  return row * INNER_COLUMNS + column - 1
+}
+
 function PosterColumn({ urls, reverse }: { urls: string[]; reverse: boolean }) {
   return (
     <Box
       sx={{
         flex: 1,
+        // The loop moves by half the column, so the column has to be as tall as its posters.
+        alignSelf: 'flex-start',
         display: 'flex',
         flexDirection: 'column',
-        animation: `${scroll} 40s linear infinite ${reverse ? 'reverse' : 'normal'}`,
+        animation: `${scroll} ${urls.length * SECONDS_PER_ROW}s linear infinite ${reverse ? 'reverse' : 'normal'}`,
         '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
       }}
     >
@@ -44,8 +57,9 @@ function PosterColumn({ urls, reverse }: { urls: string[]; reverse: boolean }) {
 
 export function OpeningScene({ story }: { story: Story }) {
   const { posterUrls } = story.stats
-  const columns = Array.from({ length: COLUMNS }, (_, column) =>
-    Array.from({ length: ROWS }, (_, row) => posterUrls[(column + row * COLUMNS) % posterUrls.length]),
+  const rows = Math.max(MIN_ROWS, Math.ceil(posterUrls.length / INNER_COLUMNS))
+  const columns = Array.from({ length: INNER_COLUMNS + 2 }, (_, column) =>
+    Array.from({ length: rows }, (_, row) => posterUrls[posterSlot(column, row, rows) % posterUrls.length]),
   )
 
   return (
@@ -82,10 +96,7 @@ export function OpeningScene({ story }: { story: Story }) {
         >
           <Portrait person={story.me} size={44} />
         </MotionBox>
-        <Reveal delay={DIM_DELAY + 0.8} sx={{ mt: u(9), fontSize: u(5.5), fontWeight: 600 }}>
-          {story.me.firstName}&apos;s year in {story.clubName}
-        </Reveal>
-        <Reveal delay={DIM_DELAY + 1} sx={{ fontFamily: DISPLAY_FONT, fontSize: u(42), lineHeight: 1.1 }}>
+        <Reveal delay={DIM_DELAY + 1} sx={{ mt: u(6), fontFamily: DISPLAY_FONT, fontSize: u(28), lineHeight: 1.1 }}>
           <CountUp from={story.year - 60} to={story.year} delay={DIM_DELAY + 1} duration={1.6} />
         </Reveal>
       </Box>

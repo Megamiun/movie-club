@@ -1,8 +1,10 @@
 import { contrastTextColor } from '../../utils/color'
+import type { ColoredGenre } from './genreColor'
 import { stopLabel, stopY, TIMELINE, timelineHeight } from './eraTimeline'
 import { MOOD_WIDTH, moodLine } from './moodLine'
 import { BADGE_STEP, body, CENTER, display, INNER, SOFT, WIDTH, type SharePen } from './sharePen'
 import { picture as sizedPicture, type BlockOf, type SizedBlock } from './sizedBlock'
+import { STREAK, streakRows } from './posterGrid'
 import { monthName } from './units'
 
 /** Pixels in one of the stage units the slides are laid out in. */
@@ -50,11 +52,15 @@ export function moodBlock(pen: SharePen, { moods, color }: BlockOf<'mood'>): Siz
       ctx.lineCap = 'round'
       ctx.stroke(new Path2D(path))
       for (const point of points) {
-        const isEdge = point === best || point === worst
-        ctx.fillStyle = point === best ? '#ffffff' : color
+        ctx.fillStyle = point === worst ? '#ffffff' : color
         ctx.beginPath()
-        ctx.arc(point.x, point.y, isEdge ? 2.6 : 1.3, 0, Math.PI * 2)
+        ctx.arc(point.x, point.y, point === best ? 3.4 : point === worst ? 2.4 : 1.3, 0, Math.PI * 2)
         ctx.fill()
+        if (point === best) {
+          ctx.strokeStyle = '#ffffff'
+          ctx.lineWidth = 1
+          ctx.stroke()
+        }
       }
     })
     for (let month = 1; month <= 12; month++) {
@@ -66,21 +72,24 @@ export function moodBlock(pen: SharePen, { moods, color }: BlockOf<'mood'>): Siz
 }
 
 export function streakBlock(pen: SharePen, { streak }: BlockOf<'streak'>): SizedBlock {
-  const width = 240
-  return picture(pen, width * 1.5, () => {
-    pen.poster(streak.start, -INNER / 2, 0, width)
-    pen.poster(streak.end, INNER / 2 - width, 0, width)
-    const lead = pen.wrap(streak.lead, body(38, 500), 370)
-    const text = pen.wrap(streak.text, body(54, 800), 370)
-    const top = (width * 1.5 - lead.length * 50 - text.length * 68) / 2
-    const y = pen.lines(lead, 0, top, body(38, 500), 50, SOFT)
-    pen.lines(text, 0, y + 4, body(54, 800), 68)
+  const { rows, posterWidth, height } = streakRows(streak.movies)
+  const width = posterWidth * UNIT
+  const gap = STREAK.gap * UNIT
+  const title = 140
+  return picture(pen, title + height * UNIT, () => {
+    pen.text(streak.lead, 0, 0, body(38, 500), { color: SOFT })
+    pen.text(streak.text, 0, 48, body(54, 800))
+    rows.forEach((row, index) => {
+      const left = -(row.length * width + (row.length - 1) * gap) / 2
+      row.forEach((movie, column) =>
+        pen.poster(movie, left + column * (width + gap), title + index * (width * 1.5 + gap), width),
+      )
+    })
   })
 }
 
 /** The signature genre on top, the member's other favourites below it. */
-export function bubblesBlock(pen: SharePen, { genres, signature, color }: BlockOf<'bubbles'>): SizedBlock {
-  const others = genres.filter((genre) => genre.label !== signature.label)
+export function bubblesBlock(pen: SharePen, { signature, others }: BlockOf<'bubbles'>): SizedBlock {
   const max = Math.max(1, ...others.map((genre) => genre.count))
   const size = (count: number) => 150 + 145 * Math.sqrt(count / max)
   const rows = [others.slice(0, 3), others.slice(3)].filter((row) => row.length > 0)
@@ -89,9 +98,7 @@ export function bubblesBlock(pen: SharePen, { genres, signature, color }: BlockO
   const gap = 24
   const height = main + rowHeights.reduce((sum, row) => sum + row + gap, 0)
 
-  const bubble = (label: string, count: number, x: number, y: number, diameter: number, fill: string) => {
-    const text = fill === color ? contrastTextColor(color) : '#ffffff'
-    const name = label === 'Science Fiction' ? 'Sci-Fi' : label
+  const bubble = ({ name, count, fill, text }: ColoredGenre, x: number, y: number, diameter: number) => {
     const labelSize = Math.min(
       diameter * 0.13,
       (diameter * 0.13 * diameter * 0.8) / pen.width(name, body(diameter * 0.13, 700)),
@@ -102,7 +109,7 @@ export function bubblesBlock(pen: SharePen, { genres, signature, color }: BlockO
   }
 
   return picture(pen, height, () => {
-    bubble(signature.label, signature.count, 0, main / 2, main, color)
+    bubble(signature, 0, main / 2, main)
     let top = main + gap
     rows.forEach((row, index) => {
       const width = row.reduce((sum, genre) => sum + size(genre.count), 0) + gap * (row.length - 1)
@@ -110,7 +117,7 @@ export function bubblesBlock(pen: SharePen, { genres, signature, color }: BlockO
       for (const genre of row) {
         const diameter = size(genre.count)
         const y = top + rowHeights[index] / 2
-        bubble(genre.label, genre.count, x + diameter / 2, y, diameter, 'rgba(255, 255, 255, 0.18)')
+        bubble(genre, x + diameter / 2, y, diameter)
         x += diameter + gap
       }
       top += rowHeights[index] + gap

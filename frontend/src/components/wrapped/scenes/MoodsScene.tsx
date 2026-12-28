@@ -3,15 +3,20 @@ import { motion } from 'motion/react'
 import { MOOD_HEIGHT, MOOD_WIDTH, moodLine, type Moods } from '../moodLine'
 import { MotionBox } from '../MotionBox'
 import { Poster } from '../Poster'
+import { Reveal } from '../Reveal'
 import { SceneFrame } from '../SceneFrame'
+import { SOFT } from '../sharePen'
 import type { Story, StoryMovie } from '../story'
+import { STREAK, streakRows } from '../posterGrid'
 import { monthName, u } from '../units'
+
+const STREAK_DELAY = 2.8
+const STREAK_POUR = 2
 
 export interface MoodStreak {
   lead: string
   text: string
-  start: StoryMovie
-  end: StoryMovie
+  movies: StoryMovie[]
 }
 
 export function MoodsScene({ story, moods, streak }: { story: Story; moods: Moods; streak?: MoodStreak }) {
@@ -24,8 +29,8 @@ export function MoodsScene({ story, moods, streak }: { story: Story; moods: Mood
       headline={
         <Box sx={{ display: 'flex', width: u(86), overflowWrap: 'normal' }}>
           {[
-            { month: best.month, label: 'Happiest', color: '#fff' },
-            { month: worst.month, label: 'Unhappiest', color: story.me.color },
+            { month: worst.month, label: 'Unhappiest', color: SOFT },
+            { month: best.month, label: 'Happiest', color: story.me.color },
           ].map(({ month, label, color }) => (
             <Box key={label} sx={{ flex: 1 }}>
               <Box sx={{ color }}>{monthName(month)}</Box>
@@ -68,8 +73,10 @@ export function MoodsScene({ story, moods, streak }: { story: Story; moods: Mood
               key={point.month}
               cx={point.x}
               cy={point.y}
-              r={point === best || point === worst ? 2.6 : 1.3}
-              fill={point === best ? '#fff' : story.me.color}
+              r={point === best ? 3.4 : point === worst ? 2.4 : 1.3}
+              fill={point === worst ? '#fff' : story.me.color}
+              stroke="#fff"
+              strokeWidth={point === best ? 1 : 0}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.7 + (point.month / 12) * 2 }}
@@ -84,21 +91,51 @@ export function MoodsScene({ story, moods, streak }: { story: Story; moods: Mood
           ))}
         </Box>
       </Box>
-      {streak && (
-        <MotionBox
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 3.4, type: 'spring', damping: 18 }}
-          sx={{ display: 'flex', alignItems: 'center', gap: u(3.5) }}
-        >
-          <Poster movie={streak.start} width={19} />
-          <Box sx={{ fontSize: u(4), width: u(36), textWrap: 'balance' }}>
-            {streak.lead}
-            <Box sx={{ fontSize: u(5), fontWeight: 800 }}>{streak.text}</Box>
-          </Box>
-          <Poster movie={streak.end} width={19} />
-        </MotionBox>
-      )}
+      {streak && <Streak streak={streak} />}
     </SceneFrame>
+  )
+}
+
+function Streak({ streak }: { streak: MoodStreak }) {
+  const { rows, posterWidth } = streakRows(streak.movies)
+  const step = Math.min(0.15, STREAK_POUR / streak.movies.length)
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(STREAK.gap) }}>
+      <Reveal delay={STREAK_DELAY} sx={{ fontSize: u(4), mb: u(1.5) }}>
+        {streak.lead}
+        <Box sx={{ fontSize: u(5.4), fontWeight: 800 }}>{streak.text}</Box>
+      </Reveal>
+      {rows.map((row, index) => (
+        <Box key={row[0].id} sx={{ display: 'flex', gap: u(STREAK.gap) }}>
+          {row.map((movie, column) => (
+            <MotionBox
+              key={movie.id}
+              initial={{ opacity: 0, scale: 0.4 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{
+                delay: STREAK_DELAY + 0.3 + (rows.slice(0, index).flat().length + column) * step,
+                type: 'spring',
+                stiffness: 260,
+                damping: 18,
+              }}
+            >
+              <Poster
+                movie={movie}
+                width={posterWidth}
+                sx={{
+                  borderRadius: u(posterWidth / 11),
+                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.45)',
+                  p: u(0.4),
+                  fontSize: u(posterWidth / 6),
+                  overflow: 'hidden',
+                  ...(movie.posterUrl && { p: 0 }),
+                }}
+              />
+            </MotionBox>
+          ))}
+        </Box>
+      ))}
+    </Box>
   )
 }

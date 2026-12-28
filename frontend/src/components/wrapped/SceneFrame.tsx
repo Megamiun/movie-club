@@ -13,11 +13,14 @@ export function SceneFrame({
   kicker,
   headline,
   headlineSize = 14,
+  pictureOnTop = false,
   children,
 }: {
   kicker: ReactNode
   headline?: ReactNode
   headlineSize?: number
+  /** Lets the picture cover the kicker where they meet. */
+  pictureOnTop?: boolean
   children?: ReactNode
 }) {
   return (
@@ -38,7 +41,7 @@ export function SceneFrame({
         delay={0.15}
         sx={{
           position: 'relative',
-          zIndex: 1,
+          zIndex: pictureOnTop ? 0 : 1,
           fontSize: u(4.8),
           fontWeight: 600,
           opacity: 0.85,

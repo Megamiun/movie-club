@@ -59,15 +59,56 @@ export function drawPoster(
   ctx.restore()
 }
 
+/** The rating emojis on a poster's right edge. Sizes are relative to the badge's radius. */
+export const EMOJI_BADGE = { color: 'rgba(10, 10, 10, 0.85)', emojiSize: 1.05, spacing: 2.4 }
+
+/** Draws each emoji as a circular badge centred on the poster's right edge, half inside the poster and half over
+ * the border, starting half a badge-spacing below the top edge and stacking downward. Must run after `drawPoster` releases
+ * its clip, or the badge would be cut off. */
+export function drawEmojiBadges(
+  ctx: CanvasRenderingContext2D,
+  emojis: string[],
+  rightEdge: number,
+  top: number,
+  radius: number,
+) {
+  emojis.forEach((emoji, index) => {
+    const cy = top + radius * EMOJI_BADGE.spacing * (index + 0.5)
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(rightEdge, cy, radius, 0, Math.PI * 2)
+    ctx.fillStyle = EMOJI_BADGE.color
+    ctx.fill()
+    ctx.globalAlpha = 1
+    ctx.font = `${radius * EMOJI_BADGE.emojiSize}px system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(emoji, rightEdge, cy + radius * 0.05)
+    ctx.restore()
+  })
+}
+
 export function loadPoster(url: string): Promise<HTMLImageElement> {
   return loadCorsImage(toProxiedPosterUrl(url))
 }
 
 export function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {
+  return canvasToBlob(canvas, 'image/png')
+}
+
+export function canvasToJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
+  return canvasToBlob(canvas, 'image/jpeg')
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement, type: string): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob)
-      else reject(new Error('Failed to generate the image'))
-    }, 'image/png')
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob)
+        else reject(new Error('Failed to generate the image'))
+      },
+      type,
+      0.92,
+    )
   })
 }

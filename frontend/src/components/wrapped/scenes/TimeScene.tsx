@@ -25,6 +25,8 @@ export function TimeScene({ story }: { story: Story }) {
   const { totals, posterUrls } = story.stats
   const pour = pourSeconds(posterUrls.length)
   const landed = START + pour + FALL
+  /** Keeps both counters in step with the falling posters. */
+  const counting = { delay: START + FALL / 2, duration: pour, ease: 'linear' as const }
   const more = totals.previousMovieCount === undefined ? 0 : totals.movieCount - totals.previousMovieCount
 
   return (
@@ -33,7 +35,7 @@ export function TimeScene({ story }: { story: Story }) {
       headlineSize={totals.movieCount > 99 ? 20 : 24}
       headline={
         <Box component="span" sx={{ whiteSpace: 'nowrap', textShadow: '0 2px 24px rgba(0, 0, 0, 0.7)' }}>
-          <CountUp to={totals.movieCount} delay={START + FALL / 2} duration={pour} ease="linear" /> films
+          <CountUp to={totals.movieCount} {...counting} /> films
         </Box>
       }
     >
@@ -70,14 +72,14 @@ export function TimeScene({ story }: { story: Story }) {
         })}
       </Box>
       <Box>
-        <Reveal delay={landed} sx={{ fontFamily: DISPLAY_FONT, fontSize: u(11), lineHeight: 1.15 }}>
-          <CountUp to={Math.floor(totals.runtimeMinutes / 60)} delay={landed} /> HOURS
+        <Reveal delay={START} sx={{ fontFamily: DISPLAY_FONT, fontSize: u(11), lineHeight: 1.15 }}>
+          <CountUp to={Math.floor(totals.runtimeMinutes / 60)} {...counting} /> HOURS
         </Reveal>
-        <Reveal delay={landed + 0.4} sx={{ fontSize: u(4.8), fontWeight: 600 }}>
+        <Reveal delay={landed} sx={{ fontSize: u(4.8), fontWeight: 600 }}>
           {(totals.runtimeMinutes / 1440).toFixed(1)} days without a break
         </Reveal>
         {more !== 0 && (
-          <Reveal delay={landed + 0.9} sx={{ mt: u(3), fontSize: u(4.4), color: story.me.color, fontWeight: 700 }}>
+          <Reveal delay={landed + 0.5} sx={{ mt: u(3), fontSize: u(4.4), color: story.me.color, fontWeight: 700 }}>
             {Math.abs(more)} {more > 0 ? 'more' : 'fewer'} than in {story.year - 1}
           </Reveal>
         )}

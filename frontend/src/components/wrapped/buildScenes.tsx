@@ -1,5 +1,6 @@
 import type { OptionCount, PersonalityType, WrappedOwnRating, WrappedRating, WrappedSplit } from '../../api/types'
 import { countryName } from '../../utils/country'
+import { colorGenre } from './genreColor'
 import { moodLine } from './moodLine'
 import { CriticsScene } from './scenes/CriticsScene'
 import { DirectorScene } from './scenes/DirectorScene'
@@ -16,6 +17,8 @@ import { RatingsScene } from './scenes/RatingsScene'
 import { ReceptionScene } from './scenes/ReceptionScene'
 import { TasteScene } from './scenes/TasteScene'
 import { TimeScene } from './scenes/TimeScene'
+import { WallScene } from './scenes/WallScene'
+import { SOFT } from './sharePen'
 import { passportStamps } from './stamps'
 import type { ShareFilm } from './shareCard'
 import type { SceneDetail, Story, StoryMovie, StoryScene } from './story'
@@ -79,6 +82,7 @@ export function buildScenes(story: Story): StoryScene[] {
     story.option(rating.qualityOptionId),
     story.option(rating.sentimentOptionId),
   ]
+  const emojisOf = (rating: WrappedRating) => badges(rating).flatMap((option) => option?.emoji ?? [])
   const scenes: StoryScene[] = []
 
   scenes.push({
@@ -92,7 +96,7 @@ export function buildScenes(story: Story): StoryScene[] {
       headline: String(year),
       summary: `${plural(totals.movieCount, 'film')} watched`,
       blocks: [],
-      backdrop: { kind: 'collage', posterUrls: stats.posterUrls, person: me },
+      backdrop: { kind: 'collage', posterUrls: stats.posterUrls },
     },
   })
 
@@ -217,7 +221,7 @@ export function buildScenes(story: Story): StoryScene[] {
     const streak = streakOf(story)
     scenes.push({
       id: 'moods',
-      duration: 8500,
+      duration: 10000,
       entrance: 'wipe',
       colors: [me.color, BLUE],
       content: <MoodsScene story={story} moods={stats.moods} streak={streak} />,
@@ -231,13 +235,13 @@ export function buildScenes(story: Story): StoryScene[] {
       share: {
         kicker: 'My highs and lows at the movies',
         headline: null,
-        summary: `Happiest: ${monthName(best.month)}. Unhappiest: ${monthName(worst.month)}`,
+        summary: `Unhappiest: ${monthName(worst.month)}. Happiest: ${monthName(best.month)}`,
         blocks: [
           {
             kind: 'stats',
             stats: [
-              { figure: monthName(best.month).toUpperCase(), label: 'Happiest' },
-              { figure: monthName(worst.month).toUpperCase(), label: 'Unhappiest', color: me.color },
+              { figure: monthName(worst.month).toUpperCase(), label: 'Unhappiest', color: SOFT },
+              { figure: monthName(best.month).toUpperCase(), label: 'Happiest', color: me.color },
             ],
           },
           { kind: 'mood', moods: stats.moods, color: me.color },
@@ -266,7 +270,13 @@ export function buildScenes(story: Story): StoryScene[] {
         summary: `${signature.count} of the ${taste.pickCount} films I picked`,
         blocks: [
           { kind: 'text', text: `${signature.count} of the ${taste.pickCount} films I picked` },
-          { kind: 'bubbles', genres: taste.genres, signature, color: me.color },
+          {
+            kind: 'bubbles',
+            signature: colorGenre(story, signature),
+            others: taste.genres
+              .filter((genre) => genre.label !== signature.label)
+              .map((genre) => colorGenre(story, genre)),
+          },
         ],
       },
     })
@@ -608,9 +618,10 @@ export function buildScenes(story: Story): StoryScene[] {
     })
   }
 
-  const bottom = stats.bottomMovieIds.map((id, index) => ({
-    position: totals.movieCount - index,
-    movie: story.movie(id),
+  const bottom = stats.bottom.map(({ movieId, rating }, index) => ({
+    position: stats.placedMovieCount - index,
+    movie: story.movie(movieId),
+    emojis: emojisOf(rating),
   }))
   if (bottom.length > 0) {
     scenes.push({
@@ -633,11 +644,15 @@ export function buildScenes(story: Story): StoryScene[] {
     })
   }
 
-  const top = stats.topMovieIds.map((id, index) => ({ position: index + 1, movie: story.movie(id) }))
+  const top = stats.top.map(({ movieId, rating }, index) => ({
+    position: index + 1,
+    movie: story.movie(movieId),
+    emojis: emojisOf(rating),
+  }))
   if (top.length > 0) {
     scenes.push({
-      id: 'finale',
-      duration: null,
+      id: 'top',
+      duration: 10500,
       entrance: 'curtain',
       colors: [me.color, AMBER],
       backdropUrl: top[0].movie.posterUrl,
@@ -655,18 +670,35 @@ export function buildScenes(story: Story): StoryScene[] {
     })
   }
 
+  if (stats.posterUrls.length > 0) {
+    scenes.push({
+      id: 'wall',
+      duration: null,
+      ownsTopBar: true,
+      entrance: 'zoom',
+      colors: [VIOLET, me.color],
+      content: <WallScene story={story} />,
+      share: {
+        kicker: `Every film ${me.firstName} watched in`,
+        headline: String(year),
+        summary: plural(totals.movieCount, 'film'),
+        blocks: [],
+        backdrop: { kind: 'wall', posterUrls: stats.posterUrls },
+      },
+    })
+  }
+
   return scenes
 }
 
 function streakOf({ stats, movie }: Story): MoodStreak | undefined {
   if (!stats.moods) return undefined
-  const { likedStreak, streakStartId, streakEndId } = stats.moods
-  if (likedStreak < MIN_STREAK || !streakStartId || !streakEndId) return undefined
+  const { streakMovieIds } = stats.moods
+  if (streakMovieIds.length < MIN_STREAK) return undefined
   return {
     lead: 'Longest winning streak',
-    text: `${likedStreak} films liked in a row`,
-    start: movie(streakStartId),
-    end: movie(streakEndId),
+    text: `${streakMovieIds.length} films liked in a row`,
+    movies: streakMovieIds.map(movie),
   }
 }
 

@@ -1,6 +1,8 @@
-import type { LabelCount, RatingOption } from '../../api/types'
+import type { RatingOption } from '../../api/types'
+import type { ColoredGenre } from './genreColor'
 import type { Moods } from './moodLine'
 import type { MoodStreak } from './scenes/MoodsScene'
+import type { RankingEntry } from './scenes/RankingScene'
 import type { Stamp } from './stamps'
 import type { StoryMovie, StoryPerson } from './story'
 
@@ -39,10 +41,10 @@ export type ShareBlock =
   | { kind: 'stats'; stats: { figure: string; label: string; color?: string }[] }
   | { kind: 'bars'; bars: ShareBar[] }
   | { kind: 'text'; lead?: string; text: string; boxed?: boolean }
-  | { kind: 'ranking'; entries: { position: number; movie: StoryMovie }[]; color: string }
+  | { kind: 'ranking'; entries: RankingEntry[]; color: string }
   | { kind: 'mood'; moods: Moods; color: string }
   | { kind: 'streak'; streak: MoodStreak }
-  | { kind: 'bubbles'; genres: LabelCount[]; signature: LabelCount; color: string }
+  | { kind: 'bubbles'; signature: ColoredGenre; others: ColoredGenre[] }
   | { kind: 'timeline'; movies: StoryMovie[] }
   | { kind: 'stamps'; stamps: Stamp[]; color: string }
   | { kind: 'fan'; movies: StoryMovie[] }
@@ -56,8 +58,10 @@ export type ShareBlock =
     }
 
 export type ShareBackdrop =
-  /** Fills the whole image with these posters, with the headline across the middle. */
-  | { kind: 'collage'; posterUrls: string[]; person: StoryPerson }
+  /** Fills the whole image with these posters, with nothing but the headline in the middle. */
+  | { kind: 'collage'; posterUrls: string[] }
+  /** Shows every one of these posters uncovered, in order, with nothing but the headline above them. */
+  | { kind: 'wall'; posterUrls: string[] }
   | { kind: 'crack' }
   | { kind: 'circles'; colors: [string, string] }
 
@@ -84,7 +88,7 @@ export function posterUrlsOf(card: ShareCard): string[] {
       case 'ranking':
         return block.entries.map((entry) => entry.movie)
       case 'streak':
-        return [block.streak.start, block.streak.end]
+        return block.streak.movies
       case 'split':
         return [block.movie]
       default:
@@ -95,10 +99,9 @@ export function posterUrlsOf(card: ShareCard): string[] {
 }
 
 export function peopleOf(card: ShareCard): StoryPerson[] {
-  const people = card.blocks.flatMap((block) => {
+  return card.blocks.flatMap((block) => {
     if (block.kind === 'typeCard') return [block.person]
     if (block.kind === 'sides') return block.sides.flatMap((side) => side.person ?? [])
     return []
   })
-  return card.backdrop?.kind === 'collage' ? [card.backdrop.person, ...people] : people
 }

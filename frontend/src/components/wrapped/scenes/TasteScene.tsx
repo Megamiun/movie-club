@@ -1,6 +1,6 @@
 import { Box } from '@mui/material'
 import type { WrappedStats } from '../../../api/types'
-import { contrastTextColor } from '../../../utils/color'
+import { colorGenre } from '../genreColor'
 import { MotionBox } from '../MotionBox'
 import { Reveal } from '../Reveal'
 import { SceneFrame } from '../SceneFrame'
@@ -30,7 +30,7 @@ export function TasteScene({ story, taste }: { story: Story; taste: Taste }) {
       >
         {taste.genres.map((genre, index) => {
           const size = 16 + 16 * Math.sqrt(genre.count / max)
-          const isSignature = genre.label === signature.label
+          const { name, fill, text } = colorGenre(story, genre)
           return (
             <MotionBox
               key={genre.label}
@@ -48,12 +48,13 @@ export function TasteScene({ story, taste }: { story: Story; taste: Taste }) {
                 lineHeight: 1.15,
                 fontWeight: 700,
                 fontSize: u(3.2),
-                bgcolor: isSignature ? story.me.color : 'rgba(255, 255, 255, 0.16)',
-                color: isSignature ? contrastTextColor(story.me.color) : '#fff',
+                bgcolor: fill,
+                color: text,
+                boxShadow: genre.label === signature.label ? `0 0 0 ${u(0.8)} #fff` : 'none',
               }}
             >
               <Box sx={{ fontSize: u(size * 0.26) }}>{genre.count}</Box>
-              {genre.label === 'Science Fiction' ? 'Sci-Fi' : genre.label}
+              {name}
             </MotionBox>
           )
         })}

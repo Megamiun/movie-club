@@ -1,4 +1,4 @@
-import { canvasToPng, drawPoster, loadPoster } from './canvas'
+import { canvasToPng, drawEmojiBadges, drawPoster, loadPoster } from './canvas'
 
 const IMAGE_WIDTH = 1080
 const IMAGE_HEIGHT = 1920
@@ -12,7 +12,6 @@ const HEADER_HEIGHT = 96
 const TOP_MARGIN = 160
 /** Relative to tile width -- keeps each emoji badge proportional whether the grid is 1 or 4 columns wide. */
 const EMOJI_BADGE_RADIUS_RATIO = 0.1
-const EMOJI_BADGE_SPACING_RATIO = EMOJI_BADGE_RADIUS_RATIO * 2.4
 
 interface MonthSharePoster {
   url: string
@@ -84,7 +83,7 @@ export async function generateMonthShareImage(posters: MonthSharePoster[], label
     const x = rowLeft + col * (tileWidth + COLUMN_GAP)
     const y = gridTop + row * (tileHeight + rowGap)
     drawPoster(ctx, img, x, y, tileWidth, tileHeight)
-    drawEmojiBadges(ctx, posters[index].emojis, x, y, tileWidth)
+    drawEmojiBadges(ctx, posters[index].emojis, x + tileWidth, y, tileWidth * EMOJI_BADGE_RADIUS_RATIO)
   })
 
   return canvasToPng(canvas)
@@ -96,27 +95,4 @@ function columnsFor(count: number): number {
   if (count <= 6) return 2
   if (count <= 12) return 3
   return 4
-}
-
-/** Draws each emoji as a circular badge centred on the poster's right edge, half inside the poster and half over
- * the border, starting half a badge-spacing below the top edge and stacking downward. Must run after `drawPoster` releases
- * its clip, or the badge would be cut off. */
-function drawEmojiBadges(ctx: CanvasRenderingContext2D, emojis: string[], x: number, y: number, w: number) {
-  const radius = w * EMOJI_BADGE_RADIUS_RATIO
-  const spacing = w * EMOJI_BADGE_SPACING_RATIO
-  emojis.forEach((emoji, index) => {
-    const cx = x + w
-    const cy = y + spacing * (index + 0.5)
-    ctx.save()
-    ctx.beginPath()
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2)
-    ctx.fillStyle = 'rgba(10, 10, 10, 0.85)'
-    ctx.fill()
-    ctx.globalAlpha = 1
-    ctx.font = `${radius * 1.05}px system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(emoji, cx, cy + radius * 0.05)
-    ctx.restore()
-  })
 }

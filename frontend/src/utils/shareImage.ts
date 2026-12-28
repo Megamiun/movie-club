@@ -1,6 +1,6 @@
 /** Hands [blob] to the OS share sheet where files can be shared (phones), or downloads it. */
 export async function shareImage(blob: Blob, name: string, title: string): Promise<void> {
-  const filename = `${name.replace(/[^a-z0-9]+/gi, '-')}.png`
+  const filename = `${toFileName(name)}.png`
   const file = new File([blob], filename, { type: 'image/png' })
 
   if (navigator.canShare?.({ files: [file] })) {
@@ -13,6 +13,12 @@ export async function shareImage(blob: Blob, name: string, title: string): Promi
     }
   }
 
+  download(blob, filename)
+}
+
+export const toFileName = (name: string) => name.replace(/[^a-z0-9]+/gi, '-')
+
+export function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

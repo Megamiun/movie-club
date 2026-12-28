@@ -14,6 +14,10 @@ export const SOFT = 'rgba(255, 255, 255, 0.72)'
 const BODY = 'system-ui, -apple-system, "Segoe UI", sans-serif'
 const DISPLAY = 'Anton, Impact, sans-serif'
 export const DARK = '#15111f'
+/** How much of the big number of a ranking lies over its poster. */
+export const NUMERAL_OVERLAP = 0.25
+/** Radius of the rating badges on a ranking's small posters, relative to the poster's width. */
+export const RATING_BADGE = 0.125
 
 export const body = (size: number, weight = 600) => `${weight} ${size}px ${BODY}`
 export const display = (size: number) => `400 ${size}px ${DISPLAY}`
@@ -152,6 +156,16 @@ export class SharePen {
       })
   }
 
+  /** Placed by its centre, turned by [tilt] degrees. */
+  emoji(emoji: string, x: number, y: number, size: number, tilt: number, opacity: number) {
+    this.scoped(() => {
+      this.ctx.globalAlpha = opacity
+      this.ctx.translate(x, y)
+      this.ctx.rotate((tilt * Math.PI) / 180)
+      this.middleText(emoji, 0, 0, body(size), '#ffffff', 'center')
+    })
+  }
+
   person(person: StoryPerson, x: number, y: number, radius: number, border = person.color) {
     this.panel(x - radius - 10, y - radius - 10, radius * 2 + 20, radius * 2 + 20, radius + 10, border)
     const photo = person.photoUrl && this.images.get(person.photoUrl)
@@ -165,15 +179,16 @@ export class SharePen {
   /** A film without a poster gets a plain card with its title. */
   poster(movie: StoryMovie, x: number, y: number, width: number) {
     const height = width * 1.5
+    const radius = Math.min(18, width / 11)
     this.scoped(() => {
       this.ctx.shadowColor = 'rgba(0, 0, 0, 0.6)'
       this.ctx.shadowBlur = 40
       this.ctx.shadowOffsetY = 12
-      this.panel(x, y, width, height, 18, '#2a2540')
+      this.panel(x, y, width, height, radius, '#2a2540')
     })
     const image = movie.posterUrl && this.images.get(movie.posterUrl)
     if (image) {
-      drawPoster(this.ctx, image, x, y, width, height, 18)
+      drawPoster(this.ctx, image, x, y, width, height, radius)
       return
     }
     const size = Math.max(22, width / 11)

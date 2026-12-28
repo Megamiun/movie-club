@@ -50,9 +50,7 @@ private fun WrappedStats.toResponse() = WrappedResponse(
     moods = moods?.let {
         WrappedMoodsResponse(
             months = it.months.map { mood -> MonthMoodResponse(mood.month, mood.movieCount, mood.averageScore) },
-            likedStreak = it.likedStreak,
-            streakStartId = it.streakStartId?.toString(),
-            streakEndId = it.streakEndId?.toString(),
+            streakMovieIds = it.streakMovieIds.map { id -> id.toString() },
         )
     },
     era = era?.let {
@@ -99,11 +97,14 @@ private fun WrappedStats.toResponse() = WrappedResponse(
     },
     perfectMatchIds = perfectMatchIds.map { it.toString() },
     personality = personality?.let { WrappedPersonalityResponse(it.type.name, it.high, it.middle, it.low) },
-    topMovieIds = topMovieIds.map { it.toString() },
-    bottomMovieIds = bottomMovieIds.map { it.toString() },
+    placedMovieCount = placedMovieCount,
+    top = top.map { it.toResponse() },
+    bottom = bottom.map { it.toResponse() },
 )
 
 private fun WrappedStats.LabelCount.toResponse() = LabelCountResponse(label, count)
+
+private fun WrappedStats.GenreCount.toResponse() = WrappedGenreResponse(label, count, leaningMemberId.toString(), lean)
 
 private fun WrappedStats.OptionCount.toResponse() = OptionCountResponse(optionId.toString(), count)
 

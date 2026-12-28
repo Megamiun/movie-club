@@ -1,5 +1,19 @@
+import { drawEmojiBadges } from '../../utils/canvas'
 import type { ShareBlock } from './shareCard'
-import { BADGE_STEP, body, CENTER, display, INNER, PADDING, SOFT, WIDTH, type SharePen } from './sharePen'
+import { BURST_OPACITY, emojiBurst } from './emojiBurst'
+import {
+  BADGE_STEP,
+  body,
+  CENTER,
+  display,
+  INNER,
+  NUMERAL_OVERLAP,
+  PADDING,
+  RATING_BADGE,
+  SOFT,
+  WIDTH,
+  type SharePen,
+} from './sharePen'
 import {
   bubblesBlock,
   fanBlock,
@@ -218,32 +232,59 @@ function textBlock(pen: SharePen, { lead, text, boxed }: BlockOf<'text'>): Sized
   })
 }
 
+/** How far above its block a ranking's emojis may go, over the lower part of the headline. */
+const HEADER_OVERLAP = 150
+
 function rankingBlock(pen: SharePen, { entries, color }: BlockOf<'ranking'>): SizedBlock {
   const [first, ...others] = entries
   const gap = 56
   const rowWidth = INNER + 60
   const smallWidth = Math.min((rowWidth - gap * (others.length - 1)) / Math.max(1, others.length), 210)
-  const rowHeight = others.length > 0 ? smallWidth * 1.5 + 80 : 0
+  const rowHeight = others.length > 0 ? smallWidth * 1.5 + 60 : 0
+  const above = 20
+  const below = 50
   return {
-    minHeight: 480 + rowHeight,
-    maxHeight: 780 + rowHeight,
+    minHeight: 480 + above + below + rowHeight,
+    maxHeight: 860 + above + below + rowHeight,
     draw: (top, height) => {
-      const bigHeight = height - rowHeight
+      const bigHeight = height - rowHeight - above - below
       const bigWidth = bigHeight / 1.5
-      const bigLeft = CENTER - bigWidth / 2 + 50
+      const bigTop = top + above
+      const bigLeft = CENTER - bigWidth / 2
+      const numeralSize = bigHeight * 0.42
+      const numeralWidth = pen.width(String(first.position), display(numeralSize))
+      const numeralX = -bigWidth / 2 + numeralWidth * (NUMERAL_OVERLAP - 0.5)
       pen.scoped(() => {
         pen.ctx.shadowColor = color
         pen.ctx.shadowBlur = 120
-        pen.panel(bigLeft, top, bigWidth, bigHeight, 18, color)
+        pen.panel(bigLeft, bigTop, bigWidth, bigHeight, 18, color)
       })
-      pen.poster(first.movie, bigLeft, top, bigWidth)
-      pen.numeral(first.position, bigLeft - 10, top + bigHeight - 10, 330, color)
-      const left = CENTER - (others.length * smallWidth + (others.length - 1) * gap) / 2 + 14
-      others.forEach(({ position, movie }, index) => {
+      pen.poster(first.movie, bigLeft, bigTop, bigWidth)
+      const placed: { x: number; y: number; size: number }[] = []
+      for (const piece of emojiBurst(first.emojis, 170, bigWidth)) {
+        // Close ones are more common and larger, so the burst thins out away from the poster.
+        const distance = 45 + piece.reach ** 1.4 * 330
+        const size = 44 - piece.reach * 18 - piece.scale * 6
+        const x = piece.edgeX + piece.directionX * distance
+        const y = piece.edgeY + piece.directionY * distance
+        const isOutside =
+          Math.abs(x) > WIDTH / 2 - 30 ||
+          y < -bigHeight / 2 - above - HEADER_OVERLAP ||
+          y > bigHeight / 2 + below - size / 2
+        const isOnNumeral = Math.abs(x - numeralX) < numeralWidth / 2 + 50 && y > bigHeight / 2 - numeralSize - 30
+        const isCrowded = placed.some((other) => Math.hypot(other.x - x, other.y - y) < (other.size + size) * 2.3)
+        if (isOutside || isOnNumeral || isCrowded) continue
+        placed.push({ x, y, size })
+        pen.emoji(piece.emoji, CENTER + x, bigTop + bigHeight / 2 + y, size, piece.tilt, BURST_OPACITY)
+      }
+      pen.numeral(first.position, CENTER + numeralX, bigTop + bigHeight - 10, numeralSize, color)
+      const left = CENTER - (others.length * smallWidth + (others.length - 1) * gap) / 2
+      others.forEach(({ position, movie, emojis }, index) => {
         const x = left + index * (smallWidth + gap)
-        const y = top + bigHeight + 80
+        const y = top + height - rowHeight + 20
         pen.poster(movie, x, y, smallWidth)
-        pen.numeral(position, x + 12, y + smallWidth * 1.5 - 6, position > 9 ? 104 : 128, '#ffffff')
+        drawEmojiBadges(pen.ctx, emojis, x + smallWidth, y, smallWidth * RATING_BADGE)
+        pen.numeral(position, x + 12, y + smallWidth * 1.5 - 6, position > 9 ? 76 : 92, '#ffffff')
       })
     },
   }

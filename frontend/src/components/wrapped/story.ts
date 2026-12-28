@@ -40,12 +40,15 @@ export interface StoryScene {
   /** Milliseconds before moving on. Null waits for the viewer. */
   duration: number | null
   entrance: SceneEntrance
+  /** Leaves the club's name out of the top bar, for a scene that uses that space itself. */
+  ownsTopBar?: boolean
   colors: [string, string]
   backdropUrl?: string
   content: ReactNode
   /** The desktop side panel: the fuller list behind the scene. */
   details?: { title: string; items: SceneDetail[] }
-  share: ShareCard
+  /** Without one, the scene can't be shared. */
+  share?: ShareCard
 }
 
 const FALLBACK_COLOR = '#c9c4e8'

@@ -50,9 +50,7 @@ data class MonthMoodResponse(val month: Int, val movieCount: Int, val averageSco
 @Serializable
 data class WrappedMoodsResponse(
     val months: List<MonthMoodResponse>,
-    val likedStreak: Int,
-    val streakStartId: String?,
-    val streakEndId: String?,
+    val streakMovieIds: List<String>,
 )
 
 @Serializable
@@ -69,10 +67,13 @@ data class WrappedPassportResponse(val countries: List<LabelCountResponse>, val 
 data class WrappedDirectorResponse(val name: String, val movieIds: List<String>)
 
 @Serializable
+data class WrappedGenreResponse(val label: String, val count: Int, val leaningMemberId: String, val lean: Double)
+
+@Serializable
 data class WrappedTasteResponse(
     val pickCount: Int,
-    val genres: List<LabelCountResponse>,
-    val signatureGenre: LabelCountResponse?,
+    val genres: List<WrappedGenreResponse>,
+    val signatureGenre: WrappedGenreResponse?,
     val lovedGenre: String?,
     val leastLovedGenre: String?,
 )
@@ -123,6 +124,7 @@ data class WrappedResponse(
     val splits: List<WrappedSplitResponse>,
     val perfectMatchIds: List<String>,
     val personality: WrappedPersonalityResponse?,
-    val topMovieIds: List<String>,
-    val bottomMovieIds: List<String>,
+    val placedMovieCount: Int,
+    val top: List<WrappedOwnRatingResponse>,
+    val bottom: List<WrappedOwnRatingResponse>,
 )
