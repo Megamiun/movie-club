@@ -26,7 +26,14 @@ export function CreateClubForm({ onCreated }: { onCreated: (club: ClubDetail) =>
       <Stack spacing={2}>
         {submitError && <Alert severity="error">{submitError}</Alert>}
         <Stack direction="row" spacing={1}>
-          <TextField size="small" label="Club name" value={name} onChange={(e) => setName(e.target.value)} required fullWidth />
+          <TextField
+            size="small"
+            label="Club name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            fullWidth
+          />
           <Button type="submit" variant="contained" disabled={submitting || !name.trim()}>
             Create
           </Button>

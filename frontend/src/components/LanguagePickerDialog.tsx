@@ -1,5 +1,14 @@
 import LanguageIcon from '@mui/icons-material/Language'
-import { Dialog, DialogContent, DialogTitle, IconButton, List, ListItemButton, ListItemText, Typography } from '@mui/material'
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  List,
+  ListItemButton,
+  ListItemText,
+  Typography,
+} from '@mui/material'
 import { useState } from 'react'
 import type { Translation } from '../api/types'
 

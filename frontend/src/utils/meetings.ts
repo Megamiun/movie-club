@@ -17,7 +17,8 @@ export function orderMeetingsByProximity<T extends { id: string; date: string }>
   const others = excludeId ? meetings.filter((m) => m.id !== excludeId) : meetings
   const referenceTime = new Date(referenceDate).getTime()
   const byDistance = [...others].sort(
-    (a, b) => Math.abs(new Date(a.date).getTime() - referenceTime) - Math.abs(new Date(b.date).getTime() - referenceTime),
+    (a, b) =>
+      Math.abs(new Date(a.date).getTime() - referenceTime) - Math.abs(new Date(b.date).getTime() - referenceTime),
   )
   const closest = byDistance.slice(0, 4)
   const closestIds = new Set(closest.map((m) => m.id))

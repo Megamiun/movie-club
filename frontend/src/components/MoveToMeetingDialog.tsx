@@ -19,8 +19,9 @@ import { useState } from 'react'
 import { ApiError } from '../api/client'
 import { watchlistApi } from '../api/watchlist'
 import type { Meeting } from '../api/types'
-import { useDateDisplay } from '../settings/DateDisplayContext'
+import { useDateDisplay } from '../settings/useDateDisplay'
 import { formatMeetingDate } from '../utils/date'
+import { useToday } from '../hooks/useToday'
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -38,7 +39,7 @@ interface Props {
 /** A month grid with each meeting's date circled -- opens on the current month, arrows step through the rest. */
 export function MoveToMeetingDialog({ entryId, meetings, onClose, onMoved }: Props) {
   const { dateStyle } = useDateDisplay()
-  const now = new Date()
+  const now = useToday()
   const [viewYear, setViewYear] = useState(now.getFullYear())
   const [viewMonth, setViewMonth] = useState(now.getMonth())
   const [meetingId, setMeetingId] = useState<string | null>(null)
@@ -59,7 +60,12 @@ export function MoveToMeetingDialog({ entryId, meetings, onClose, onMoved }: Pro
     ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
   ]
   const yearOptions = [
-    ...new Set([now.getFullYear(), now.getFullYear() + 1, viewYear, ...meetings.map((meeting) => yearOf(meeting.date))]),
+    ...new Set([
+      now.getFullYear(),
+      now.getFullYear() + 1,
+      viewYear,
+      ...meetings.map((meeting) => yearOf(meeting.date)),
+    ]),
   ].sort((a, b) => a - b)
   const monthNames = Array.from({ length: 12 }, (_, index) =>
     new Date(2000, index, 1).toLocaleString('en-US', { month: 'long' }),
@@ -94,14 +100,24 @@ export function MoveToMeetingDialog({ entryId, meetings, onClose, onMoved }: Pro
               <ChevronLeftIcon />
             </IconButton>
             <Stack direction="row" spacing={1}>
-              <Select variant="standard" disableUnderline value={viewMonth} onChange={(event) => setViewMonth(Number(event.target.value))}>
+              <Select
+                variant="standard"
+                disableUnderline
+                value={viewMonth}
+                onChange={(event) => setViewMonth(Number(event.target.value))}
+              >
                 {monthNames.map((name, index) => (
                   <MenuItem key={name} value={index}>
                     {name}
                   </MenuItem>
                 ))}
               </Select>
-              <Select variant="standard" disableUnderline value={viewYear} onChange={(event) => setViewYear(Number(event.target.value))}>
+              <Select
+                variant="standard"
+                disableUnderline
+                value={viewYear}
+                onChange={(event) => setViewYear(Number(event.target.value))}
+              >
                 {yearOptions.map((year) => (
                   <MenuItem key={year} value={year}>
                     {year}

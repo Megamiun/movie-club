@@ -10,15 +10,11 @@ export function useTranslations(
   translations: Translation[],
   enabled: boolean,
 ): Translation[] {
-  const [fetched, setFetched] = useState<Translation[] | undefined>(() => cachedTranslations(kind, id))
+  const cached = cachedTranslations(kind, id)
+  const [fetched, setFetched] = useState<Translation[]>()
 
   useEffect(() => {
-    if (!enabled || translations.length > 0) return
-    const cached = cachedTranslations(kind, id)
-    if (cached) {
-      setFetched(cached)
-      return
-    }
+    if (!enabled || translations.length > 0 || cached) return
     let cancelled = false
     fetchTranslations(kind, id).then((result) => {
       if (!cancelled) setFetched(result)
@@ -26,7 +22,7 @@ export function useTranslations(
     return () => {
       cancelled = true
     }
-  }, [kind, id, enabled, translations.length])
+  }, [kind, id, enabled, translations.length, cached])
 
-  return translations.length > 0 ? translations : (fetched ?? translations)
+  return translations.length > 0 ? translations : (cached ?? fetched ?? translations)
 }

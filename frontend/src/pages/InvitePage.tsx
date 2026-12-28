@@ -25,9 +25,7 @@ export function InvitePage() {
     }
   }
 
-  const registerUrl = inviteToken
-    ? `${window.location.origin}/register?token=${inviteToken}`
-    : ''
+  const registerUrl = inviteToken ? `${window.location.origin}/register?token=${inviteToken}` : ''
 
   return (
     <Box sx={{ maxWidth: 480 }}>

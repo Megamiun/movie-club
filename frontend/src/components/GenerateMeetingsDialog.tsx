@@ -27,7 +27,7 @@ import { useEffect, useState } from 'react'
 import { ApiError } from '../api/client'
 import { meetingsApi, type GenerateMeetingsBody } from '../api/meetings'
 import type { ClubMember, ExistingMeeting } from '../api/types'
-import { useDateDisplay } from '../settings/DateDisplayContext'
+import { useDateDisplay } from '../settings/useDateDisplay'
 import { formatMeetingDate } from '../utils/date'
 import { MemberBadge } from './MemberBadge'
 

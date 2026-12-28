@@ -77,7 +77,9 @@ export function CategoryDistributionCard({
   const colors: string[] = []
   let paletteIndex = 0
   for (const bucket of displayBuckets) {
-    colors.push(neutralLabels.has(bucket.label) ? OTHER_COLOR[resolvedMode] : categoricalColor(paletteIndex++, resolvedMode))
+    colors.push(
+      neutralLabels.has(bucket.label) ? OTHER_COLOR[resolvedMode] : categoricalColor(paletteIndex++, resolvedMode),
+    )
   }
   const chartBuckets = displayBuckets.map((bucket) => {
     const emoji = emojiByLabel[bucket.label]

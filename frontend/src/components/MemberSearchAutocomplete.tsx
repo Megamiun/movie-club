@@ -22,10 +22,7 @@ export function MemberSearchAutocomplete({
   const [options, setOptions] = useState<MemberSummary[]>([])
 
   useEffect(() => {
-    if (inputValue.trim().length < MIN_QUERY_LENGTH) {
-      setOptions([])
-      return
-    }
+    if (inputValue.trim().length < MIN_QUERY_LENGTH) return
     let active = true
     const timeout = setTimeout(() => {
       membersApi.search(inputValue.trim()).then((results) => {
@@ -42,7 +39,7 @@ export function MemberSearchAutocomplete({
   return (
     <Autocomplete
       size="small"
-      options={options}
+      options={inputValue.trim().length < MIN_QUERY_LENGTH ? [] : options}
       filterOptions={(x) => x}
       getOptionLabel={(m) => `${m.name} (${m.email})`}
       isOptionEqualToValue={(a, b) => a.id === b.id}

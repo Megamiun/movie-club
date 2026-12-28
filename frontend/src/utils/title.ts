@@ -24,7 +24,10 @@ function splitLanguagePreference(entry: string): { language: string; region: str
 
 function matchesTranslation(translation: Translation, preference: string): boolean {
   const { language, region } = splitLanguagePreference(preference)
-  return translation.languageCode.toLowerCase() === language && (region === null || translation.countryCode.toUpperCase() === region)
+  return (
+    translation.languageCode.toLowerCase() === language &&
+    (region === null || translation.countryCode.toUpperCase() === region)
+  )
 }
 
 /** Whether [languageCode] (always a bare code here) is covered by any entry in [ignoredLanguages] -- a

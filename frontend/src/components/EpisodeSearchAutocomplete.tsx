@@ -28,10 +28,7 @@ export function EpisodeSearchAutocomplete({
   const [options, setOptions] = useState<EpisodeSearchResult[]>([])
 
   useEffect(() => {
-    if (inputValue.trim().length < MIN_QUERY_LENGTH) {
-      setOptions([])
-      return
-    }
+    if (inputValue.trim().length < MIN_QUERY_LENGTH) return
     let active = true
     const timeout = setTimeout(() => {
       episodesApi.search(clubId, inputValue.trim()).then((results) => {
@@ -49,7 +46,7 @@ export function EpisodeSearchAutocomplete({
     <Autocomplete
       size="small"
       fullWidth
-      options={options}
+      options={inputValue.trim().length < MIN_QUERY_LENGTH ? [] : options}
       filterOptions={(x) => x}
       getOptionLabel={(item) => episodeLabel(item, languagePrefs)}
       isOptionEqualToValue={(a, b) => a.episodeId === b.episodeId}

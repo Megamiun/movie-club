@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { meetingsApi } from '../api/meetings'
 import { pickDefaultYear } from '../utils/meetings'
 import { useAsync } from './useAsync'
+import { useToday } from './useToday'
 
 /** Fetches available years via `GET .../meetings/years`, since the meetings response is now scoped to one year
  * and can't derive the list itself (see `MeetingRoutes`). Same `?year=` URL convention as `useYearTabs`. */
@@ -12,7 +13,7 @@ export function useMeetingYears(clubId: string) {
   const selectedYear = searchParams.get('year')
 
   const availableYears = years ?? []
-  const currentYear = new Date().getFullYear()
+  const currentYear = useToday().getFullYear()
   const defaultYear = pickDefaultYear(availableYears, currentYear)
   const selectedAsNumber = selectedYear ? Number(selectedYear) : null
   const effectiveYear = selectedAsNumber && availableYears.includes(selectedAsNumber) ? selectedAsNumber : defaultYear

@@ -26,7 +26,7 @@ import { AsyncState } from '../../components/AsyncState'
 import { EpisodeSearchAutocomplete } from '../../components/EpisodeSearchAutocomplete'
 import { ImdbLink } from '../../components/ImdbLink'
 import { InlineRatingEditor } from '../../components/InlineRatingEditor'
-import { useAuth } from '../../auth/AuthContext'
+import { useAuth } from '../../auth/useAuth'
 import { useAsync } from '../../hooks/useAsync'
 import { useSmartPolling } from '../../hooks/useSmartPolling'
 import { useSeasonNumbers, type SeasonCodeInfo } from '../../hooks/useSeasonNumbers'
@@ -50,8 +50,18 @@ export function EpisodeSection({
   onCloseAddForm: () => void
 }) {
   const { member } = useAuth()
-  const { data: episodes, loading, error, reload, silentReload } = useAsync(() => episodesApi.listForMeeting(meetingId), [meetingId])
-  const { data: suggestions, reload: reloadSuggestions, silentReload: silentReloadSuggestions } = useAsync(() => episodesApi.nextSuggestions(clubId), [clubId])
+  const {
+    data: episodes,
+    loading,
+    error,
+    reload,
+    silentReload,
+  } = useAsync(() => episodesApi.listForMeeting(meetingId), [meetingId])
+  const {
+    data: suggestions,
+    reload: reloadSuggestions,
+    silentReload: silentReloadSuggestions,
+  } = useAsync(() => episodesApi.nextSuggestions(clubId), [clubId])
   useSmartPolling(() => {
     silentReload()
     silentReloadSuggestions()
@@ -176,7 +186,10 @@ function EpisodeItem({
   onChange: () => void
 }) {
   const { member: viewer } = useAuth()
-  const { data: myReview, reload: reloadMyReview } = useAsync(() => episodesApi.getMyReview(episode.id, clubId), [episode.id, clubId])
+  const { data: myReview, reload: reloadMyReview } = useAsync(
+    () => episodesApi.getMyReview(episode.id, clubId),
+    [episode.id, clubId],
+  )
   const [error, setError] = useState<string | null>(null)
 
   const handleRefresh = async () => {
@@ -212,7 +225,12 @@ function EpisodeItem({
   // No comment-only endpoint exists (same as Movie) -- pass the current quality/sentiment through unchanged so a
   // comment-only save can't clobber whatever rateQuality/rateSentiment already saved.
   const handleSaveComment = async (comment: string | null) => {
-    await episodesApi.rate(episode.id, myReview?.qualityOptionId ?? undefined, myReview?.sentimentOptionId ?? undefined, comment ?? undefined)
+    await episodesApi.rate(
+      episode.id,
+      myReview?.qualityOptionId ?? undefined,
+      myReview?.sentimentOptionId ?? undefined,
+      comment ?? undefined,
+    )
     reloadMyReview()
   }
 
@@ -245,14 +263,14 @@ function EpisodeItem({
             </Typography>
           )}
           {viewer && (
-          <Stack direction="row" spacing={1}>
-            <IconButton size="small" onClick={handleRefresh} title="Refresh metadata">
-              <RefreshIcon fontSize="small" />
-            </IconButton>
-            <IconButton size="small" onClick={handleUnassign} title="Unassign from meeting">
-              <LinkOffIcon fontSize="small" />
-            </IconButton>
-          </Stack>
+            <Stack direction="row" spacing={1}>
+              <IconButton size="small" onClick={handleRefresh} title="Refresh metadata">
+                <RefreshIcon fontSize="small" />
+              </IconButton>
+              <IconButton size="small" onClick={handleUnassign} title="Unassign from meeting">
+                <LinkOffIcon fontSize="small" />
+              </IconButton>
+            </Stack>
           )}
           <InlineRatingEditor
             scales={scales}

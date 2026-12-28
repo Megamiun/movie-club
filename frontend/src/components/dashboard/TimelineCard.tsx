@@ -29,7 +29,12 @@ function groupByDecade(buckets: Bucket[]): Bucket[] {
       existing.movies.push(...bucket.movies)
       existing.chooserCounts = mergeChooserCounts([existing.chooserCounts, bucket.chooserCounts])
     } else {
-      byDecade.set(decade, { label: decade, count: bucket.count, movies: [...bucket.movies], chooserCounts: bucket.chooserCounts })
+      byDecade.set(decade, {
+        label: decade,
+        count: bucket.count,
+        movies: [...bucket.movies],
+        chooserCounts: bucket.chooserCounts,
+      })
     }
   }
   return [...byDecade.values()].sort((a, b) => a.label.localeCompare(b.label))
@@ -75,17 +80,26 @@ export function TimelineCard({ buckets, emptyMessage, club, selectedChooser }: P
           <Box sx={{ mt: 2 }}>
             {oldest && (
               <Typography variant="body2" color="text.secondary">
-                <Box component="span" sx={{ fontWeight: 600 }}>Oldest:</Box> {oldestTitle} ({oldest.label})
+                <Box component="span" sx={{ fontWeight: 600 }}>
+                  Oldest:
+                </Box>{' '}
+                {oldestTitle} ({oldest.label})
               </Typography>
             )}
             {newest && (
               <Typography variant="body2" color="text.secondary">
-                <Box component="span" sx={{ fontWeight: 600 }}>Newest:</Box> {newestTitle} ({newest.label})
+                <Box component="span" sx={{ fontWeight: 600 }}>
+                  Newest:
+                </Box>{' '}
+                {newestTitle} ({newest.label})
               </Typography>
             )}
             {favoriteDecade && (
               <Typography variant="body2" color="text.secondary">
-                <Box component="span" sx={{ fontWeight: 600 }}>Favorite decade:</Box> {favoriteDecade.label}
+                <Box component="span" sx={{ fontWeight: 600 }}>
+                  Favorite decade:
+                </Box>{' '}
+                {favoriteDecade.label}
               </Typography>
             )}
           </Box>

@@ -18,7 +18,7 @@ import {
 import { useState } from 'react'
 import { useColorScheme } from '@mui/material/styles'
 import type { RatingOption, RatingScale } from '../api/types'
-import { useRatingDisplay } from '../settings/RatingDisplayContext'
+import { useRatingDisplay } from '../settings/useRatingDisplay'
 import { strongPastelHex } from '../utils/pastelColor'
 
 /** Quality and sentiment each fill half of the box with their color. Clicking (when [editable]) opens the editors. */
@@ -190,10 +190,7 @@ export function InlineRatingEditor({
 
   return (
     <>
-      <Tooltip
-        title={tooltip}
-        slotProps={{ tooltip: { sx: { fontSize: '0.875rem', p: 1.25, maxWidth: 280 } } }}
-      >
+      <Tooltip title={tooltip} slotProps={{ tooltip: { sx: { fontSize: '0.875rem', p: 1.25, maxWidth: 280 } } }}>
         <Box
           onClick={
             editable
@@ -267,8 +264,9 @@ export function InlineRatingEditor({
           </Box>
         </Box>
       </Tooltip>
-      {editable && Boolean(anchorEl) && (
-        isNarrowPortrait ? (
+      {editable &&
+        Boolean(anchorEl) &&
+        (isNarrowPortrait ? (
           <Dialog fullScreen open onClose={() => setAnchorEl(null)}>
             <AppBar position="relative" color="default" elevation={1}>
               <Toolbar>
@@ -293,8 +291,7 @@ export function InlineRatingEditor({
              * would force this past the viewport edge on a screen narrower than 340px. */}
             <Box sx={{ p: 1.5, width: `min(${showComment ? 340 : 160}px, calc(100vw - 32px))` }}>{editorContent}</Box>
           </Popover>
-        )
-      )}
+        ))}
     </>
   )
 }
@@ -305,7 +302,14 @@ function TooltipRatingLine({ label, option }: { label: string; option: RatingOpt
     <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
       {option && <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: option.color, flexShrink: 0 }} />}
       <Typography variant="body2" sx={{ lineHeight: 1.4 }}>
-        {label}: {option ? option.label : <Box component="span" sx={{ opacity: 0.7, fontStyle: 'italic' }}>Not rated</Box>}
+        {label}:{' '}
+        {option ? (
+          option.label
+        ) : (
+          <Box component="span" sx={{ opacity: 0.7, fontStyle: 'italic' }}>
+            Not rated
+          </Box>
+        )}
       </Typography>
     </Stack>
   )

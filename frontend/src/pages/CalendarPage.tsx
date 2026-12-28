@@ -8,7 +8,7 @@ import { Link as RouterLink, useOutletContext } from 'react-router-dom'
 import { clubsApi } from '../api/clubs'
 import { meetingsApi } from '../api/meetings'
 import type { ClubMember, MeetingEpisodePick, MeetingMoviePick, MeetingWithPicks, RatingScale } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 import { AsyncState } from '../components/AsyncState'
 import { CountryFlags } from '../components/CountryFlags'
 import { MediaTypeFilterButtons, type MediaTypeFilters } from '../components/MediaTypeFilterButtons'
@@ -17,7 +17,7 @@ import { useContainerWidth } from '../hooks/useContainerWidth'
 import { useMeetingYears } from '../hooks/useMeetingYears'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
-import { useDateDisplay } from '../settings/DateDisplayContext'
+import { useDateDisplay } from '../settings/useDateDisplay'
 import { formatMeetingDate } from '../utils/date'
 import { groupMeetingsByMonth } from '../utils/meetings'
 import { visibleRatingMembers } from '../utils/members'
@@ -74,12 +74,23 @@ export function CalendarPage() {
   const { club } = useOutletContext<ClubOutletContext>()
   const { member } = useAuth()
   const {
-    years, effectiveYear, setSelectedYear,
-    loading: yearsLoading, error: yearsError, silentReload: silentReloadYears,
+    years,
+    effectiveYear,
+    setSelectedYear,
+    loading: yearsLoading,
+    error: yearsError,
+    silentReload: silentReloadYears,
   } = useMeetingYears(club.id)
-  const { data: meetings, loading, error, silentReload } =
-    useAsync((signal) => meetingsApi.list(club.id, effectiveYear, signal), [club.id, effectiveYear])
-  const { data: scales, silentReload: silentReloadScales } = useAsync(() => clubsApi.getRatingScales(club.id), [club.id])
+  const {
+    data: meetings,
+    loading,
+    error,
+    silentReload,
+  } = useAsync((signal) => meetingsApi.list(club.id, effectiveYear, signal), [club.id, effectiveYear])
+  const { data: scales, silentReload: silentReloadScales } = useAsync(
+    () => clubsApi.getRatingScales(club.id),
+    [club.id],
+  )
   const switchingYear = loading && meetings !== null
   useSmartPolling(() => {
     silentReload()
@@ -165,10 +176,17 @@ export function CalendarPage() {
       )}
 
       {years.length > 0 && (
-        <Tabs value={effectiveYear} onChange={(_, year) => setSelectedYear(year)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile sx={{ mb: 3, position: 'sticky', top: 48, zIndex: 1, bgcolor: 'background.default' }}>
-              {years.map((year) => (
-                <Tab key={year} value={year} label={year} />
-              ))}
+        <Tabs
+          value={effectiveYear}
+          onChange={(_, year) => setSelectedYear(year)}
+          variant="scrollable"
+          scrollButtons="auto"
+          allowScrollButtonsMobile
+          sx={{ mb: 3, position: 'sticky', top: 48, zIndex: 1, bgcolor: 'background.default' }}
+        >
+          {years.map((year) => (
+            <Tab key={year} value={year} label={year} />
+          ))}
         </Tabs>
       )}
 
@@ -180,7 +198,13 @@ export function CalendarPage() {
             <Box ref={gridRef} sx={{ opacity: switchingYear ? 0.4 : 1, transition: 'opacity 0.15s' }}>
               {months.map(({ month, meetings: monthMeetings }) => {
                 const cards = monthMeetings.flatMap((meeting) =>
-                  cardsFor(meeting, mediaFilters, scales ?? [], visibleRatingMembers(club.members, member !== null), member?.id),
+                  cardsFor(
+                    meeting,
+                    mediaFilters,
+                    scales ?? [],
+                    visibleRatingMembers(club.members, member !== null),
+                    member?.id,
+                  ),
                 )
                 if (cards.length === 0) return null
                 const columns = balancedColumns(cards.length, gridWidth, POSTER_GRID_COLUMN_GAP)
@@ -190,9 +214,7 @@ export function CalendarPage() {
                 return (
                   <Box key={month} sx={{ mb: 4 }}>
                     <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'center', mb: 2 }}>
-                      <Typography variant="h6">
-                        {MONTH_FORMATTER.format(new Date(`${month}-01T00:00:00`))}
-                      </Typography>
+                      <Typography variant="h6">{MONTH_FORMATTER.format(new Date(`${month}-01T00:00:00`))}</Typography>
                       <IconButton
                         size="small"
                         onClick={() => handleShare(month, cards)}
@@ -206,7 +228,13 @@ export function CalendarPage() {
                       {rows.map((row, index) => (
                         <Box
                           key={index}
-                          sx={{ display: 'flex', flexWrap: 'wrap', columnGap: `${POSTER_GRID_COLUMN_GAP}px`, rowGap: `${POSTER_GRID_ROW_GAP}px`, justifyContent: 'center' }}
+                          sx={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            columnGap: `${POSTER_GRID_COLUMN_GAP}px`,
+                            rowGap: `${POSTER_GRID_ROW_GAP}px`,
+                            justifyContent: 'center',
+                          }}
                         >
                           {row.map((card) => (
                             <PosterCard key={card.key} card={card} showRatings={showRatings} />
@@ -251,16 +279,18 @@ function ratingsFor(
 ): RatingBadge[] {
   return (['QUALITY', 'SENTIMENT'] as const).flatMap((type) => {
     const scale = scales.find((s) => s.type === type)
-    return [...(scale?.options ?? [])].sort((a, b) => a.position - b.position).flatMap((option) => {
-      if (!option.emoji) return []
-      const names = members.flatMap((clubMember) => {
-        const review = reviews.find((r) => r.memberId === clubMember.memberId)
-        const optionId = type === 'QUALITY' ? review?.qualityOptionId : review?.sentimentOptionId
-        return optionId === option.id ? [clubMember.name] : []
+    return [...(scale?.options ?? [])]
+      .sort((a, b) => a.position - b.position)
+      .flatMap((option) => {
+        if (!option.emoji) return []
+        const names = members.flatMap((clubMember) => {
+          const review = reviews.find((r) => r.memberId === clubMember.memberId)
+          const optionId = type === 'QUALITY' ? review?.qualityOptionId : review?.sentimentOptionId
+          return optionId === option.id ? [clubMember.name] : []
+        })
+        if (names.length === 0) return []
+        return [{ key: option.id, scale: type, emoji: option.emoji, label: option.label, names, count: names.length }]
       })
-      if (names.length === 0) return []
-      return [{ key: option.id, scale: type, emoji: option.emoji, label: option.label, names, count: names.length }]
-    })
   })
 }
 
@@ -380,7 +410,12 @@ function PosterCard({ card, showRatings }: { card: PosterCardInfo; showRatings: 
     >
       <Box sx={{ position: 'relative' }}>
         {card.posterUrl ? (
-          <Box component="img" src={card.posterUrl} alt="" sx={{ width: '100%', aspectRatio: '2 / 3', objectFit: 'cover', borderRadius: 1, display: 'block' }} />
+          <Box
+            component="img"
+            src={card.posterUrl}
+            alt=""
+            sx={{ width: '100%', aspectRatio: '2 / 3', objectFit: 'cover', borderRadius: 1, display: 'block' }}
+          />
         ) : (
           <Box
             sx={{
@@ -398,9 +433,9 @@ function PosterCard({ card, showRatings }: { card: PosterCardInfo; showRatings: 
           </Box>
         )}
         {qualityRatings.map((rating, index) => renderRatingBadge(rating, BADGE_SPACING / 2 + index * BADGE_SPACING))}
-        {[...sentimentRatings].reverse().map((rating, index) =>
-          renderRatingBadge(rating, POSTER_HEIGHT - BADGE_SPACING / 2 - index * BADGE_SPACING),
-        )}
+        {[...sentimentRatings]
+          .reverse()
+          .map((rating, index) => renderRatingBadge(rating, POSTER_HEIGHT - BADGE_SPACING / 2 - index * BADGE_SPACING))}
       </Box>
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'space-between', mt: 0.5 }}>
         <Typography variant="caption" color="text.secondary" component="div" sx={{ minWidth: 0 }}>

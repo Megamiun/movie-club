@@ -23,7 +23,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { moviesApi } from '../../api/movies'
 import { mediaItemsApi } from '../../api/mediaItems'
 import { watchlistApi } from '../../api/watchlist'
@@ -36,7 +36,7 @@ import { MemberAutocomplete } from '../../components/MemberAutocomplete'
 import { MemberBadge } from '../../components/MemberBadge'
 import { ReviewsList } from '../../components/ReviewsList'
 import { TmdbSearchAutocomplete } from '../../components/TmdbSearchAutocomplete'
-import { useAuth } from '../../auth/AuthContext'
+import { useAuth } from '../../auth/useAuth'
 import { useAsync } from '../../hooks/useAsync'
 import { useContainerWidth } from '../../hooks/useContainerWidth'
 import { useSmartPolling } from '../../hooks/useSmartPolling'
@@ -193,9 +193,11 @@ function MovieItem({
   } = useAsync(() => moviesApi.listReviews(movie.id), [movie.id])
   useSmartPolling(silentReloadReviews, 7500)
   const [expanded, setExpanded] = useState(defaultExpanded)
-  useEffect(() => {
+  const [wasDefaultExpanded, setWasDefaultExpanded] = useState(defaultExpanded)
+  if (defaultExpanded !== wasDefaultExpanded) {
+    setWasDefaultExpanded(defaultExpanded)
     if (defaultExpanded) setExpanded(true)
-  }, [defaultExpanded])
+  }
   // Measures the actual row width rather than guessing from viewport size, so it stacks whenever the info
   // column would end up narrower than MIN_INFO_WIDTH regardless of why the row is narrow.
   const [rowRef, rowWidth] = useContainerWidth<HTMLDivElement>()

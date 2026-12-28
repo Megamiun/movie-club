@@ -23,8 +23,13 @@ export const seriesApi = {
 
   getTranslations: (globalSeriesId: string) => api.get<Translation[]>(`/series/${globalSeriesId}/translations`),
 
-  updateDisplayTitle: (clubId: string, clubSeriesId: string, preference: string, customTitle?: string, languageCode?: string) =>
-    api.patch<Series>(`/clubs/${clubId}/series/${clubSeriesId}`, { customTitle, preference, languageCode }),
+  updateDisplayTitle: (
+    clubId: string,
+    clubSeriesId: string,
+    preference: string,
+    customTitle?: string,
+    languageCode?: string,
+  ) => api.patch<Series>(`/clubs/${clubId}/series/${clubSeriesId}`, { customTitle, preference, languageCode }),
 
   rate: (globalSeriesId: string, qualityOptionId?: string, sentimentOptionId?: string, comment?: string) =>
     api.put<SeriesReview>(`/series/${globalSeriesId}/review`, { qualityOptionId, sentimentOptionId, comment }),
@@ -82,8 +87,7 @@ export const episodesApi = {
   search: (clubId: string, query: string) =>
     api.get<EpisodeSearchResult[]>(`/clubs/${clubId}/episodes/search?q=${encodeURIComponent(query)}`),
 
-  nextSuggestions: (clubId: string) =>
-    api.get<EpisodeSearchResult[]>(`/clubs/${clubId}/episodes/next-suggestions`),
+  nextSuggestions: (clubId: string) => api.get<EpisodeSearchResult[]>(`/clubs/${clubId}/episodes/next-suggestions`),
 
   // Kept as its own endpoint (not the consolidated `mediaItemsApi.refreshMetadata`) since a never-refreshed
   // episode has no `mediaItemId` yet -- see `MediaItemService`'s own doc for why.

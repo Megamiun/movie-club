@@ -26,7 +26,6 @@ export function ClubLayout() {
     if (clubId) setLastVisitedClubId(clubId)
   }, [clubId])
 
-
   const activeTab = useMemo(() => {
     const suffix = location.pathname.split(`/clubs/${clubId}/`)[1] ?? ''
     const segment = suffix.split('/')[0] ?? ''

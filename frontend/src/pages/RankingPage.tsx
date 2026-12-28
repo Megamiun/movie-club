@@ -19,7 +19,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities'
 import { Fragment, useRef, useState, type KeyboardEvent } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 import { ApiError } from '../api/client'
 import { clubsApi } from '../api/clubs'
 import { rankingApi } from '../api/ranking'

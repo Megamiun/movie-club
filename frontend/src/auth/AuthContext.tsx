@@ -1,22 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { authApi } from '../api/auth'
 import { setAuthToken, setTokenRefreshedHandler, setUnauthorizedHandler } from '../api/client'
 import type { Member } from '../api/types'
+import { AuthContext, type AuthContextValue } from './useAuth'
 
 interface StoredSession {
   token: string
   member: Member
 }
-
-interface AuthContextValue {
-  member: Member | null
-  login: (email: string, password: string) => Promise<void>
-  register: (inviteToken: string, name: string, username: string, password: string) => Promise<void>
-  logout: () => void
-  updateMember: (member: Member) => void
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null)
 
 const STORAGE_KEY = 'movie-club-session'
 
@@ -85,14 +76,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
     }),
-    [member],
+    [member, applySession],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider')
-  return ctx
 }

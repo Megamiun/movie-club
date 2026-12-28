@@ -19,10 +19,7 @@ export function TmdbSearchAutocomplete({
   const [options, setOptions] = useState<TmdbSearchResult[]>([])
 
   useEffect(() => {
-    if (inputValue.trim().length < MIN_QUERY_LENGTH) {
-      setOptions([])
-      return
-    }
+    if (inputValue.trim().length < MIN_QUERY_LENGTH) return
     let active = true
     const timeout = setTimeout(() => {
       search(inputValue.trim()).then((results) => {
@@ -39,7 +36,7 @@ export function TmdbSearchAutocomplete({
   return (
     <Autocomplete
       size="small"
-      options={options}
+      options={inputValue.trim().length < MIN_QUERY_LENGTH ? [] : options}
       filterOptions={(x) => x}
       getOptionLabel={(item) => `${item.title}${item.year ? ` (${item.year})` : ''}`}
       isOptionEqualToValue={(a, b) => a.tmdbId === b.tmdbId}

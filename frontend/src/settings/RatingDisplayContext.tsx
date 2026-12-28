@@ -1,18 +1,10 @@
 import { useMediaQuery } from '@mui/material'
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-
-export type RatingFillWith = 'emoji' | 'description' | 'none'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { RatingDisplayContext, type RatingDisplayContextValue, type RatingFillWith } from './useRatingDisplay'
 
 interface RatingDisplaySettings {
   gradientPercent: number
   fillWith: RatingFillWith | null
-}
-
-interface RatingDisplayContextValue {
-  gradientPercent: number
-  fillWith: RatingFillWith
-  setGradientPercent: (value: number) => void
-  setFillWith: (value: RatingFillWith) => void
 }
 
 const STORAGE_KEY = 'movie-club-rating-display-v2'
@@ -37,8 +29,6 @@ function loadSettings(): RatingDisplaySettings {
   }
 }
 
-const RatingDisplayContext = createContext<RatingDisplayContextValue | null>(null)
-
 /** Purely a personal display preference (like a theme toggle), not club data -- kept in localStorage rather than
  * on Member server-side, since it doesn't need to be shared with or visible to anyone else. `fillWith` stays null
  * until the viewer picks one, so the screen-width default applies to them: no text on small screens, description on
@@ -62,10 +52,4 @@ export function RatingDisplayProvider({ children }: { children: ReactNode }) {
   )
 
   return <RatingDisplayContext.Provider value={value}>{children}</RatingDisplayContext.Provider>
-}
-
-export function useRatingDisplay() {
-  const ctx = useContext(RatingDisplayContext)
-  if (!ctx) throw new Error('useRatingDisplay must be used within RatingDisplayProvider')
-  return ctx
 }

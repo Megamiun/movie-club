@@ -24,7 +24,7 @@ import { AsyncState } from '../components/AsyncState'
 import { ImdbLink } from '../components/ImdbLink'
 import { InlineRatingEditor } from '../components/InlineRatingEditor'
 import { ReviewsList } from '../components/ReviewsList'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import { digitsOf } from '../hooks/useSeasonNumbers'
@@ -38,12 +38,21 @@ export function SeasonDetailPage() {
   const [searchParams] = useSearchParams()
   const clubId = searchParams.get('clubId')
 
-  const { data: episodes, loading, error, reload, silentReload } = useAsync(() => seasonsApi.listEpisodes(seasonId!), [seasonId])
+  const {
+    data: episodes,
+    loading,
+    error,
+    reload,
+    silentReload,
+  } = useAsync(() => seasonsApi.listEpisodes(seasonId!), [seasonId])
   const { data: siblingSeasons } = useAsync(() => seasonsApi.listSiblings(seasonId!), [seasonId])
   const season = siblingSeasons?.find((s) => s.id === seasonId)
   const seasonDigits = siblingSeasons?.length ? digitsOf(Math.max(...siblingSeasons.map((s) => s.number))) : undefined
   const episodeDigits = episodes?.length ? digitsOf(Math.max(...episodes.map((e) => e.number))) : undefined
-  const { data: series } = useAsync(() => (season ? seriesApi.get(season.seriesId) : Promise.resolve(null)), [season?.seriesId])
+  const { data: series } = useAsync(
+    () => (season ? seriesApi.get(season.seriesId) : Promise.resolve(null)),
+    [season?.seriesId],
+  )
   const { data: clubSeries } = useAsync(() => (clubId ? seriesApi.list(clubId) : Promise.resolve([])), [clubId])
   const pick = clubSeries?.find((s) => s.globalSeriesId === season?.seriesId)
   const { data: club, silentReload: silentReloadClub } = useAsync(
@@ -54,10 +63,11 @@ export function SeasonDetailPage() {
     () => (clubId ? clubsApi.getRatingScales(clubId) : Promise.resolve([])),
     [clubId],
   )
-  const { data: reviews, reload: reloadReviews, silentReload: silentReloadReviews } = useAsync(
-    () => (clubId ? seasonsApi.listReviews(seasonId!, clubId) : Promise.resolve([])),
-    [seasonId, clubId],
-  )
+  const {
+    data: reviews,
+    reload: reloadReviews,
+    silentReload: silentReloadReviews,
+  } = useAsync(() => (clubId ? seasonsApi.listReviews(seasonId!, clubId) : Promise.resolve([])), [seasonId, clubId])
   const myReview = reviews?.find((r) => r.memberId === viewer?.id)
   useSmartPolling(() => {
     silentReload()
@@ -100,7 +110,12 @@ export function SeasonDetailPage() {
   // Comment stays self-only -- the combined PUT is still the only endpoint that can touch it, so this passes the
   // viewer's *current* quality/sentiment through unchanged to avoid clobbering them.
   const handleSaveSeasonComment = async (comment: string | null) => {
-    await seasonsApi.rate(seasonId!, myReview?.qualityOptionId ?? undefined, myReview?.sentimentOptionId ?? undefined, comment ?? undefined)
+    await seasonsApi.rate(
+      seasonId!,
+      myReview?.qualityOptionId ?? undefined,
+      myReview?.sentimentOptionId ?? undefined,
+      comment ?? undefined,
+    )
     reloadReviews()
   }
 
@@ -109,7 +124,16 @@ export function SeasonDetailPage() {
       <AsyncState loading={loading} error={error}>
         {series && (
           <Button component={RouterLink} to={`/series/${series.id}${clubId ? `?clubId=${clubId}` : ''}`} sx={{ mb: 2 }}>
-            &larr; Back to {resolveTitle({ ...series, customTitle: pick?.customTitle ?? null, displayTitlePreference: pick?.displayTitlePreference ?? 'ORIGINAL', displayLanguageCode: pick?.displayLanguageCode ?? null }, club ?? { preferredLanguages: [], ignoredLanguages: [] })}
+            &larr; Back to{' '}
+            {resolveTitle(
+              {
+                ...series,
+                customTitle: pick?.customTitle ?? null,
+                displayTitlePreference: pick?.displayTitlePreference ?? 'ORIGINAL',
+                displayLanguageCode: pick?.displayLanguageCode ?? null,
+              },
+              club ?? { preferredLanguages: [], ignoredLanguages: [] },
+            )}
           </Button>
         )}
         <Typography variant="h4" gutterBottom>
@@ -161,41 +185,41 @@ export function SeasonDetailPage() {
         </Stack>
 
         {viewer && (
-        <Box component="form" onSubmit={handleAddEpisode} sx={{ mt: 3 }}>
-          <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
-            <TextField
-              label="Number"
-              type="number"
-              size="small"
-              value={episodeNumber}
-              onChange={(e) => setEpisodeNumber(e.target.value)}
-              required
-              sx={{ width: 100 }}
-            />
-            <TextField
-              label="Title (optional)"
-              size="small"
-              value={episodeTitle}
-              onChange={(e) => setEpisodeTitle(e.target.value)}
-            />
-            <TextField
-              label="Meeting ID (optional)"
-              size="small"
-              value={meetingId}
-              onChange={(e) => setMeetingId(e.target.value)}
-            />
-            <Button type="submit" variant="contained" startIcon={<AddIcon />}>
-              Add episode
-            </Button>
-          </Stack>
-        </Box>
+          <Box component="form" onSubmit={handleAddEpisode} sx={{ mt: 3 }}>
+            <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
+              <TextField
+                label="Number"
+                type="number"
+                size="small"
+                value={episodeNumber}
+                onChange={(e) => setEpisodeNumber(e.target.value)}
+                required
+                sx={{ width: 100 }}
+              />
+              <TextField
+                label="Title (optional)"
+                size="small"
+                value={episodeTitle}
+                onChange={(e) => setEpisodeTitle(e.target.value)}
+              />
+              <TextField
+                label="Meeting ID (optional)"
+                size="small"
+                value={meetingId}
+                onChange={(e) => setMeetingId(e.target.value)}
+              />
+              <Button type="submit" variant="contained" startIcon={<AddIcon />}>
+                Add episode
+              </Button>
+            </Stack>
+          </Box>
         )}
       </AsyncState>
     </Box>
   )
 }
 
-function EpisodeRow({
+export function EpisodeRow({
   episode,
   seasonNumber,
   seasonDigits,
@@ -240,7 +264,12 @@ function EpisodeRow({
   }
 
   const handleSaveComment = async (comment: string | null) => {
-    await episodesApi.rate(episode.id, myReview?.qualityOptionId ?? undefined, myReview?.sentimentOptionId ?? undefined, comment ?? undefined)
+    await episodesApi.rate(
+      episode.id,
+      myReview?.qualityOptionId ?? undefined,
+      myReview?.sentimentOptionId ?? undefined,
+      comment ?? undefined,
+    )
     reloadMyReview()
   }
 

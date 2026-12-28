@@ -20,14 +20,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material'
-import {
-  DndContext,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from '@dnd-kit/core'
+import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useState, type FormEvent } from 'react'
@@ -44,7 +37,7 @@ import { MemberAutocomplete } from '../components/MemberAutocomplete'
 import { MemberBadge } from '../components/MemberBadge'
 import { MoveToMeetingDialog } from '../components/MoveToMeetingDialog'
 import { TmdbSearchAutocomplete } from '../components/TmdbSearchAutocomplete'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
@@ -62,7 +55,10 @@ export function WatchlistPage() {
 
   useSmartPolling(silentReload, 7500)
   const sortedMeetings = [...(meetings ?? [])].sort((a, b) => a.date.localeCompare(b.date))
-  const languagePrefs: LanguagePreferences = { preferredLanguages: club.preferredLanguages, ignoredLanguages: club.ignoredLanguages }
+  const languagePrefs: LanguagePreferences = {
+    preferredLanguages: club.preferredLanguages,
+    ignoredLanguages: club.ignoredLanguages,
+  }
 
   const orderedMembers = [...club.members].sort((a, b) => {
     if (a.memberId === member?.id) return -1
@@ -72,7 +68,11 @@ export function WatchlistPage() {
 
   return (
     <Box>
-      <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+      <Stack
+        direction="row"
+        spacing={2}
+        sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}
+      >
         <Typography variant="h5">Watchlist</Typography>
         {member && (
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)}>
@@ -94,12 +94,7 @@ export function WatchlistPage() {
           }}
         />
       )}
-      <Snackbar
-        open={notice !== null}
-        autoHideDuration={3000}
-        onClose={() => setNotice(null)}
-        message={notice ?? ''}
-      />
+      <Snackbar open={notice !== null} autoHideDuration={3000} onClose={() => setNotice(null)} message={notice ?? ''} />
 
       <AsyncState loading={loading} error={error}>
         <Stack spacing={0} sx={{ mt: 3 }}>
@@ -240,7 +235,14 @@ function WatchlistMemberSection({
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         {/* rectSortingStrategy, not verticalListSortingStrategy -- cards wrap into a grid, not a single column. */}
         <SortableContext items={visibleEntries.map((entry) => entry.id)} strategy={rectSortingStrategy}>
-          <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${CARD_WIDTH}px, 1fr))`, columnGap: 3, rowGap: 3 }}>
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: `repeat(auto-fill, minmax(${CARD_WIDTH}px, 1fr))`,
+              columnGap: 3,
+              rowGap: 3,
+            }}
+          >
             {visibleEntries.map((entry) => (
               <WatchlistCard
                 key={entry.id}
@@ -331,7 +333,12 @@ function AddToWatchlistDialog({
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="contained" startIcon={<AddIcon />} disabled={!selectedResult || !targetMemberId}>
+          <Button
+            type="submit"
+            variant="contained"
+            startIcon={<AddIcon />}
+            disabled={!selectedResult || !targetMemberId}
+          >
             Add
           </Button>
         </DialogActions>
@@ -429,7 +436,12 @@ function WatchlistCard({
       </Stack>
 
       {entry.posterUrl ? (
-        <Box component="img" src={entry.posterUrl} alt="" sx={{ width: '100%', aspectRatio: '2 / 3', objectFit: 'cover', borderRadius: 1 }} />
+        <Box
+          component="img"
+          src={entry.posterUrl}
+          alt=""
+          sx={{ width: '100%', aspectRatio: '2 / 3', objectFit: 'cover', borderRadius: 1 }}
+        />
       ) : (
         <Box
           sx={{

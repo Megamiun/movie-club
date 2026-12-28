@@ -33,9 +33,9 @@ import { CreateClubForm } from '../components/CreateClubForm'
 import { membersApi } from '../api/members'
 import { ApiError } from '../api/client'
 import { useAsync } from '../hooks/useAsync'
-import { useAuth } from '../auth/AuthContext'
-import { useDateDisplay } from '../settings/DateDisplayContext'
-import { useMemberPhotos } from '../settings/MemberPhotoContext'
+import { useAuth } from '../auth/useAuth'
+import { useDateDisplay } from '../settings/useDateDisplay'
+import { useMemberPhotos } from '../settings/useMemberPhotos'
 import { initials } from '../utils/members'
 
 /** Personal display preferences: theme, member photos vs. initials, date format. */
@@ -226,7 +226,12 @@ export function AppLayout() {
           {member && (
             <>
               {clubMatch && (
-                <IconButton color="inherit" component={RouterLink} to={`/clubs/${clubMatch.params.clubId}/settings`} title="Club settings">
+                <IconButton
+                  color="inherit"
+                  component={RouterLink}
+                  to={`/clubs/${clubMatch.params.clubId}/settings`}
+                  title="Club settings"
+                >
                   <SettingsIcon />
                 </IconButton>
               )}

@@ -37,7 +37,7 @@ export function useAsync<T>(fn: (signal: AbortSignal) => Promise<T>, deps: unkno
       .finally(() => {
         if (id === latestRequest.current) reloadInFlight.current = false
       })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/use-memo
   }, deps)
 
   /** Refetches without touching `loading`, so `AsyncState` never swaps its children for a spinner -- safe to call
@@ -57,7 +57,7 @@ export function useAsync<T>(fn: (signal: AbortSignal) => Promise<T>, deps: unkno
       .finally(() => {
         silentInFlight.current = false
       })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/use-memo
   }, deps)
 
   /** Patches `data` locally with no network call, for optimistic updates: mutate state immediately, fire the

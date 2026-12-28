@@ -5,6 +5,7 @@ import type { Bucket } from '../../api/types'
 import { useAsync } from '../../hooks/useAsync'
 import type { ChooserSeries } from './BucketBarChart'
 import { CategoryDistributionCard } from './CategoryDistributionCard'
+import { useToday } from '../../hooks/useToday'
 
 interface Props {
   clubId: string
@@ -17,12 +18,23 @@ interface Props {
 
 /** Compares two periods' genre breakdowns by fetching a second whole year through the same dashboard endpoint,
  * rather than a bespoke comparison route, and rendering both sides with `CategoryDistributionCard`. */
-export function GenreComparisonView({ clubId, currentLabel, currentBuckets, availableYears, memberId, selectedChooser }: Props) {
+export function GenreComparisonView({
+  clubId,
+  currentLabel,
+  currentBuckets,
+  availableYears,
+  memberId,
+  selectedChooser,
+}: Props) {
   const [enabled, setEnabled] = useState(false)
-  const [compareYear, setCompareYear] = useState(availableYears[0] ?? new Date().getFullYear())
+  const today = useToday()
+  const [compareYear, setCompareYear] = useState(availableYears[0] ?? today.getFullYear())
 
   const { data: compareStats, loading: compareLoading } = useAsync(
-    () => (enabled ? dashboardApi.get(clubId, `${compareYear}-01-01`, `${compareYear}-12-31`, false, memberId) : Promise.resolve(null)),
+    () =>
+      enabled
+        ? dashboardApi.get(clubId, `${compareYear}-01-01`, `${compareYear}-12-31`, false, memberId)
+        : Promise.resolve(null),
     [clubId, compareYear, enabled, memberId],
   )
 

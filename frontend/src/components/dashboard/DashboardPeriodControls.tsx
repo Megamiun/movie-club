@@ -1,6 +1,16 @@
-import { FormControlLabel, MenuItem, Select, Stack, Switch, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import {
+  FormControlLabel,
+  MenuItem,
+  Select,
+  Stack,
+  Switch,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from '@mui/material'
 import type { ClubMember } from '../../api/types'
 import type { DashboardPeriod, DashboardPeriodMode } from '../../hooks/useDashboardPeriod'
+import { useToday } from '../../hooks/useToday'
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => ({
   value: i + 1,
@@ -59,7 +69,8 @@ export function DashboardPeriodControls({
   memberId,
   onMemberChange,
 }: Props) {
-  const years = availableYears.length > 0 ? availableYears : [new Date().getFullYear()]
+  const today = useToday()
+  const years = availableYears.length > 0 ? availableYears : [today.getFullYear()]
 
   return (
     <Stack
@@ -75,7 +86,12 @@ export function DashboardPeriodControls({
         pb: 3,
       }}
     >
-      <ToggleButtonGroup size="small" exclusive value={period.mode} onChange={(_, value: DashboardPeriodMode | null) => value && period.setMode(value)}>
+      <ToggleButtonGroup
+        size="small"
+        exclusive
+        value={period.mode}
+        onChange={(_, value: DashboardPeriodMode | null) => value && period.setMode(value)}
+      >
         {MODES.map((modeOption) => (
           <ToggleButton key={modeOption.value} value={modeOption.value}>
             {modeOption.label}
@@ -90,15 +106,25 @@ export function DashboardPeriodControls({
         </Stack>
       )}
 
-      {period.mode === 'year' && <YearSelect value={period.year} onChange={(value) => period.setValue('year', value)} years={years} />}
+      {period.mode === 'year' && (
+        <YearSelect value={period.year} onChange={(value) => period.setValue('year', value)} years={years} />
+      )}
 
       {period.mode === 'month-range' && (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <MonthSelect value={period.fromMonth} onChange={(value) => period.setValue('fromMonth', value)} />
-          <YearSelect value={period.fromMonthYear} onChange={(value) => period.setValue('fromMonthYear', value)} years={years} />
+          <YearSelect
+            value={period.fromMonthYear}
+            onChange={(value) => period.setValue('fromMonthYear', value)}
+            years={years}
+          />
           <Typography variant="body2">to</Typography>
           <MonthSelect value={period.toMonth} onChange={(value) => period.setValue('toMonth', value)} />
-          <YearSelect value={period.toMonthYear} onChange={(value) => period.setValue('toMonthYear', value)} years={years} />
+          <YearSelect
+            value={period.toMonthYear}
+            onChange={(value) => period.setValue('toMonthYear', value)}
+            years={years}
+          />
         </Stack>
       )}
 
@@ -124,7 +150,9 @@ export function DashboardPeriodControls({
       </Select>
 
       <FormControlLabel
-        control={<Switch size="small" checked={includeUnrated} onChange={(_, checked) => onIncludeUnratedChange(checked)} />}
+        control={
+          <Switch size="small" checked={includeUnrated} onChange={(_, checked) => onIncludeUnratedChange(checked)} />
+        }
         label="Include unrated & planned"
       />
     </Stack>

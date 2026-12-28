@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { pickDefaultYear } from '../utils/meetings'
+import { useToday } from './useToday'
 
 /** Groups any date-bearing list into year tabs. Defaults to the current calendar year, or the most recent year
  * with data if not. Backed by a `?year=` URL search param rather
@@ -9,10 +10,11 @@ import { pickDefaultYear } from '../utils/meetings'
 export function useYearTabs<T extends { date: string }>(items: T[]) {
   const [searchParams, setSearchParams] = useSearchParams()
   const selectedYear = searchParams.get('year')
+  const today = useToday()
 
   const sorted = [...items].sort((a, b) => a.date.localeCompare(b.date))
   const years = [...new Set(sorted.map((item) => item.date.slice(0, 4)))].sort((a, b) => b.localeCompare(a))
-  const currentYear = String(new Date().getFullYear())
+  const currentYear = String(today.getFullYear())
   const defaultYear = String(pickDefaultYear(years.map(Number), Number(currentYear)))
   const effectiveYear = selectedYear && years.includes(selectedYear) ? selectedYear : defaultYear
   const itemsForYear = sorted.filter((item) => item.date.slice(0, 4) === effectiveYear)

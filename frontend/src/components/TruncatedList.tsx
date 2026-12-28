@@ -3,15 +3,7 @@ import { Tooltip, Typography } from '@mui/material'
 /** [maxChars], if given, caps the joined length of the shown items so a long one doesn't wrap the row -- it's
  * dropped into the "+N" count instead. Reserves room for that suffix itself when computing the cutoff. The first
  * item is always shown in full even if it alone exceeds [maxChars]. */
-export function TruncatedList({
-  items,
-  limit = 2,
-  maxChars,
-}: {
-  items: string[]
-  limit?: number
-  maxChars?: number
-}) {
+export function TruncatedList({ items, limit = 2, maxChars }: { items: string[]; limit?: number; maxChars?: number }) {
   if (items.length === 0) return <>—</>
 
   let shownItems = items.slice(0, limit)

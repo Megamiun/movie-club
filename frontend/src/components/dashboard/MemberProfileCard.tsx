@@ -4,7 +4,7 @@ import type { MemberProfile, RankedMovie } from '../../api/types'
 import { contrastTextColor } from '../../utils/color'
 import { resolveTitle, type LanguagePreferences } from '../../utils/title'
 import { useAsync } from '../../hooks/useAsync'
-import { useMemberPhotos } from '../../settings/MemberPhotoContext'
+import { useMemberPhotos } from '../../settings/useMemberPhotos'
 
 function initials(name: string) {
   return name

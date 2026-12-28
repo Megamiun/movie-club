@@ -29,7 +29,15 @@ function TitleList({ movies, club }: { movies: MovieHighlight[]; club: LanguageP
   )
 }
 
-function TimeStatRow({ minutes, totalMinutes, chosenBy }: { minutes: number; totalMinutes?: number; chosenBy?: string }) {
+function TimeStatRow({
+  minutes,
+  totalMinutes,
+  chosenBy,
+}: {
+  minutes: number
+  totalMinutes?: number
+  chosenBy?: string
+}) {
   const days = minutes / 60 / 24
   const weeks = minutes / 60 / 24 / 7
   const withTotal = (personal: string, total: string | null) =>
@@ -47,7 +55,13 @@ function TimeStatRow({ minutes, totalMinutes, chosenBy }: { minutes: number; tot
   const totalDays = totalMinutes != null ? totalMinutes / 60 / 24 : null
   const totalWeeks = totalMinutes != null ? totalMinutes / 60 / 24 / 7 : null
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 2 }}>
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' },
+        gap: 2,
+      }}
+    >
       <StatCard
         label={label('Minutes')}
         value={withTotal(minutes.toLocaleString(), totalMinutes != null ? totalMinutes.toLocaleString() : null)}
@@ -112,9 +126,20 @@ export function DurationStatsCard({
           chosenBy={chosenBy && chosenRuntimeMinutes != null ? chosenBy : undefined}
         />
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
-          <StatCard label={chosenBy ? `Longest movie chosen by ${chosenBy}` : 'Longest movie'} value={<TitleList movies={longestMovies} club={club} />} subtitle={longestMovies[0]?.detail} />
-          <StatCard label={chosenBy ? `Shortest movie chosen by ${chosenBy}` : 'Shortest movie'} value={<TitleList movies={shortestMovies} club={club} />} subtitle={shortestMovies[0]?.detail} />
-          <StatCard label="Average" value={averageRuntimeMinutes != null ? formatDuration(Math.round(averageRuntimeMinutes)) : '—'} />
+          <StatCard
+            label={chosenBy ? `Longest movie chosen by ${chosenBy}` : 'Longest movie'}
+            value={<TitleList movies={longestMovies} club={club} />}
+            subtitle={longestMovies[0]?.detail}
+          />
+          <StatCard
+            label={chosenBy ? `Shortest movie chosen by ${chosenBy}` : 'Shortest movie'}
+            value={<TitleList movies={shortestMovies} club={club} />}
+            subtitle={shortestMovies[0]?.detail}
+          />
+          <StatCard
+            label="Average"
+            value={averageRuntimeMinutes != null ? formatDuration(Math.round(averageRuntimeMinutes)) : '—'}
+          />
         </Box>
       </Stack>
     </Paper>

@@ -32,7 +32,12 @@ import { useAsync } from './hooks/useAsync'
 /** Redirects to the last-visited club, or to the first club if that one is gone. Members with no clubs are asked to create one. */
 function HomeRedirect() {
   const { data: clubs, loading, error } = useAsync(() => clubsApi.list(), [])
-  if (!clubs) return <AsyncState loading={loading} error={error}>{null}</AsyncState>
+  if (!clubs)
+    return (
+      <AsyncState loading={loading} error={error}>
+        {null}
+      </AsyncState>
+    )
   if (clubs.length === 0) return <NoClubPage />
   const lastClubId = getLastVisitedClubId()
   const target = clubs.find((club) => club.id === lastClubId) ?? clubs[0]
@@ -40,7 +45,10 @@ function HomeRedirect() {
 }
 
 function clubPathForPublic(pathname: string): string {
-  const [clubId, section, id, sub, subId] = pathname.replace(/^\/public\//, '').split('/').filter(Boolean)
+  const [clubId, section, id, sub, subId] = pathname
+    .replace(/^\/public\//, '')
+    .split('/')
+    .filter(Boolean)
   const clubBase = `/clubs/${clubId}`
   if (section === 'meetings' && id) return `/meetings/${id}`
   if (section === 'series' && !id) return `${clubBase}/series`

@@ -1,8 +1,18 @@
 import { useSearchParams } from 'react-router-dom'
+import { useToday } from './useToday'
 
 export type DashboardPeriodMode = 'all' | 'month' | 'year' | 'month-range' | 'year-range'
 
-const PARAM_KEYS = ['month', 'year', 'fromMonth', 'fromMonthYear', 'toMonth', 'toMonthYear', 'fromYear', 'toYear'] as const
+const PARAM_KEYS = [
+  'month',
+  'year',
+  'fromMonth',
+  'fromMonthYear',
+  'toMonth',
+  'toMonthYear',
+  'fromYear',
+  'toYear',
+] as const
 type ParamKey = (typeof PARAM_KEYS)[number]
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -17,12 +27,15 @@ const monthLabel = (year: number, month: number) =>
  * `replace: true` on every change so filtering never pollutes browser history. */
 export function useDashboardPeriod() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const now = new Date()
+  const now = useToday()
   const currentYear = now.getFullYear()
   const currentMonth = now.getMonth() + 1
 
   const mode = (searchParams.get('mode') as DashboardPeriodMode | null) ?? 'all'
-  const numbers = Object.fromEntries(PARAM_KEYS.map((key) => [key, Number(searchParams.get(key))])) as Record<ParamKey, number>
+  const numbers = Object.fromEntries(PARAM_KEYS.map((key) => [key, Number(searchParams.get(key))])) as Record<
+    ParamKey,
+    number
+  >
 
   const month = numbers.month || currentMonth
   const year = numbers.year || currentYear

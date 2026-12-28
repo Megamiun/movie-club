@@ -1,5 +1,5 @@
 import AddIcon from '@mui/icons-material/Add'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 import DeleteIcon from '@mui/icons-material/Delete'
 import EventRepeatIcon from '@mui/icons-material/EventRepeat'
 import NavigateBeforeIcon from '@mui/icons-material/NavigateBefore'
@@ -29,7 +29,7 @@ import { ApiError } from '../api/client'
 import { AsyncState } from '../components/AsyncState'
 import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
-import { useDateDisplay } from '../settings/DateDisplayContext'
+import { useDateDisplay } from '../settings/useDateDisplay'
 import { formatMeetingDate } from '../utils/date'
 import { orderMeetingsByProximity } from '../utils/meetings'
 import { MovieSection } from './meeting/MovieSection'
@@ -40,7 +40,13 @@ export function MeetingDetailPage() {
   const { meetingId } = useParams<{ meetingId: string }>()
   const navigate = useNavigate()
   const { dateStyle } = useDateDisplay()
-  const { data: meeting, loading, error, reload, silentReload } = useAsync(() => meetingsApi.get(meetingId!), [meetingId])
+  const {
+    data: meeting,
+    loading,
+    error,
+    reload,
+    silentReload,
+  } = useAsync(() => meetingsApi.get(meetingId!), [meetingId])
   const { data: club, silentReload: silentReloadClub } = useAsync(
     () => (meeting ? clubsApi.get(meeting.clubId) : Promise.resolve(null)),
     [meeting?.clubId],
@@ -143,7 +149,9 @@ export function MeetingDetailPage() {
           <>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 2 }}>
               <IconButton
-                {...(previousMeeting ? { component: RouterLink, to: `/meetings/${previousMeeting.id}` } : { disabled: true })}
+                {...(previousMeeting
+                  ? { component: RouterLink, to: `/meetings/${previousMeeting.id}` }
+                  : { disabled: true })}
                 title="Previous meeting"
               >
                 <NavigateBeforeIcon />
@@ -156,35 +164,35 @@ export function MeetingDetailPage() {
                 <NavigateNextIcon />
               </IconButton>
               {viewer && (
-              <>
-              <IconButton onClick={(e) => setAddMenuAnchor(e.currentTarget)} title="Add movie or series">
-                <AddIcon />
-              </IconButton>
-              <Menu anchorEl={addMenuAnchor} open={Boolean(addMenuAnchor)} onClose={() => setAddMenuAnchor(null)}>
-                <MenuItem
-                  onClick={() => {
-                    setAddChoice('movie')
-                    setAddMenuAnchor(null)
-                  }}
-                >
-                  Movie
-                </MenuItem>
-                <MenuItem
-                  onClick={() => {
-                    setAddChoice('series')
-                    setAddMenuAnchor(null)
-                  }}
-                >
-                  Series
-                </MenuItem>
-              </Menu>
-              <IconButton onClick={() => setRescheduleOpen(true)} title="Postpone, swap, or merge this meeting">
-                <EventRepeatIcon />
-              </IconButton>
-              <IconButton onClick={() => setDeleteConfirmOpen(true)} title="Delete this meeting">
-                <DeleteIcon />
-              </IconButton>
-              </>
+                <>
+                  <IconButton onClick={(e) => setAddMenuAnchor(e.currentTarget)} title="Add movie or series">
+                    <AddIcon />
+                  </IconButton>
+                  <Menu anchorEl={addMenuAnchor} open={Boolean(addMenuAnchor)} onClose={() => setAddMenuAnchor(null)}>
+                    <MenuItem
+                      onClick={() => {
+                        setAddChoice('movie')
+                        setAddMenuAnchor(null)
+                      }}
+                    >
+                      Movie
+                    </MenuItem>
+                    <MenuItem
+                      onClick={() => {
+                        setAddChoice('series')
+                        setAddMenuAnchor(null)
+                      }}
+                    >
+                      Series
+                    </MenuItem>
+                  </Menu>
+                  <IconButton onClick={() => setRescheduleOpen(true)} title="Postpone, swap, or merge this meeting">
+                    <EventRepeatIcon />
+                  </IconButton>
+                  <IconButton onClick={() => setDeleteConfirmOpen(true)} title="Delete this meeting">
+                    <DeleteIcon />
+                  </IconButton>
+                </>
               )}
             </Stack>
 
@@ -241,8 +249,8 @@ export function MeetingDetailPage() {
               <DialogTitle>Delete this meeting?</DialogTitle>
               <DialogContent>
                 <Typography variant="body2" color="text.secondary">
-                  This removes the meeting itself. Movies and episodes picked here are not deleted separately by
-                  this action -- they go with it.
+                  This removes the meeting itself. Movies and episodes picked here are not deleted separately by this
+                  action -- they go with it.
                 </Typography>
               </DialogContent>
               <DialogActions>

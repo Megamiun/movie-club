@@ -1,7 +1,21 @@
 import AddIcon from '@mui/icons-material/Add'
 import RefreshIcon from '@mui/icons-material/Refresh'
-import { Alert, Box, Button, Chip, IconButton, List, ListItemButton, ListItemText, MenuItem, Select, Stack, TextField, Typography } from '@mui/material'
-import { useEffect, useState, type FormEvent } from 'react'
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  IconButton,
+  List,
+  ListItemButton,
+  ListItemText,
+  MenuItem,
+  Select,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material'
+import { useState, type FormEvent } from 'react'
 import { Link as RouterLink, useParams, useSearchParams } from 'react-router-dom'
 import { seriesApi } from '../api/series'
 import { mediaItemsApi } from '../api/mediaItems'
@@ -11,7 +25,7 @@ import { AsyncState } from '../components/AsyncState'
 import { ImdbLink } from '../components/ImdbLink'
 import { LanguagePickerDialog } from '../components/LanguagePickerDialog'
 import { ReviewsList } from '../components/ReviewsList'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import { visibleRatingMembers } from '../utils/members'
@@ -25,7 +39,11 @@ export function SeriesDetailPage() {
   const { member: viewer } = useAuth()
 
   const { data: catalog, loading, error, reload, silentReload } = useAsync(() => seriesApi.get(seriesId!), [seriesId])
-  const { data: seasons, reload: reloadSeasons, silentReload: silentReloadSeasons } = useAsync(() => seriesApi.listSeasons(seriesId!), [seriesId])
+  const {
+    data: seasons,
+    reload: reloadSeasons,
+    silentReload: silentReloadSeasons,
+  } = useAsync(() => seriesApi.listSeasons(seriesId!), [seriesId])
   const { data: clubSeries, silentReload: silentReloadClubSeries } = useAsync(
     () => (clubId ? seriesApi.list(clubId) : Promise.resolve([])),
     [clubId],
@@ -39,10 +57,11 @@ export function SeriesDetailPage() {
     () => (clubId ? clubsApi.getRatingScales(clubId) : Promise.resolve([])),
     [clubId],
   )
-  const { data: reviews, reload: reloadReviews, silentReload: silentReloadReviews } = useAsync(
-    () => (clubId ? seriesApi.listReviews(seriesId!, clubId) : Promise.resolve([])),
-    [seriesId, clubId],
-  )
+  const {
+    data: reviews,
+    reload: reloadReviews,
+    silentReload: silentReloadReviews,
+  } = useAsync(() => (clubId ? seriesApi.listReviews(seriesId!, clubId) : Promise.resolve([])), [seriesId, clubId])
   const myReview = reviews?.find((r) => r.memberId === viewer?.id)
   useSmartPolling(() => {
     silentReload()
@@ -60,12 +79,14 @@ export function SeriesDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [importMessage, setImportMessage] = useState<string | null>(null)
 
-  useEffect(() => {
+  const [syncedPick, setSyncedPick] = useState<typeof pick>()
+  if (pick !== syncedPick) {
+    setSyncedPick(pick)
     if (pick) {
       setCustomTitle(pick.customTitle ?? '')
       setPreference(pick.displayTitlePreference === 'CUSTOM' ? 'CUSTOM' : 'ORIGINAL')
     }
-  }, [pick])
+  }
 
   const canEditClubFields = Boolean(viewer && pick)
 
@@ -117,7 +138,12 @@ export function SeriesDetailPage() {
   // Comment stays self-only -- the combined PUT is the only endpoint that touches it, so this passes quality/
   // sentiment through unchanged to avoid clobbering them.
   const handleSaveComment = async (comment: string | null) => {
-    await seriesApi.rate(seriesId!, myReview?.qualityOptionId ?? undefined, myReview?.sentimentOptionId ?? undefined, comment ?? undefined)
+    await seriesApi.rate(
+      seriesId!,
+      myReview?.qualityOptionId ?? undefined,
+      myReview?.sentimentOptionId ?? undefined,
+      comment ?? undefined,
+    )
     reloadReviews()
   }
 
@@ -206,13 +232,20 @@ export function SeriesDetailPage() {
                   </Button>
                   <LanguagePickerDialog
                     translations={displayed.translations}
-                    selectedLanguageCode={displayed.displayTitlePreference === 'LANGUAGE' ? displayed.displayLanguageCode : null}
+                    selectedLanguageCode={
+                      displayed.displayTitlePreference === 'LANGUAGE' ? displayed.displayLanguageCode : null
+                    }
                     onSelect={handlePickLanguage}
                   />
                 </>
               )}
               {viewer && (
-                <IconButton size="small" onClick={handleRefresh} disabled={!displayed.mediaItemId} title="Refresh metadata">
+                <IconButton
+                  size="small"
+                  onClick={handleRefresh}
+                  disabled={!displayed.mediaItemId}
+                  title="Refresh metadata"
+                >
                   <RefreshIcon fontSize="small" />
                 </IconButton>
               )}

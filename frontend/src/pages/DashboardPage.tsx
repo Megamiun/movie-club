@@ -27,13 +27,22 @@ function ImdbSummary({ stats, club }: { stats: DashboardStats; club: LanguagePre
   return (
     <>
       <Typography variant="body2" color="text.secondary">
-        <Box component="span" sx={{ fontWeight: 600 }}>Average:</Box> {stats.averageImdbRating.toFixed(1)}
+        <Box component="span" sx={{ fontWeight: 600 }}>
+          Average:
+        </Box>{' '}
+        {stats.averageImdbRating.toFixed(1)}
       </Typography>
       <Typography variant="body2" color="text.secondary">
-        <Box component="span" sx={{ fontWeight: 600 }}>Highest:</Box> {highestTitle} ({stats.highestImdbMovies[0]?.detail})
+        <Box component="span" sx={{ fontWeight: 600 }}>
+          Highest:
+        </Box>{' '}
+        {highestTitle} ({stats.highestImdbMovies[0]?.detail})
       </Typography>
       <Typography variant="body2" color="text.secondary">
-        <Box component="span" sx={{ fontWeight: 600 }}>Lowest:</Box> {lowestTitle} ({stats.lowestImdbMovies[0]?.detail})
+        <Box component="span" sx={{ fontWeight: 600 }}>
+          Lowest:
+        </Box>{' '}
+        {lowestTitle} ({stats.lowestImdbMovies[0]?.detail})
       </Typography>
     </>
   )
@@ -81,7 +90,10 @@ export function DashboardPage() {
     () => dashboardApi.get(club.id, period.from ?? undefined, period.to ?? undefined, includeUnrated, memberId),
     [club.id, period.from, period.to, includeUnrated, memberId],
   )
-  const { data: scales, silentReload: silentReloadScales } = useAsync(() => clubsApi.getRatingScales(club.id), [club.id])
+  const { data: scales, silentReload: silentReloadScales } = useAsync(
+    () => clubsApi.getRatingScales(club.id),
+    [club.id],
+  )
   useSmartPolling(() => {
     silentReload()
     silentReloadScales()
@@ -131,7 +143,11 @@ export function DashboardPage() {
             />
 
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr' }, gap: 3 }}>
-              <WorldMapCard buckets={stats.countryCounts} emptyMessage="No countries to show for this period." selectedChooser={selectedChooser} />
+              <WorldMapCard
+                buckets={stats.countryCounts}
+                emptyMessage="No countries to show for this period."
+                selectedChooser={selectedChooser}
+              />
             </Box>
 
             <TimelineCard
@@ -174,7 +190,13 @@ export function DashboardPage() {
               <Typography variant="h6" gutterBottom>
                 Member profiles
               </Typography>
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' }, gap: 2 }}>
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
+                  gap: 2,
+                }}
+              >
                 {stats.memberProfiles.map((profile) => (
                   <MemberProfileCard key={profile.memberId} profile={profile} club={club} clubId={club.id} />
                 ))}

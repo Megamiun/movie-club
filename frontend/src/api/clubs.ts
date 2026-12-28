@@ -16,8 +16,7 @@ export const clubsApi = {
 
   removeMember: (clubId: string, memberId: string) => api.delete<void>(`/clubs/${clubId}/members/${memberId}`),
 
-  updateRotation: (clubId: string, memberIds: string[]) =>
-    api.put<void>(`/clubs/${clubId}/rotation`, { memberIds }),
+  updateRotation: (clubId: string, memberIds: string[]) => api.put<void>(`/clubs/${clubId}/rotation`, { memberIds }),
 
   updateColor: (clubId: string, memberId: string, color: string) =>
     api.patch<ClubMember>(`/clubs/${clubId}/members/${memberId}/color`, { color }),

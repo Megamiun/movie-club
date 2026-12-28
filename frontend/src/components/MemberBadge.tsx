@@ -1,6 +1,6 @@
 import { Avatar, Tooltip } from '@mui/material'
 import type { ClubMember } from '../api/types'
-import { useMemberPhotos } from '../settings/MemberPhotoContext'
+import { useMemberPhotos } from '../settings/useMemberPhotos'
 import { contrastTextColor } from '../utils/color'
 import { initials } from '../utils/members'
 import { strongPastelHex } from '../utils/pastelColor'
