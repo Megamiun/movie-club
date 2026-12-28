@@ -40,7 +40,7 @@ GET http://localhost:8080/clubs/{{clubId}}/series
 Authorization: Bearer {{jwt}}
 
 ### 5. Import all seasons and episodes for a series automatically from TMDB
-POST http://localhost:8080/series/{{seriesId}}/import-seasons
+POST http://localhost:8080/clubs/{{clubId}}/series/{{seriesId}}/import-seasons
 Authorization: Bearer {{jwt}}
 
 ### 6. Add season 1 manually

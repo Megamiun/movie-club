@@ -137,7 +137,7 @@ Meetings anchor movies and series episode picks.
    - `POST /episodes/{episodeId}/refresh-metadata` — Episode keeps its own dedicated route, since a
      never-yet-refreshed episode has no `mediaItemId` yet for the consolidated route to address.
 2. **Bulk TV Season Import**:
-   - `POST /series/{seriesId}/import-seasons` (fetches all seasons and episode metadata from TMDB in bulk).
+   - `POST /clubs/{clubId}/series/{seriesId}/import-seasons` (fetches all seasons and episode metadata from TMDB in bulk).
 
 
 ---
