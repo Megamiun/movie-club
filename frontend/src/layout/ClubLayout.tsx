@@ -35,8 +35,8 @@ export function ClubLayout() {
 
   return (
     <Box>
-      <AsyncState loading={loading} error={error}>
-        <Tabs value={activeTab} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile sx={{ mb: 3 }}>
+      <Box sx={{ position: 'sticky', top: 0, zIndex: 2, bgcolor: 'background.default', mb: 3 }}>
+        <Tabs value={activeTab} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
           {TABS.map((tab) => (
             <Tab
               key={tab.path}
@@ -47,6 +47,8 @@ export function ClubLayout() {
             />
           ))}
         </Tabs>
+      </Box>
+      <AsyncState loading={loading} error={error}>
         <Outlet context={{ club, reload, silentReload }} />
       </AsyncState>
     </Box>

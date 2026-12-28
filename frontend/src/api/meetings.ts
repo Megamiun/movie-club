@@ -15,8 +15,8 @@ export interface MeetingDraft {
 }
 
 export const meetingsApi = {
-  list: (clubId: string, year?: number) =>
-    api.get<MeetingWithPicks[]>(`/clubs/${clubId}/meetings${year ? `?year=${year}` : ''}`),
+  list: (clubId: string, year?: number, signal?: AbortSignal) =>
+    api.get<MeetingWithPicks[]>(`/clubs/${clubId}/meetings${year ? `?year=${year}` : ''}`, signal),
 
   listYears: (clubId: string) => api.get<number[]>(`/clubs/${clubId}/meetings/years`),
 

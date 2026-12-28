@@ -119,7 +119,7 @@ export function MeetingsPage() {
     loading: yearsLoading, error: yearsError, reload: reloadYears, silentReload: silentReloadYears,
   } = useMeetingYears(club.id)
   const { data: meetings, loading, error, reload, silentReload, setData: updateMeetings } =
-    useAsync(() => meetingsApi.list(club.id, effectiveYear), [club.id, effectiveYear])
+    useAsync((signal) => meetingsApi.list(club.id, effectiveYear, signal), [club.id, effectiveYear])
   const { data: scales, silentReload: silentReloadScales } = useAsync(() => clubsApi.getRatingScales(club.id), [club.id])
   const [generateOpen, setGenerateOpen] = useState(false)
   const [typeFilters, setTypeFilters] = useState(loadMeetingTypeFilters)
@@ -257,7 +257,7 @@ export function MeetingsPage() {
         </Alert>
       )}
 
-      <AsyncState loading={loading || yearsLoading} error={error ?? yearsError}>
+      <AsyncState loading={(loading && meetings === null) || yearsLoading} error={error ?? yearsError}>
         {years.length === 0 ? (
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             {addMeetingsButton}
@@ -265,7 +265,11 @@ export function MeetingsPage() {
           </Stack>
         ) : (
           <>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 2, mb: 2 }}>
+            <Stack
+              direction="row"
+              spacing={1}
+              sx={{ alignItems: 'center', position: 'sticky', top: 48, zIndex: 1, bgcolor: 'background.default', pt: 2, pb: 2 }}
+            >
               {addMeetingsButton}
               <Tabs
                 value={effectiveYear}

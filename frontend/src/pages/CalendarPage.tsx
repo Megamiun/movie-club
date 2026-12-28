@@ -77,8 +77,9 @@ export function CalendarPage() {
     loading: yearsLoading, error: yearsError, silentReload: silentReloadYears,
   } = useMeetingYears(club.id)
   const { data: meetings, loading, error, silentReload } =
-    useAsync(() => meetingsApi.list(club.id, effectiveYear), [club.id, effectiveYear])
+    useAsync((signal) => meetingsApi.list(club.id, effectiveYear, signal), [club.id, effectiveYear])
   const { data: scales, silentReload: silentReloadScales } = useAsync(() => clubsApi.getRatingScales(club.id), [club.id])
+  const switchingYear = loading && meetings !== null
   useSmartPolling(() => {
     silentReload()
     silentReloadScales()
@@ -163,18 +164,20 @@ export function CalendarPage() {
         </Alert>
       )}
 
-      <AsyncState loading={loading || yearsLoading} error={error ?? yearsError}>
+      {years.length > 0 && (
+        <Tabs value={effectiveYear} onChange={(_, year) => setSelectedYear(year)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile sx={{ mb: 3, position: 'sticky', top: 48, zIndex: 1, bgcolor: 'background.default' }}>
+              {years.map((year) => (
+                <Tab key={year} value={year} label={year} />
+              ))}
+        </Tabs>
+      )}
+
+      <AsyncState loading={(loading && meetings === null) || yearsLoading} error={error ?? yearsError}>
         {years.length === 0 ? (
           <Typography color="text.secondary">No meetings yet.</Typography>
         ) : (
           <>
-            <Tabs value={effectiveYear} onChange={(_, year) => setSelectedYear(year)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile sx={{ mb: 3 }}>
-              {years.map((year) => (
-                <Tab key={year} value={year} label={year} />
-              ))}
-            </Tabs>
-
-            <Box ref={gridRef}>
+            <Box ref={gridRef} sx={{ opacity: switchingYear ? 0.4 : 1, transition: 'opacity 0.15s' }}>
               {months.map(({ month, meetings: monthMeetings }) => {
                 const cards = monthMeetings.flatMap((meeting) =>
                   cardsFor(meeting, mediaFilters, scales ?? [], visibleRatingMembers(club.members, member !== null), member?.id),

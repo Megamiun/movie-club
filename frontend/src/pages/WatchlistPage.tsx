@@ -102,7 +102,7 @@ export function WatchlistPage() {
       />
 
       <AsyncState loading={loading} error={error}>
-        <Stack spacing={4} sx={{ mt: 3 }}>
+        <Stack spacing={0} sx={{ mt: 3 }}>
           {orderedMembers.map((sectionMember) => (
             <WatchlistMemberSection
               key={sectionMember.memberId}
@@ -189,7 +189,19 @@ function WatchlistMemberSection({
 
   return (
     <Box>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1, flexWrap: 'wrap' }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: 'center',
+          height: 56,
+          flexWrap: 'wrap',
+          position: 'sticky',
+          top: 48,
+          zIndex: 1,
+          bgcolor: 'background.default',
+        }}
+      >
         <MemberBadge member={member} size={28} />
         <Typography variant="h6">{member.name}</Typography>
         {entries.length > 0 && (
@@ -244,6 +256,7 @@ function WatchlistMemberSection({
           </Box>
         </SortableContext>
       </DndContext>
+      <Box sx={{ height: 96 }} />
     </Box>
   )
 }
