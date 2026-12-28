@@ -26,7 +26,8 @@ import { balancedColumns, chunkRows } from '../utils/posterGrid'
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' })
 
-const POSTER_GRID_GAP = 24
+const POSTER_GRID_ROW_GAP = 24
+const POSTER_GRID_COLUMN_GAP = 32
 
 const CALENDAR_MEDIA_FILTERS_KEY = 'movieclub.calendarMediaFilters'
 const CALENDAR_SHOW_RATINGS_KEY = 'movieclub.calendarShowRatings'
@@ -90,7 +91,6 @@ export function CalendarPage() {
   const [sharingMonth, setSharingMonth] = useState<string | null>(null)
   const [shareError, setShareError] = useState<string | null>(null)
   const [gridRef, gridWidth] = useContainerWidth<HTMLDivElement>()
-  const gridGap = POSTER_GRID_GAP
 
   useEffect(() => {
     localStorage.setItem(CALENDAR_MEDIA_FILTERS_KEY, JSON.stringify(mediaFilters))
@@ -183,7 +183,7 @@ export function CalendarPage() {
                   cardsFor(meeting, mediaFilters, scales ?? [], visibleRatingMembers(club.members, member !== null), member?.id),
                 )
                 if (cards.length === 0) return null
-                const columns = balancedColumns(cards.length, gridWidth, gridGap)
+                const columns = balancedColumns(cards.length, gridWidth, POSTER_GRID_COLUMN_GAP)
                 // One flex row per chunk, not a shared CSS grid, so a short trailing row centers on its own
                 // instead of sitting left-stuck in the full rows' column tracks.
                 const rows = columns ? chunkRows(cards, columns) : [cards]
@@ -202,11 +202,11 @@ export function CalendarPage() {
                         {sharingMonth === month ? <CircularProgress size={16} /> : <IosShareIcon fontSize="small" />}
                       </IconButton>
                     </Stack>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${gridGap}px` }}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${POSTER_GRID_ROW_GAP}px` }}>
                       {rows.map((row, index) => (
                         <Box
                           key={index}
-                          sx={{ display: 'flex', flexWrap: 'wrap', gap: `${gridGap}px`, justifyContent: 'center' }}
+                          sx={{ display: 'flex', flexWrap: 'wrap', columnGap: `${POSTER_GRID_COLUMN_GAP}px`, rowGap: `${POSTER_GRID_ROW_GAP}px`, justifyContent: 'center' }}
                         >
                           {row.map((card) => (
                             <PosterCard key={card.key} card={card} showRatings={showRatings} />

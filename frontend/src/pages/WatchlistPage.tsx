@@ -240,7 +240,7 @@ function WatchlistMemberSection({
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         {/* rectSortingStrategy, not verticalListSortingStrategy -- cards wrap into a grid, not a single column. */}
         <SortableContext items={visibleEntries.map((entry) => entry.id)} strategy={rectSortingStrategy}>
-          <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${CARD_WIDTH}px, 1fr))`, gap: 1.5 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${CARD_WIDTH}px, 1fr))`, columnGap: 3, rowGap: 3 }}>
             {visibleEntries.map((entry) => (
               <WatchlistCard
                 key={entry.id}

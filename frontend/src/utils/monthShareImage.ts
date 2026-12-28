@@ -4,6 +4,7 @@ const IMAGE_WIDTH = 1080
 const IMAGE_HEIGHT = 1920
 const PADDING = 60
 const GAP = 40
+const COLUMN_GAP = 64
 const MAX_ROW_GAP = 150
 const CORNER_RADIUS = 16
 const HEADER_HEIGHT = 96
@@ -49,7 +50,7 @@ export async function generateMonthShareImage(posters: MonthSharePoster[], label
   const gridTopPadding = TOP_MARGIN + HEADER_HEIGHT
   const availableWidth = IMAGE_WIDTH - PADDING * 2
   const availableHeight = IMAGE_HEIGHT - gridTopPadding - PADDING
-  let tileWidth = (availableWidth - GAP * (columns - 1)) / columns
+  let tileWidth = (availableWidth - COLUMN_GAP * (columns - 1)) / columns
   let tileHeight = tileWidth * 1.5
   const rows = Math.ceil(images.length / columns)
   const naturalGridHeight = rows * tileHeight + (rows - 1) * GAP
@@ -71,7 +72,7 @@ export async function generateMonthShareImage(posters: MonthSharePoster[], label
     gridHeight = rows * tileHeight + (rows - 1) * rowGap
   }
 
-  const gridWidth = columns * tileWidth + (columns - 1) * GAP
+  const gridWidth = columns * tileWidth + (columns - 1) * COLUMN_GAP
   const gridTop = gridTopPadding + (availableHeight - gridHeight) / 2
   const gridLeft = PADDING + (availableWidth - gridWidth) / 2
 
@@ -79,9 +80,9 @@ export async function generateMonthShareImage(posters: MonthSharePoster[], label
     const row = Math.floor(index / columns)
     const col = index % columns
     const itemsInRow = Math.min(columns, images.length - row * columns)
-    const rowWidth = itemsInRow * tileWidth + (itemsInRow - 1) * GAP
+    const rowWidth = itemsInRow * tileWidth + (itemsInRow - 1) * COLUMN_GAP
     const rowLeft = gridLeft + (gridWidth - rowWidth) / 2
-    const x = rowLeft + col * (tileWidth + GAP)
+    const x = rowLeft + col * (tileWidth + COLUMN_GAP)
     const y = gridTop + row * (tileHeight + rowGap)
     drawPoster(ctx, img, x, y, tileWidth, tileHeight)
     drawEmojiBadges(ctx, posters[index].emojis, x, y, tileWidth)
@@ -147,14 +148,14 @@ function drawPoster(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: num
   ctx.restore()
 }
 
-/** Draws each emoji as a circular badge on the poster's right edge, a third of it inside the poster and the rest
- * over the border, starting half a badge-spacing below the top edge and stacking downward. Must run after `drawPoster` releases
+/** Draws each emoji as a circular badge centred on the poster's right edge, half inside the poster and half over
+ * the border, starting half a badge-spacing below the top edge and stacking downward. Must run after `drawPoster` releases
  * its clip, or the badge would be cut off. */
 function drawEmojiBadges(ctx: CanvasRenderingContext2D, emojis: string[], x: number, y: number, w: number) {
   const radius = w * EMOJI_BADGE_RADIUS_RATIO
   const spacing = w * EMOJI_BADGE_SPACING_RATIO
   emojis.forEach((emoji, index) => {
-    const cx = x + w + radius / 3
+    const cx = x + w
     const cy = y + spacing * (index + 0.5)
     ctx.save()
     ctx.beginPath()
