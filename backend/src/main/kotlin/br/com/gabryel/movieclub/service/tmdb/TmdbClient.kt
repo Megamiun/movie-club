@@ -35,9 +35,7 @@ fun imdbIdIn(input: String): String? = IMDB_ID_REGEX.find(input)?.value
 fun parseImdbId(input: String): String =
     imdbIdIn(input) ?: throw BadRequestException("Invalid IMDB id or URL: $input")
 
-/** Expands a TMDB `poster_path` into a full, directly-loadable image URL -- `w780` rather than the full-size
- * original or a visibly-soft smaller tier like `w154`. Computed once and persisted at add/refresh time, not
- * re-derived per request, so an already-cached row only picks up a size change on its next refresh. */
+/** Full-size `w780` poster URL, computed once at add or refresh time. */
 fun String.toTmdbPosterUrl(): String = "https://image.tmdb.org/t/p/w780$this"
 
 @Serializable
@@ -57,9 +55,7 @@ data class TmdbTvSummary(
     val id: Int,
 )
 
-/** TMDB's own (season, episode) location for an episode resolved by imdb id -- see
- * [TmdbClient.findEpisodeByImdbId]. Not a stand-in for [TmdbEpisodeDetails]: just enough to address the episode
- * by its TMDB path, not its full metadata. */
+/** TMDB's own (season, episode) location for an episode, enough to address it by path. */
 @Serializable
 data class TmdbEpisodeSummary(
     @SerialName("season_number") val seasonNumber: Int,
@@ -125,8 +121,7 @@ data class TmdbProductionCountry(
     val name: String,
 )
 
-/** Movie's `data.title` and TV's `data.name` are the same concept under different keys -- a genuine TMDB API
- * inconsistency, not a typo. Both optional: many translation entries only cover overview text. */
+/** Movie `title` and TV `name` are the same concept under different TMDB keys. Both optional. */
 @Serializable
 data class TmdbTranslationData(
     val title: String? = null,
@@ -145,8 +140,7 @@ data class TmdbTranslationEntry(
 data class TmdbTranslations(
     val translations: List<TmdbTranslationEntry> = emptyList(),
 ) {
-    /** Drops entries with no title override -- resolution only ever needs a language it can show a *title* in,
-     * not a fully-translated overview. */
+    /** Drops entries with no title, since only titled translations can resolve one. */
     fun toTranslations(): List<Translation> = translations.mapNotNull { entry ->
         (entry.data.title ?: entry.data.name)?.takeIf(String::isNotBlank)?.let { title ->
             Translation(entry.languageCode, entry.countryCode, entry.englishName, title)
@@ -274,8 +268,7 @@ class TmdbClient(private val accessToken: String, engine: HttpClientEngine = CIO
         install(ContentNegotiation) {
             json(Json { ignoreUnknownKeys = true })
         }
-        // Without this, a non-2xx TMDB response decodes as if it succeeded -- most DTOs here default fields to
-        // empty/null for legitimate "found nothing" cases, so an error body would silently look like a not-found.
+        // A non-2xx must fail loudly, or an error body decodes as an empty not-found.
         expectSuccess = true
         HttpResponseValidator {
             handleResponseExceptionWithRequest { cause, _ ->
@@ -288,19 +281,14 @@ class TmdbClient(private val accessToken: String, engine: HttpClientEngine = CIO
         }
     }
 
-    /** Fetches a TMDB CDN poster image's raw bytes, to proxy it back through our own origin -- TMDB's CDN sends
-     * no CORS headers, which taints a `<canvas>` that loads it directly and blocks `toBlob`/`toDataURL`. [url]
-     * is expected to already be a full TMDB image URL. */
+    /** Fetches a TMDB poster's bytes so the server can proxy them. TMDB's CDN sends no CORS headers. */
     suspend fun fetchImageBytes(url: String): ByteArray = http.get(url).body()
 
     suspend fun findByImdbId(imdbId: String): TmdbMovieSummary? = find(imdbId).movieResults.firstOrNull()
 
     suspend fun findTvByImdbId(imdbId: String): TmdbTvSummary? = find(imdbId).tvResults.firstOrNull()
 
-    /** Resolves an episode's own imdb id back to TMDB's *own* (season, episode) numbering -- an episode's stored
-     * number can be OMDb's corrected number rather than TMDB's own (see
-     * [br.com.gabryel.movieclub.service.SeriesService.importSeasonsAndEpisodes]), so it can't always be trusted
-     * as a `/tv/{id}/season/{n}/episode/{m}` path segment directly. */
+    /** Resolves an episode's imdb id to TMDB's own (season, episode) numbering, which can differ from ours. */
     suspend fun findEpisodeByImdbId(imdbId: String): TmdbEpisodeSummary? = find(imdbId).tvEpisodeResults.firstOrNull()
 
     suspend fun getMovieDetails(tmdbId: Int): TmdbMovieDetails =
@@ -324,8 +312,7 @@ class TmdbClient(private val accessToken: String, engine: HttpClientEngine = CIO
     suspend fun getSeasonDetails(tvId: Int, seasonNumber: Int): TmdbSeasonDetails =
         http.get("$BASE_URL/tv/$tvId/season/$seasonNumber") { authorized() }.body()
 
-    /** Resolves a crew/cast member's TMDB person id to their IMDB id (`nm...`) -- [TmdbCrewMember] only carries
-     * the TMDB id. */
+    /** Resolves a TMDB person id to their IMDB id. */
     suspend fun getPersonExternalIds(personId: Int): TmdbExternalIds =
         http.get("$BASE_URL/person/$personId/external_ids") { authorized() }.body()
 

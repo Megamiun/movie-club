@@ -119,9 +119,7 @@ class MovieService(
         return movie
     }
 
-    /** Ensures a MediaItem *and* the shared Movie catalog row exist for [tmdbId], without picking it to any
-     * meeting -- used for a Watchlist-only add (`WatchlistService.fetchMovieMediaItem`), so `resolveTitle` has
-     * real `originalLanguage`/`translations` to work with instead of silently skipping the club's language rules. */
+    /** Ensures the MediaItem and Movie catalog row exist for [tmdbId], without picking it to a meeting. */
     suspend fun findOrCreateCatalogMediaItem(tmdbId: Int): MediaItemRow {
         val details = tmdbClient.getMovieDetails(tmdbId)
         val imdbId = details.externalIds?.imdbId
@@ -135,9 +133,7 @@ class MovieService(
         return mediaItem
     }
 
-    /** Same as [findOrCreateCatalogMediaItem], for a caller that only has [imdbId] and a possibly-null
-     * [knownTmdbId] -- resolves one via TMDB search first when missing. Used by `MediaItemService`'s consolidated
-     * refresh endpoint and `MetadataRefreshJob`. */
+    /** Like [findOrCreateCatalogMediaItem], but resolves a missing TMDB id by IMDB id first. */
     suspend fun refreshByImdbId(imdbId: String, knownTmdbId: String? = null): MediaItemRow {
         val tmdbId = knownTmdbId?.toIntOrNull()
             ?: tmdbClient.findByImdbId(imdbId)?.id
@@ -159,8 +155,7 @@ class MovieService(
         return movieRepository.updateTmdbMetadata(movieId, metadata, mediaItem.id)
     }
 
-    /** Find-or-creates the director's [br.com.gabryel.movieclub.db.repositories.dto.PersonRow], keyed primarily on
-     * [directorTmdbId] -- the IMDB id lookup is itself best-effort and must never block adding/refreshing the movie. */
+    /** Find-or-creates the director. The IMDB id lookup is best-effort. */
     private suspend fun resolveDirectorPersonId(directorName: String?, directorTmdbId: Int?): Uuid? {
         if (directorName == null) return null
         val directorImdbId = directorTmdbId?.let { runCatching { tmdbClient.getPersonExternalIds(it).imdbId }.getOrNull() }
@@ -214,9 +209,7 @@ class MovieService(
         return movieRepository.updateWatchLink(movieId, watchLink)
     }
 
-    /** Repoints the same pick row at a different meeting -- unlike delete-then-re-add, this keeps the pick's id,
-     * reviews, custom title, and watch link intact (same primitive [MeetingService.mergeMeetings] uses). Both
-     * meetings must belong to the same club, and the movie can't already be picked there. */
+    /** Moves the same pick row to another meeting in the club, keeping its id and reviews. */
     fun moveToMeeting(movieId: Uuid, actingMemberId: Uuid, newMeetingId: Uuid): MovieRow {
         val movie = requireMovieAccess(movieId, actingMemberId)
         val newMeeting = requireMeetingAccess(newMeetingId, actingMemberId)
@@ -274,10 +267,7 @@ class MovieService(
         return updated
     }
 
-    /** Sets only the quality rating, leaving sentiment/comment untouched -- see [MovieRepository.updateReviewQuality]
-     * for why this is safe against a concurrent [rateSentiment] call. [targetMemberId] isn't restricted to the
-     * acting member: any club member may correct another's quality/sentiment pick. [rate] has no such parameter,
-     * keeping comments self-only. */
+    /** Sets only the quality rating, leaving sentiment and comment untouched. */
     fun rateQuality(movieId: Uuid, actingMemberId: Uuid, qualityOptionId: Uuid?, targetMemberId: Uuid = actingMemberId): MovieReviewRow {
         val (clubId, globalMovieId) = requireMovieClub(movieId, actingMemberId)
         if (targetMemberId != actingMemberId) clubService.requireMembership(clubId, targetMemberId)
@@ -304,9 +294,7 @@ class MovieService(
         return updated
     }
 
-    /** Logs one history row per review field that actually changed, comparing [previous] (read just before the
-     * write, best-effort for history only -- the write itself stays atomic) against [updated]. [subjectMemberId]
-     * is whose review this is, which can differ from [changedBy] since any member may correct another's rating. */
+    /** Logs one history row per review field that changed. History is best-effort. */
     private fun logReviewChanges(
         clubId: Uuid,
         globalMovieId: Uuid,

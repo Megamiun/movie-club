@@ -290,7 +290,7 @@ ktlint. This section covers conventions ktlint can't check.
   - `(season, number)` collisions are tracked live across the run, because that's a real database constraint.
 - **Episode metadata**: `air_date`, `overview`, `runtime`, director (a `people` row), `imdb_id` (from `external_ids`,
   requested with the episode fetch), `imdb_rating` (OMDb, using `imdb_id`), and `metadata_fetched_at`. Episodes have no
-  poster or title of their own beyond the CSV or user-entered title. The meetings table shows the episode's own rating or
+  poster or title of their own beyond a user-entered title. The meetings table shows the episode's own rating or
   nothing. It never falls back to the series rating.
 - **Episode codes**: rows show `S#E#`. `Episode` has only `seasonId`, so season numbers come from `GET /seasons/{seasonId}`
   through the shared `useSeasonNumbers` hook. `episodeCode()` (`utils/episode.ts`) falls back to `E#` while loading, and
@@ -299,9 +299,6 @@ ktlint. This section covers conventions ktlint can't check.
 - **Up next**: `GET /clubs/{clubId}/episodes/next-suggestions` suggests, for each followed series, the earliest unscheduled
   episode for this club. Series with nothing left are omitted. A series whose `status` says it's no longer running is
   skipped, unless the club is watchlisting it. Series with no `status` yet count as running.
-- **CSV import of series** loads the full season and episode catalog from TMDB first, then matches each CSV row by
-  `(season_number, episode_number)`. A row with no matching TMDB episode is a warning. If the series can't be matched to
-  TMDB, the importer creates seasons and episodes from the CSV alone.
 
 ### WatchlistEntry
 
@@ -405,31 +402,5 @@ ktlint. This section covers conventions ktlint can't check.
 - Club stats dashboard, with a per-member filter
 - Public read-only view, opted into per club and per member
 - Metadata refresh: nightly sweep, plus manual refresh per item
-- CSV import for the existing 2025–2027 data
 - Year-at-a-time schedule generation
 - No push notifications
-
-## Existing Data
-
-The CSV importer reads the club's own spreadsheet exports, which aren't committed to the repo. There are three kinds:
-
-- Movies by year: the main schedule and ratings
-- Series: episodes with watch dates and ratings
-- Reserve: a per-member watchlist backlog
-
-The importer also accepts `comments`, a per-movie comments file.
-
-CSV conventions:
-
-- `Choice` is the member initial (for example `A` or `B`) who chose the movie. It's arbitrary and club-configurable, not
-  hardcoded. The `mappings` request field maps each initial to a member id per import.
-- A blank `When?` inherits the date from the row above.
-- `IMDB Id` is the `tt` id used for the TMDB lookup.
-- The importer reads only `Choice`, the rating columns, and `IMDB Id`. Descriptive columns (title, year, director, duration,
-  genre, country) are ignored, and TMDB supplies them.
-- The series file has one `IMDB Id` per series, read from the series header row. It drives the full-catalog import
-  described under Series. An absent id skips that series with a warning.
-- Series rows with `Choice` = `Film` are standalone companion movies. The series importer parses them
-  (`SeriesBlock.standaloneFilms`) and ignores them, with no warning.
-- `POST /clubs/{clubId}/import` accepts several `file` parts in one request. Each is imported against the same `type` and
-  `mappings`, and the results are merged: counts are summed, and `skipped` and `warnings` are concatenated.

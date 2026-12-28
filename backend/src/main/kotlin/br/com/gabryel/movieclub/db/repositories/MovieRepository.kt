@@ -20,8 +20,7 @@ interface MovieRepository {
         watchLink: String? = null,
     ): MovieRow
 
-    /** Same catalog upsert [create] uses internally, exposed standalone for callers that need the catalog row
-     * (e.g. its `translations`) without picking the movie to a meeting. */
+    /** Catalog upsert that [create] uses, for callers that need the row without a pick. */
     fun findOrCreateCatalogEntry(imdbId: String, metadata: TmdbMovieMetadata, mediaItemId: Uuid?): Uuid
 
     fun findById(id: Uuid): MovieRow?
@@ -46,27 +45,20 @@ interface MovieRepository {
 
     fun updateTmdbMetadata(movieId: Uuid, metadata: TmdbMovieMetadata, mediaItemId: Uuid? = null): MovieRow
 
-    /** Reverse lookup from MediaItem to its catalog row's `originalLanguage`/`translations`, keyed by
-     * `Movies.mediaItemId` -- lets a Watchlist entry (no Movie pick of its own) resolve a title. MediaItems with
-     * no matching catalog row are simply absent from the result. */
+    /** Reverse lookup from MediaItem to its catalog title info. Absent when no catalog row backs it. */
     fun findCatalogTitleInfoByMediaItemIds(mediaItemIds: List<Uuid>): Map<Uuid, CatalogTitleInfo>
 
-    /** Refresh candidates, ordered: not-yet-released rows sort last (nothing to usefully refresh yet), then
-     * no-rating-first, then oldest-fetched-first. Eligible: never-fetched, released on/after [recentReleaseSince]
-     * (still-moving ratings), or fetched before [staleBefore]. */
+    /** Refresh candidates: unreleased last, then no-rating first, then oldest-fetched. */
     fun findRefreshCandidates(limit: Int, today: LocalDate, staleBefore: Instant, recentReleaseSince: LocalDate): List<RefreshCandidateRow>
 
     fun count(): Long
 
-    /** MediaItems of type MOVIE referenced by a Watchlist entry but with no matching catalog row at all --
-     * distinct from [findRefreshCandidates], which only refreshes rows that already exist. Backfills entries
-     * added straight to a Watchlist before a catalog row was guaranteed to come with them. */
+    /** MOVIE MediaItems that a Watchlist entry references but no catalog row backs. */
     fun findWatchlistOnlyCandidates(limit: Int): List<RefreshCandidateRow>
 
     fun delete(movieId: Uuid)
 
-    /** [movieId] here (and below) is the *global* catalog id ([MovieRow.globalMovieId]), not a pick's id --
-     * callers must resolve pick -> global before calling in. */
+    /** [movieId] is the global catalog id, not a pick's id. */
     fun upsertReview(
         movieId: Uuid,
         memberId: Uuid,
@@ -77,8 +69,7 @@ interface MovieRepository {
 
     fun findReview(movieId: Uuid, memberId: Uuid): MovieReviewRow?
 
-    /** Touches only [qualityOptionId], unlike [upsertReview] -- so a concurrent sentiment/comment update can
-     * never be clobbered by this call. */
+    /** Sets only [qualityOptionId], leaving other fields untouched. */
     fun updateReviewQuality(movieId: Uuid, memberId: Uuid, qualityOptionId: Uuid?): MovieReviewRow
 
     /** Same as [updateReviewQuality], for `sentimentOptionId`. */

@@ -39,7 +39,7 @@ fun Route.memberRoutes(memberService: MemberService) {
                     bytes = part.provider().toInputStream().use { it.readBytes() }
                     contentType = part.contentType?.toString()
                 }
-                part.dispose()
+                part.release()
             }
 
             val member = memberService.uploadPhoto(

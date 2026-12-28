@@ -19,46 +19,33 @@ interface EpisodeRepository {
 
     fun listByMeeting(meetingId: Uuid): List<EpisodeRow>
 
-    /** Batched form of [listByMeeting]. Unlike [MovieRepository]'s equivalent, [EpisodeRow] carries no `meetingId`
-     * of its own (only the `MeetingEpisodes` join table ties one to a meeting), so the grouping has to happen here,
-     * before that join column is dropped mapping into [EpisodeRow]. */
+    /** Batched [listByMeeting], grouped by meeting. */
     fun listByMeetings(meetingIds: List<Uuid>): Map<Uuid, List<EpisodeRow>>
 
-    /** Matches by episode title or by the parent series' title, scoped to series [clubId] follows -- used to pick
-     * an existing episode to assign to a meeting instead of requiring its raw id. */
+    /** Matches by episode or parent series title, within series [clubId] follows. */
     fun searchByClub(clubId: Uuid, query: String, limit: Int = 20): List<EpisodeSearchRow>
 
-    /** The earliest (by season, then episode number) episode of [globalSeriesId] that [clubId] hasn't scheduled to
-     * any of its own meetings yet -- null if every known episode is already scheduled, or the series has none.
-     * Used to suggest "what's next" when assigning an episode to a meeting. */
+    /** Earliest episode of [globalSeriesId] that [clubId] has not scheduled, or null. */
     fun findNextUnscheduled(clubId: Uuid, globalSeriesId: Uuid): EpisodeRow?
 
-    /** The `imdb_id` of the episode's parent (global) series -- lets a caller resolve a club's own pick of that
-     * series without `EpisodeRepository` depending on `SeriesRepository` itself. */
+    /** The `imdb_id` of the episode's parent series. */
     fun findSeriesImdbId(episodeId: Uuid): String?
 
     /** Batched form of [findSeriesImdbId] for multiple episodes at once, keyed by episode id. */
     fun findSeriesImdbIds(episodeIds: List<Uuid>): Map<Uuid, String>
 
-    /** Schedules the global episode for [meetingId] -- idempotent, since multiple clubs (or repeated calls) may
-     * each want the same episode assigned to their own meeting. */
+    /** Idempotent: schedules the episode for [meetingId]. */
     fun assignToMeeting(episodeId: Uuid, meetingId: Uuid)
 
-    /** Removes this specific meeting's assignment only -- other clubs' assignments of the same episode, if any,
-     * are untouched. */
+    /** Removes only this meeting's assignment. */
     fun unassignFromMeeting(episodeId: Uuid, meetingId: Uuid)
 
     fun updateTmdbMetadata(episodeId: Uuid, metadata: TmdbEpisodeMetadata, mediaItemId: Uuid? = null): EpisodeRow
 
-    /** The episode whose [EpisodeRow.mediaItemId] is [mediaItemId] -- resolves a MediaItem back to the episode
-     * it links to. Movie/Series don't need this since their `imdbId`/`tmdbId` are already cached on the MediaItem
-     * itself. */
+    /** The episode linked to [mediaItemId]. */
     fun findIdByMediaItemId(mediaItemId: Uuid): Uuid?
 
-    /** Refresh candidates, ordered: not-yet-released rows ([today] before their release date) sort *last*
-     * regardless of everything else, then no-rating-first, then oldest-fetched-first. Eligible rows are
-     * never-fetched, released on/after [recentReleaseSince] (still-moving ratings, always eligible), or
-     * fetched before [staleBefore]. */
+    /** Refresh candidates: unreleased last, then no-rating first, then oldest-fetched. */
     fun findRefreshCandidates(limit: Int, today: LocalDate, staleBefore: Instant, recentReleaseSince: LocalDate): List<RefreshCandidateRow>
 
     /** Total episode count, refreshable or not. */
@@ -74,9 +61,7 @@ interface EpisodeRepository {
 
     fun findReview(episodeId: Uuid, memberId: Uuid): EpisodeReviewRow?
 
-    /** Sets *only* [qualityOptionId], creating the review if needed -- unlike [upsertReview], never touches
-     * `sentimentOptionId`/`comment`, so a concurrent update to either can't be clobbered. `null` unambiguously
-     * clears the quality rating. */
+    /** Sets only [qualityOptionId], leaving sentiment and comment untouched. */
     fun updateReviewQuality(episodeId: Uuid, memberId: Uuid, qualityOptionId: Uuid?): EpisodeReviewRow
 
     /** Same as [updateReviewQuality], for `sentimentOptionId` instead. */
@@ -84,11 +69,9 @@ interface EpisodeRepository {
 
     fun listReviews(episodeId: Uuid): List<EpisodeReviewRow>
 
-    /** Batched form of [listReviews] -- each [EpisodeReviewRow] already carries its own `episodeId`, so the
-     * caller groups the flat result itself. */
+    /** Batched [listReviews]. Callers group the flat result by episodeId. */
     fun listReviewsByEpisodes(episodeIds: List<Uuid>): List<EpisodeReviewRow>
 
-    /** Repoints every review using [oldOptionId] (quality or sentiment) to [newOptionId] -- used when a rating
-     * option is deleted, so existing reviews aren't left dangling. */
+    /** Repoints reviews from [oldOptionId] to [newOptionId] when a rating option is deleted. */
     fun reassignRatingOption(oldOptionId: Uuid, newOptionId: Uuid)
 }

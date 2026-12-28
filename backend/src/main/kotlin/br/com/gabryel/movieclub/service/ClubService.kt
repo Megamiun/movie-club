@@ -55,19 +55,15 @@ private val DEFAULT_QUALITY_LABELS = listOf("Excepcional!", "Muito bom", "Bom", 
 private val DEFAULT_SENTIMENT_LABELS =
     listOf("Adorei", "Gostei!", "Ambivalente", "Indiferente", "Desgostei", "Detestei")
 
-/** Matches the original spreadsheet's per-option chip colors (`samples/img_1.png`/`img_2.png`) -- each scale has
- * its own best-to-worst palette rather than a shared gradient. Quality's chips are mostly solid/dark; sentiment's
- * are consistently pastel, so the frontend picks chip text color by luminance rather than assuming either style. */
+/** Per-option chip colors for a rating scale, best to worst. */
 private val DEFAULT_QUALITY_COLORS = listOf("#11734B", "#181492", "#487FBE", "#753800", "#B96713", "#B10202")
 private val DEFAULT_SENTIMENT_COLORS = listOf("#C6DBE1", "#D4EDBC", "#FFE5A0", "#FFE5A0", "#FFC8AA", "#FFCFC9")
 
-/** Auto-assigned to a member's initials badge when they join, cycling by rotation order -- distinct from the
- * rating-scale palettes above, which color rating options, not people. Editable via [ClubService.updateColor]. */
+/** Auto-assigned to a member's badge when they join. Editable via [ClubService.updateColor]. */
 private val MEMBER_COLOR_PALETTE =
     listOf("#EF5350", "#42A5F5", "#66BB6A", "#FFCA28", "#AB47BC", "#26A69A", "#EC407A", "#8D6E63")
 
-/** What one reader of a club may see. Members see everything in the club; an anonymous reader only sees what
- * members have opted into public visibility. */
+/** What one reader may see: everything for members, opted-in data for anonymous readers. */
 class ReadScope(val viewerMemberId: Uuid?, memberships: Lazy<List<ClubMembershipRow>>) {
     val isAnonymous: Boolean get() = viewerMemberId == null
 
@@ -75,8 +71,7 @@ class ReadScope(val viewerMemberId: Uuid?, memberships: Lazy<List<ClubMembership
 
     fun canSeeReviewsOf(memberId: Uuid): Boolean = !isAnonymous || membershipById[memberId]?.reviewsPublic == true
 
-    /** A rating only ever counts inside this club: its member has to belong to the club, and then the same
-     * opt-in rule as [canSeeReviewsOf] applies. */
+    /** A rating counts only if its member is in the club and has opted in, as with [canSeeReviewsOf]. */
     fun canSeeRatingsOf(memberId: Uuid): Boolean = membershipById.containsKey(memberId) && canSeeReviewsOf(memberId)
 
     fun canSeeWatchlistOf(memberId: Uuid): Boolean = !isAnonymous || membershipById[memberId]?.watchlistPublic == true
@@ -96,8 +91,7 @@ class ClubService(
         clubRepository.findMembership(clubId, memberId)
             ?: throw ForbiddenException("Not a member of this club")
 
-    /** Read access for a member ([viewerMemberId] set) or an anonymous viewer (null). Same entry point either way;
-     * only what [ReadScope] lets through differs. */
+    /** Read access for a member or an anonymous viewer. Only what [ReadScope] allows differs. */
     fun readScope(clubId: Uuid, viewerMemberId: Uuid?): ReadScope {
         if (viewerMemberId != null) requireMembership(clubId, viewerMemberId) else requirePubliclyViewable(clubId)
         return ReadScope(viewerMemberId, lazy { clubRepository.listMembers(clubId) })
@@ -108,8 +102,7 @@ class ClubService(
             if (it.role != ADMIN) throw ForbiddenException("Must be a club admin")
         }
 
-    /** Gate for every public/unauthenticated route -- a missing club and an existing-but-private one both throw
-     * the same [NotFoundException], so a public viewer can't tell a private club from a nonexistent one. */
+    /** Gate for public routes. Private and missing clubs throw the same [NotFoundException]. */
     fun requirePubliclyViewable(clubId: Uuid): ClubRow =
         clubRepository.findById(clubId)?.takeIf { it.isPubliclyViewable } ?: throw NotFoundException("Club not found")
 
@@ -200,8 +193,7 @@ class ClubService(
         }
     }
 
-    /** A member's color is personal -- self-service by default, with admins also able to fix one up (e.g. two
-     * members picking clashing colors). */
+    /** Self-service, with admins able to override (for example, clashing colors). */
     fun updateColor(clubId: Uuid, actingMemberId: Uuid, targetMemberId: Uuid, color: String): ClubMemberDetail {
         val actingMembership = requireMembership(clubId, actingMemberId)
         if (actingMemberId != targetMemberId && actingMembership.role != ADMIN)
@@ -300,9 +292,7 @@ class ClubService(
         return ratingScaleRepository.createOption(scaleId, label, position, color, emoji)
     }
 
-    /** A replacement option is mandatory, not optional -- deleting [optionId] would otherwise leave any review
-     * using it pointing at a dangling id, so every review across Movie/Series/Season/Episode is repointed to
-     * [reassignToOptionId] first. Repositories don't depend on each other, so this fan-out lives here. */
+    /** Requires a replacement option. Every review using [optionId] is repointed to it first. */
     fun deleteRatingOption(clubId: Uuid, actingMemberId: Uuid, optionId: Uuid, reassignToOptionId: Uuid) {
         requireAdmin(clubId, actingMemberId)
         val option = requireClubOption(clubId, optionId)
@@ -325,8 +315,7 @@ class ClubService(
         assignContiguousPositions(remainingIds)
     }
 
-    /** Shared by [updateRatingOptionOrder] and [deleteRatingOption]'s reindex -- "these ids, in this order,
-     * become positions 0..N-1". */
+    /** Reindexes [orderedIds] to positions 0..N-1. */
     private fun assignContiguousPositions(orderedOptionIds: List<Uuid>) {
         orderedOptionIds.forEachIndexed { index, optionId -> ratingScaleRepository.updateOptionPosition(optionId, index) }
     }

@@ -177,7 +177,7 @@ npm run lint     # oxlint
 ## API reference & sample data
 
 - [docs/flows.md](docs/flows.md) — auth flow (invite → register → login) with example requests/responses
-- `docs/*.http` files (`auth.http`, `admin.http`, `club.http`, `meetings.http`, `series.http`, `watchlist.http`, `ranking.http`, `import.http`) —
+- `docs/*.http` files (`auth.http`, `admin.http`, `club.http`, `meetings.http`, `series.http`, `watchlist.http`, `ranking.http`) —
   runnable request collections for IntelliJ's or VS Code's REST Client
 
 ## Project structure

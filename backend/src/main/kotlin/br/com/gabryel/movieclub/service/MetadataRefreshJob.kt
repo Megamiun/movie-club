@@ -35,24 +35,7 @@ private sealed class Candidate(val row: RefreshCandidateRow) {
 }
 
 /**
- * Nightly (and admin-triggerable, see `AdminService.triggerMetadataRefresh`) sweep that keeps every Movie/Series/
- * Episode's TMDB/OMDb metadata from going stale -- backfills anything never fetched, and periodically re-fetches
- * already-fetched rows since IMDB ratings drift over time.
- *
- * Budget: [budgetFraction] (20%) of the combined catalog size, recomputed each run so it stays proportional as
- * the catalog grows, within OMDb's free-tier daily quota (1,000 requests/day). Movie/Series/Episode candidates
- * are queried independently then merged and re-sorted by shared priority before the budget is applied, so a
- * stale movie doesn't lose out just because episodes outnumber movies.
- *
- * Also includes MediaItems referenced only by a Watchlist entry with no Movie/Series catalog row, which
- * `findRefreshCandidates` can't see.
- *
- * Priority: not-yet-released rows sort last regardless of anything else, then no-rating rows, then oldest-fetched
- * first. A row fetched more recently than [staleAfter] ago is excluded unless released within
- * [recentReleaseWindow].
- *
- * [callDelay] paces each refresh instead of firing the whole batch back-to-back, since OMDb's quota is shared
- * with every other caller of the same key. One candidate failing doesn't stop the run -- best-effort.
+ * Nightly sweep that refreshes TMDB/OMDb metadata for Movie, Series, and Episode rows, within a daily OMDb budget.
  */
 class MetadataRefreshJob(
     private val movieRepository: MovieRepository,
@@ -74,9 +57,7 @@ class MetadataRefreshJob(
         val staleBefore = now - staleAfter
         val recentReleaseSince = today.minus(4, DateTimeUnit.MONTH)
 
-        // Over-fetch [budget] from each type before merging -- the shared budget is applied only after combining
-        // and re-sorting all three. Watchlist-only candidates need no separate priority handling: a never-fetched
-        // row already sorts to the top tier below.
+        // Over-fetch each type, then apply the shared budget after merging and re-sorting.
         val candidates = (
             movieRepository.findRefreshCandidates(budget, today, staleBefore, recentReleaseSince).map { Candidate.Movie(it) } +
                 seriesRepository.findRefreshCandidates(budget, today, staleBefore, recentReleaseSince).map { Candidate.Series(it) } +
