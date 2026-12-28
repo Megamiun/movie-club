@@ -4,7 +4,6 @@ import br.com.gabryel.movieclub.routing.admin.adminRoutes
 import br.com.gabryel.movieclub.routing.auth.authRoutes
 import br.com.gabryel.movieclub.routing.club.clubRoutes
 import br.com.gabryel.movieclub.routing.dashboard.dashboardRoutes
-import br.com.gabryel.movieclub.routing.import.importRoutes
 import br.com.gabryel.movieclub.routing.mediaitem.mediaItemRoutes
 import br.com.gabryel.movieclub.routing.meeting.meetingRoutes
 import br.com.gabryel.movieclub.routing.member.memberRoutes
@@ -27,7 +26,6 @@ import br.com.gabryel.movieclub.service.SeasonService
 import br.com.gabryel.movieclub.service.SeriesService
 import br.com.gabryel.movieclub.service.WatchlistService
 import br.com.gabryel.movieclub.service.auth.JwtService
-import br.com.gabryel.movieclub.service.csvimport.ImportService
 import br.com.gabryel.movieclub.service.tmdb.TmdbClient
 import io.ktor.server.application.Application
 import io.ktor.server.response.respondText
@@ -45,7 +43,6 @@ fun Application.configureRouting(
     seasonService: SeasonService,
     episodeService: EpisodeService,
     watchlistService: WatchlistService,
-    importService: ImportService,
     adminService: AdminService,
     tmdbClient: TmdbClient,
     mediaItemService: MediaItemService,
@@ -71,7 +68,6 @@ fun Application.configureRouting(
         movieRoutes(movieService, watchlistService)
         seriesRoutes(seriesService, seasonService, episodeService)
         watchlistRoutes(watchlistService)
-        importRoutes(importService)
         adminRoutes(adminService)
         mediaItemRoutes(tmdbClient, mediaItemService)
         dashboardRoutes(dashboardService)

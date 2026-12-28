@@ -378,7 +378,7 @@ class SeriesService(
 
 /** Below this, two titles are treated as unrelated rather than the same episode described slightly differently --
  * picked so formatting drift (e.g. "Jupiter Jazz (1)" vs "Jupiter Jazz: Part 1", 0.75) matches while a two-parter's
- * other half (0.4) doesn't. Not private: [br.com.gabryel.movieclub.service.csvimport.ImportService] reuses it. */
+ * other half (0.4) doesn't. */
 const val TITLE_MATCH_THRESHOLD = 0.5
 
 /** Token-set (Jaccard) similarity in `[0,1]` between two episode titles. Chosen over character-level distance

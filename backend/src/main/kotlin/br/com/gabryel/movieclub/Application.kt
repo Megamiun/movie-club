@@ -39,7 +39,6 @@ import br.com.gabryel.movieclub.service.SeriesService
 import br.com.gabryel.movieclub.service.WatchlistService
 import br.com.gabryel.movieclub.service.auth.Argon2PasswordService
 import br.com.gabryel.movieclub.service.auth.JwtService
-import br.com.gabryel.movieclub.service.csvimport.ImportService
 import br.com.gabryel.movieclub.service.omdb.OmdbClient
 import br.com.gabryel.movieclub.service.storage.S3StorageClient
 import br.com.gabryel.movieclub.service.tmdb.TmdbClient
@@ -158,20 +157,6 @@ fun Application.module() {
         seriesService,
         auditLogService,
     )
-    val importService = ImportService(
-        clubService,
-        meetingRepository,
-        movieRepository,
-        movieService,
-        seriesRepository,
-        seriesService,
-        seasonRepository,
-        episodeRepository,
-        episodeService,
-        watchlistRepository,
-        watchlistService,
-        ratingScaleRepository,
-    )
     val metadataRefreshJob =
         MetadataRefreshJob(movieRepository, seriesRepository, episodeRepository, movieService, seriesService, episodeService)
     val adminService = AdminService(memberRepository, mediaItemRepository, metadataRefreshJob)
@@ -200,7 +185,6 @@ fun Application.module() {
         seasonService,
         episodeService,
         watchlistService,
-        importService,
         adminService,
         tmdbClient,
         mediaItemService,

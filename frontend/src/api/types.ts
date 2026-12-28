@@ -306,28 +306,6 @@ export interface WatchlistEntry {
   position: number
 }
 
-interface ImportRowIssue {
-  row: number
-  reason: string
-}
-
-export interface ImportResult {
-  clubId: string
-  type: string
-  created: number
-  updated: number
-  skipped: ImportRowIssue[]
-  warnings: ImportRowIssue[]
-}
-
-export type ImportType = 'movies' | 'series' | 'reserve' | 'comments'
-
-export interface ImportMemberMapping {
-  choiceInitial: string
-  csvDisplayName: string
-  memberId: string
-}
-
 /** Same raw title fields as other movie references, minus `translations` (backfilled lazily via
  * `useTranslations` only when rendered), so a highlight's title resolves through `resolveTitle` like every
  * other movie title instead of ignoring the club's language preferences. */
