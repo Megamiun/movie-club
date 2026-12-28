@@ -383,6 +383,17 @@ class WrappedCalculatorTest {
     }
 
     @Test
+    fun `a director needs two different movies, not one movie picked twice`() {
+        val first = movie(director = "Someone")
+        val again = first.copy(id = Uuid.random())
+        val other = movie(director = "Somebody else")
+
+        val stats = calculate(listOf(first, again, other).map { pick(it, me to (0 to 0)) })
+
+        assertNull(stats.director)
+    }
+
+    @Test
     fun `the director's movies follow the member's ranking, not the ratings`() {
         val movies = List(3) { movie(director = "Someone") }
         val picks = movies.mapIndexed { index, movie -> pick(movie, me to (index to index)) }
