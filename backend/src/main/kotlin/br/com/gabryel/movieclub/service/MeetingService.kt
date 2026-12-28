@@ -14,8 +14,19 @@ import br.com.gabryel.movieclub.db.repositories.dto.SeriesRow
 import br.com.gabryel.movieclub.exception.BadRequestException
 import br.com.gabryel.movieclub.exception.ConflictException
 import br.com.gabryel.movieclub.exception.NotFoundException
+import br.com.gabryel.movieclub.service.MeetingPlacement.AFTER
+import br.com.gabryel.movieclub.service.MeetingPlacement.BEFORE
+import br.com.gabryel.movieclub.service.MeetingPlacement.SKIPPED
+import br.com.gabryel.movieclub.service.MeetingPlacement.WITHIN
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 import kotlin.uuid.Uuid
+
+private const val MAX_GENERATION_SPAN_YEARS = 3
+private const val MAX_DAY_OF_MONTH = 28
+private const val MAX_GENERATED_MEETINGS = 200
 
 /** Pairs a pick with every member's review of it -- reviews are already club-visible elsewhere, so no need to
  * filter this down to just the acting member. */
@@ -65,6 +76,86 @@ class MeetingService(
     fun listMeetings(clubId: Uuid, viewerMemberId: Uuid?, year: Int? = null): List<MeetingWithPicks> {
         val scope = clubService.readScope(clubId, viewerMemberId)
         return loadPicks(meetingRepository.listByClub(clubId, year)).map { it.visibleTo(scope) }
+    }
+
+    fun planMeetings(
+        clubId: Uuid,
+        actingMemberId: Uuid,
+        from: LocalDate,
+        to: LocalDate,
+        frequency: RecurrenceFrequency,
+        dayOfWeek: DayOfWeek?,
+        dayOfMonth: Int?,
+    ): MeetingPlan {
+        clubService.requireAdmin(clubId, actingMemberId)
+        if (to < from) throw BadRequestException("End date must be on or after the start date")
+        if (from.plus(MAX_GENERATION_SPAN_YEARS, DateTimeUnit.YEAR) < to)
+            throw BadRequestException("A generated period can span at most $MAX_GENERATION_SPAN_YEARS years")
+        if (frequency == RecurrenceFrequency.WEEKLY && dayOfWeek == null)
+            throw BadRequestException("Weekly meetings need a day of the week")
+        if (frequency == RecurrenceFrequency.MONTHLY && (dayOfMonth == null || dayOfMonth !in 1..MAX_DAY_OF_MONTH))
+            throw BadRequestException("Monthly meetings need a day of the month between 1 and $MAX_DAY_OF_MONTH")
+
+        val rotation = clubService.rotationOrder(clubId)
+        val all = meetingRepository.listByClub(clubId).sortedBy { it.date }
+        val inPeriod = all.filter { it.date in from..to }
+        val slotDates = MeetingScheduleGenerator.slots(from, to, frequency, dayOfWeek, dayOfMonth).toSet()
+        val meetings = MeetingScheduleGenerator.plan(
+            from,
+            to,
+            frequency,
+            dayOfWeek,
+            dayOfMonth,
+            rotation,
+            all.map { it.date to it.assignedMemberId },
+        )
+        if (meetings.size > MAX_GENERATED_MEETINGS)
+            throw BadRequestException("A single run can create at most $MAX_GENERATED_MEETINGS meetings")
+
+        val firstNew = meetings.firstOrNull()?.date ?: from
+        val lastNew = meetings.lastOrNull()?.date ?: to
+        val before = all.lastOrNull { it.date < firstNew }
+        val after = all.firstOrNull { it.date > lastNew }
+        val existing = buildList {
+            if (before != null && before.date < from) add(ExistingMeeting(before.date, before.assignedMemberId, BEFORE))
+            inPeriod.forEach {
+                val placement = if (it.date in slotDates) SKIPPED else WITHIN
+                add(ExistingMeeting(it.date, it.assignedMemberId, placement))
+            }
+            if (after != null && after.date > to) add(ExistingMeeting(after.date, after.assignedMemberId, AFTER))
+        }
+        return MeetingPlan(meetings, existing)
+    }
+
+    fun createMeetings(clubId: Uuid, actingMemberId: Uuid, entries: List<PlannedMeeting>): List<MeetingRow> {
+        clubService.requireAdmin(clubId, actingMemberId)
+        if (entries.isEmpty()) throw BadRequestException("No meetings to create")
+        if (entries.size > MAX_GENERATED_MEETINGS)
+            throw BadRequestException("A single run can create at most $MAX_GENERATED_MEETINGS meetings")
+        if (entries.map { it.date }.toSet().size != entries.size)
+            throw BadRequestException("Two meetings cannot share a date")
+        entries.map { it.assignedMemberId }.toSet().forEach { clubService.requireMembership(clubId, it) }
+
+        val taken = meetingRepository
+            .listByClubInRange(clubId, entries.minOf { it.date }, entries.maxOf { it.date })
+            .map { it.date }
+            .toSet()
+        val clash = entries.firstOrNull { it.date in taken }
+        if (clash != null) throw ConflictException("A meeting already exists on ${clash.date}")
+
+        val created = meetingRepository.createAll(clubId, entries.map { it.date to it.assignedMemberId })
+        created.forEach { meeting ->
+            auditLogService.record(
+                clubId = clubId,
+                entityType = MEETING,
+                entityId = meeting.id,
+                field = "created",
+                changedBy = actingMemberId,
+                subjectMemberId = meeting.assignedMemberId,
+                newValue = mapOf("date" to meeting.date.toString(), "assignedMemberId" to meeting.assignedMemberId?.toString()),
+            )
+        }
+        return created
     }
 
     fun listYears(clubId: Uuid, viewerMemberId: Uuid?): List<Int> {

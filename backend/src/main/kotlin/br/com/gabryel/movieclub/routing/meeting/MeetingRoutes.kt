@@ -1,6 +1,7 @@
 package br.com.gabryel.movieclub.routing.meeting
 
 import br.com.gabryel.movieclub.db.repositories.dto.MeetingRow
+import br.com.gabryel.movieclub.exception.BadRequestException
 import br.com.gabryel.movieclub.routing.actingMemberId
 import br.com.gabryel.movieclub.routing.movie.toResponse
 import br.com.gabryel.movieclub.routing.series.toResponse
@@ -10,8 +11,11 @@ import br.com.gabryel.movieclub.routing.uuidPathParam
 import br.com.gabryel.movieclub.routing.viewerMemberId
 import br.com.gabryel.movieclub.service.MeetingEpisodePick
 import br.com.gabryel.movieclub.service.MeetingMoviePick
+import br.com.gabryel.movieclub.service.MeetingPlan
 import br.com.gabryel.movieclub.service.MeetingService
 import br.com.gabryel.movieclub.service.MeetingWithPicks
+import br.com.gabryel.movieclub.service.PlannedMeeting
+import br.com.gabryel.movieclub.service.RecurrenceFrequency
 import io.ktor.http.HttpStatusCode.Companion.Created
 import io.ktor.http.HttpStatusCode.Companion.NoContent
 import io.ktor.server.auth.authenticate
@@ -22,6 +26,7 @@ import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
 fun Route.meetingRoutes(meetingService: MeetingService) {
@@ -53,6 +58,31 @@ fun Route.meetingRoutes(meetingService: MeetingService) {
                 body.assignedMemberId?.toUuidOrBadRequest(),
             )
             call.respond(Created, meeting.toResponse())
+        }
+
+        post("/clubs/{clubId}/meetings/generate") {
+            val body = call.receive<GenerateMeetingsRequest>()
+            val frequency = RecurrenceFrequency.entries.find { it.name == body.frequency }
+                ?: throw BadRequestException("Unknown frequency: ${body.frequency}")
+            val dayOfWeek = body.dayOfWeek?.let { name ->
+                DayOfWeek.entries.find { it.name == name } ?: throw BadRequestException("Unknown day of week: $name")
+            }
+            val clubId = call.uuidPathParam("clubId")
+            val actingMemberId = call.actingMemberId()
+            val from = LocalDate.parse(body.from)
+            val to = LocalDate.parse(body.to)
+            val plan = meetingService.planMeetings(clubId, actingMemberId, from, to, frequency, dayOfWeek, body.dayOfMonth)
+            call.respond(plan.toResponse())
+        }
+
+        post("/clubs/{clubId}/meetings/batch") {
+            val body = call.receive<CreateMeetingsBatchRequest>()
+            val created = meetingService.createMeetings(
+                call.uuidPathParam("clubId"),
+                call.actingMemberId(),
+                body.meetings.map { PlannedMeeting(LocalDate.parse(it.date), it.assignedMemberId.toUuidOrBadRequest()) },
+            )
+            call.respond(Created, created.map { it.toResponse() })
         }
 
         patch("/meetings/{meetingId}") {
@@ -89,6 +119,11 @@ fun Route.meetingRoutes(meetingService: MeetingService) {
         }
     }
 }
+
+private fun MeetingPlan.toResponse() = MeetingPlanResponse(
+    meetings = meetings.map { PlannedMeetingResponse(it.date.toString(), it.assignedMemberId.toString()) },
+    existing = existing.map { ExistingMeetingResponse(it.date.toString(), it.assignedMemberId?.toString(), it.placement.name) },
+)
 
 private fun MeetingRow.toResponse() = MeetingResponse(
     id = id.toString(),

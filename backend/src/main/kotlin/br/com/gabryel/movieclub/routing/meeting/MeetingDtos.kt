@@ -14,6 +14,45 @@ data class CreateMeetingRequest(
 )
 
 @Serializable
+data class GenerateMeetingsRequest(
+    val from: String,
+    val to: String,
+    val frequency: String,
+    val dayOfWeek: String? = null,
+    val dayOfMonth: Int? = null,
+)
+
+@Serializable
+data class MeetingDraftRequest(
+    val date: String,
+    val assignedMemberId: String,
+)
+
+@Serializable
+data class CreateMeetingsBatchRequest(
+    val meetings: List<MeetingDraftRequest>,
+)
+
+@Serializable
+data class PlannedMeetingResponse(
+    val date: String,
+    val assignedMemberId: String,
+)
+
+@Serializable
+data class ExistingMeetingResponse(
+    val date: String,
+    val assignedMemberId: String?,
+    val placement: String,
+)
+
+@Serializable
+data class MeetingPlanResponse(
+    val meetings: List<PlannedMeetingResponse>,
+    val existing: List<ExistingMeetingResponse>,
+)
+
+@Serializable
 data class PostponeMeetingRequest(
     val date: String,
 )

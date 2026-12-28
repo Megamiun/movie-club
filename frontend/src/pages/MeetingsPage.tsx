@@ -4,7 +4,6 @@ import TuneIcon from '@mui/icons-material/Tune'
 import {
   Alert,
   Box,
-  Button,
   IconButton,
   Link,
   Paper,
@@ -19,7 +18,6 @@ import {
   TableHead,
   TableRow,
   Tabs,
-  TextField,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
@@ -41,7 +39,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core'
 import { useForkRef } from '@mui/material/utils'
-import { Fragment, memo, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link as RouterLink, useOutletContext } from 'react-router-dom'
 import { clubsApi } from '../api/clubs'
 import { episodesApi } from '../api/series'
@@ -50,11 +48,11 @@ import { moviesApi } from '../api/movies'
 import { ApiError } from '../api/client'
 import type { MeetingEpisodePick, MeetingMoviePick, MeetingWithPicks, RatingScale, Series } from '../api/types'
 import { AsyncState } from '../components/AsyncState'
+import { GenerateMeetingsDialog } from '../components/GenerateMeetingsDialog'
 import { CountryFlags } from '../components/CountryFlags'
 import { ImdbLink } from '../components/ImdbLink'
 import { ImdbRatingLink } from '../components/ImdbRatingLink'
 import { InlineRatingEditor } from '../components/InlineRatingEditor'
-import { MemberAutocomplete } from '../components/MemberAutocomplete'
 import { MediaTypeFilterButtons } from '../components/MediaTypeFilterButtons'
 import { MemberBadge } from '../components/MemberBadge'
 import { TruncatedList } from '../components/TruncatedList'
@@ -123,9 +121,7 @@ export function MeetingsPage() {
   const { data: meetings, loading, error, reload, silentReload, setData: updateMeetings } =
     useAsync(() => meetingsApi.list(club.id, effectiveYear), [club.id, effectiveYear])
   const { data: scales, silentReload: silentReloadScales } = useAsync(() => clubsApi.getRatingScales(club.id), [club.id])
-  const [date, setDate] = useState('')
-  const [assignedMemberId, setAssignedMemberId] = useState<string | null>(null)
-  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [generateOpen, setGenerateOpen] = useState(false)
   const [typeFilters, setTypeFilters] = useState(loadMeetingTypeFilters)
   const [moveError, setMoveError] = useState<string | null>(null)
   const [activeDrag, setActiveDrag] = useState<PickDragData | null>(null)
@@ -213,21 +209,6 @@ export function MeetingsPage() {
     }
   }
 
-  const handleCreate = async (event: FormEvent) => {
-    event.preventDefault()
-    setSubmitError(null)
-    try {
-      await meetingsApi.create(club.id, date, assignedMemberId ?? undefined)
-      setSelectedYear(Number(date.slice(0, 4)))
-      reloadYears()
-      setDate('')
-      setAssignedMemberId(null)
-      reload()
-    } catch (err) {
-      setSubmitError(err instanceof ApiError ? err.message : 'Something went wrong')
-    }
-  }
-
   const ratingMembers = visibleRatingMembers(club.members, member !== null)
   const columnCount = 10 + ratingMembers.length
   const meetingsForYear = meetings ?? []
@@ -254,6 +235,12 @@ export function MeetingsPage() {
     row?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [effectiveYear, currentYear, meetingsForYear])
 
+  const addMeetingsButton = member ? (
+    <IconButton size="small" title="Generate meetings" onClick={() => setGenerateOpen(true)} sx={{ color: 'text.secondary' }}>
+      <AddIcon sx={{ fontSize: '1.125rem' }} />
+    </IconButton>
+  ) : null
+
   return (
     <Box>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -272,21 +259,27 @@ export function MeetingsPage() {
 
       <AsyncState loading={loading || yearsLoading} error={error ?? yearsError}>
         {years.length === 0 ? (
-          <Typography color="text.secondary">No meetings yet.</Typography>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            {addMeetingsButton}
+            <Typography color="text.secondary">No meetings yet.</Typography>
+          </Stack>
         ) : (
           <>
-            <Tabs
-              value={effectiveYear}
-              onChange={(_, year) => setSelectedYear(year)}
-              variant="scrollable"
-              scrollButtons="auto"
-              allowScrollButtonsMobile
-              sx={{ mb: 2 }}
-            >
-              {years.map((year) => (
-                <Tab key={year} value={year} label={year} />
-              ))}
-            </Tabs>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 2, mb: 2 }}>
+              {addMeetingsButton}
+              <Tabs
+                value={effectiveYear}
+                onChange={(_, year) => setSelectedYear(year)}
+                variant="scrollable"
+                scrollButtons="auto"
+                allowScrollButtonsMobile
+                sx={{ minWidth: 0, flex: 1 }}
+              >
+                {years.map((year) => (
+                  <Tab key={year} value={year} label={year} />
+                ))}
+              </Tabs>
+            </Stack>
             <DndContext
               sensors={sensors}
               collisionDetection={pointerWithin}
@@ -351,37 +344,17 @@ export function MeetingsPage() {
         )}
       </AsyncState>
 
-      {member && (
-      <Box component="form" onSubmit={handleCreate} sx={{ mt: 3 }}>
-        <Typography variant="subtitle1" gutterBottom>
-          New meeting
-        </Typography>
-        {submitError && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {submitError}
-          </Alert>
-        )}
-        <Stack direction="row" spacing={1}>
-          <TextField
-            label="Date"
-            type="date"
-            size="small"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            slotProps={{ inputLabel: { shrink: true } }}
-            required
-          />
-          <MemberAutocomplete
-            members={club.members}
-            value={assignedMemberId}
-            onChange={setAssignedMemberId}
-            label="Assigned member (optional)"
-          />
-          <Button type="submit" variant="contained" startIcon={<AddIcon />}>
-            Create
-          </Button>
-        </Stack>
-      </Box>
+      {generateOpen && (
+        <GenerateMeetingsDialog
+          clubId={club.id}
+          members={club.members}
+          onClose={() => setGenerateOpen(false)}
+          onCreated={(year) => {
+            setSelectedYear(year)
+            reloadYears()
+            reload()
+          }}
+        />
       )}
     </Box>
   )

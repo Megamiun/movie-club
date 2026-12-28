@@ -7,6 +7,8 @@ import kotlin.uuid.Uuid
 interface MeetingRepository {
     fun create(clubId: Uuid, date: LocalDate, assignedMemberId: Uuid? = null): MeetingRow
 
+    fun createAll(clubId: Uuid, entries: List<Pair<LocalDate, Uuid?>>): List<MeetingRow>
+
     fun findById(id: Uuid): MeetingRow?
 
     fun findByClubAndDate(clubId: Uuid, date: LocalDate): MeetingRow?

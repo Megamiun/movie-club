@@ -186,6 +186,9 @@ class ClubService(
         clubRepository.removeMember(clubId, targetMemberId)
     }
 
+    fun rotationOrder(clubId: Uuid): List<Uuid> =
+        clubRepository.listMembers(clubId).sortedBy { it.rotationOrder }.map { it.memberId }
+
     fun updateRotationOrder(clubId: Uuid, actingMemberId: Uuid, orderedMemberIds: List<Uuid>) {
         requireAdmin(clubId, actingMemberId)
         val currentMemberIds = clubRepository.listMembers(clubId).map { it.memberId }.toSet()

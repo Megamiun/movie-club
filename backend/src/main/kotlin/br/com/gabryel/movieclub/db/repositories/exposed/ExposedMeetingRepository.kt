@@ -19,13 +19,18 @@ import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.uuid.Uuid
 
 class ExposedMeetingRepository : MeetingRepository {
-    override fun create(clubId: Uuid, date: LocalDate, assignedMemberId: Uuid?): MeetingRow = transaction {
-        val result = Meetings.insert {
-            it[Meetings.clubId] = clubId
-            it[Meetings.date] = date
-            it[Meetings.assignedMemberId] = assignedMemberId
+    override fun create(clubId: Uuid, date: LocalDate, assignedMemberId: Uuid?): MeetingRow =
+        createAll(clubId, listOf(date to assignedMemberId)).single()
+
+    override fun createAll(clubId: Uuid, entries: List<Pair<LocalDate, Uuid?>>): List<MeetingRow> = transaction {
+        entries.map { (date, assignedMemberId) ->
+            val result = Meetings.insert {
+                it[Meetings.clubId] = clubId
+                it[Meetings.date] = date
+                it[Meetings.assignedMemberId] = assignedMemberId
+            }
+            toRow(result.resultedValues!!.single())
         }
-        toRow(result.resultedValues!!.single())
     }
 
     override fun findById(id: Uuid): MeetingRow? = transaction {

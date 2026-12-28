@@ -112,6 +112,22 @@ export interface Meeting {
   assignedMemberId: string | null
 }
 
+export interface PlannedMeeting {
+  date: string
+  assignedMemberId: string
+}
+
+export interface ExistingMeeting {
+  date: string
+  assignedMemberId: string | null
+  placement: 'BEFORE' | 'WITHIN' | 'SKIPPED' | 'AFTER'
+}
+
+export interface MeetingPlan {
+  meetings: PlannedMeeting[]
+  existing: ExistingMeeting[]
+}
+
 export interface MeetingMoviePick {
   movie: Movie
   reviews: MovieReview[]
