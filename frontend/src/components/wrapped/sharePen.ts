@@ -6,6 +6,9 @@ import type { StoryMovie, StoryPerson } from './story'
 
 export const WIDTH = 1080
 export const HEIGHT = 1920
+/** Clear of the bars Instagram lays over the top and bottom of a Story. */
+export const TOP = 220
+export const BOTTOM = 1720
 export const PADDING = 90
 export const INNER = WIDTH - PADDING * 2
 export const CENTER = WIDTH / 2

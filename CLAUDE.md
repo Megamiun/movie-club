@@ -402,6 +402,17 @@ by ktlint. This section covers what ktlint can't check.
     pauses the story. Reduced motion turns auto-advance off.
 - **Ending**: the movie wall waits for a tap. `WrappedPage` then adds `ClosingScene` (watch again, save every
   share image as one PDF, other members' Wrappeds, other years), which has no share image of its own.
+- **Movie wall** (`layoutWall` in `movieWall.ts`, used by both the slide and its share image): always a full grid of posters of
+  one size, with the year in place of some of them, or in a row or column between two grids. `wallGrid.ts` has the geometry and
+  its limits, `wallYear.ts` places the year, and `movieWall.ts` scores every candidate. Don't add rules for a given number of
+  films.
+  - Up to 4 posters in a row have gaps between them. More go edge to edge, unless the gaps would leave the bottom empty or the
+    posters can't reach the sides. A border at only the sides looks like a mistake, so then the space goes around every poster.
+  - A poster loses at most 7% of its height, more at the top than at the bottom (`CUT_AT_TOP`), or 10% of its width.
+  - Larger posters matter more than a larger year, as long as the year stays readable. The year reads left to right and top to
+    bottom, and goes where it's best centred.
+  - The top stays clear: at least 220 px in the share image for Instagram's header, and the player's bar on the slide.
+  - Both glows are the same purple, because the wall splits the background into pieces that should match.
 - **Adding a scene**: a component in `components/wrapped/scenes/`, plus an entry in `buildScenes.tsx` with its `details`
   and `share` card.
 - **Details panels** (desktop only) show what the slide leaves out. Build them from `components/wrapped/details/`: `BarList`,
@@ -413,7 +424,7 @@ by ktlint. This section covers what ktlint can't check.
 - **Share images** should look like their slide, not like a summary of it. A `ShareCard` is a headline, a stack of
   `ShareBlock`s, and an optional backdrop. `renderShareCard` lays the blocks out, `shareBlocks.ts` draws the general ones,
   and `sharePictures.ts` the ones that repeat a slide's picture. Geometry that both sides need lives in its own module
-  (`eraTimeline.ts`, `moodLine.ts`, `posterGrid.ts`, `stamps.ts`, `crack.ts`, `emojiBurst.ts`,
+  (`eraTimeline.ts`, `moodLine.ts`, `posterGrid.ts`, `movieWall.ts`, `stamps.ts`, `crack.ts`, `emojiBurst.ts`,
   `directorSpread.ts`),
   so change it there.
 - **Photos in share images** are drawn on a canvas, so the photo bucket needs its CORS rule (`infra/s3_photos.tf`).

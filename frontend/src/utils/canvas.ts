@@ -37,6 +37,8 @@ export function drawPoster(
   w: number,
   h: number,
   radius = CORNER_RADIUS,
+  /** How much of the height that is cut comes off the top. */
+  cutAtTop = 0.5,
 ) {
   ctx.save()
   roundedRect(ctx, x, y, w, h, radius)
@@ -53,7 +55,7 @@ export function drawPoster(
     sx = (img.width - sw) / 2
   } else {
     sh = img.width / tileAspect
-    sy = (img.height - sh) / 2
+    sy = (img.height - sh) * cutAtTop
   }
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h)
   ctx.restore()

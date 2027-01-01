@@ -1049,7 +1049,7 @@ export function buildScenes(story: Story): StoryScene[] {
       duration: null,
       ownsTopBar: true,
       entrance: 'zoom',
-      colors: [VIOLET, me.color],
+      colors: [VIOLET, VIOLET],
       content: <WallScene story={story} />,
       share: {
         kicker: `Every film ${me.firstName} watched in`,

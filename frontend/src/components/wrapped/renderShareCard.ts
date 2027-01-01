@@ -1,14 +1,13 @@
 import { canvasToPng, drawPoster, loadCorsImage, loadPoster } from '../../utils/canvas'
 import { CRACK, crackFade } from './crack'
-import { WALL_YEAR, wallHeader, wallRows } from './posterGrid'
+import { layoutWall } from './movieWall'
 import { sizeBlock } from './shareBlocks'
 import { peopleOf, posterUrlsOf, type ShareCard } from './shareCard'
-import { body, display, HEIGHT, INNER, SharePen, WIDTH, type Images } from './sharePen'
-import { posterAt } from './units'
+import { body, BOTTOM, display, HEIGHT, INNER, SharePen, TOP, WIDTH, type Images } from './sharePen'
+import { posterAt, posterWidthFor } from './units'
+import { CUT_AT_TOP } from './wallGrid'
 
-/** Clear of the bars Instagram lays over the top and bottom of a Story. */
-const TOP = 220
-const BOTTOM = 1720
+const WALL_STRIP = { least: TOP / WIDTH, min: TOP / WIDTH, max: 260 / WIDTH }
 const MIN_GAP = 56
 const MAX_GAP = 110
 /** The opening slide's tilt. */
@@ -29,11 +28,7 @@ export async function drawShareCard(card: ShareCard, colors: [string, string]): 
 
   const [images, collage] = await Promise.all([
     loadImages(card),
-    Promise.all(
-      (card.backdrop && 'posterUrls' in card.backdrop ? card.backdrop.posterUrls : []).map((url) =>
-        loadPoster(posterAt(url, 185)).catch(() => null),
-      ),
-    ),
+    Promise.all(backdropPosters(card).map((url) => loadPoster(url).catch(() => null))),
     document.fonts.load('100px Anton').catch(() => []),
   ])
   const pen = new SharePen(ctx, images)
@@ -50,6 +45,15 @@ export async function drawShareCard(card: ShareCard, colors: [string, string]): 
     drawStack(pen, card)
   }
   return canvas
+}
+
+function backdropPosters({ headline, backdrop }: ShareCard): string[] {
+  if (backdrop?.kind === 'collage') return backdrop.posterUrls.map((url) => posterAt(url, 185))
+  if (backdrop?.kind !== 'wall') return []
+  const { posters } = wallLayout(headline ?? '', backdrop.posterUrls.length)
+  return backdrop.posterUrls.map((url, index) =>
+    posterAt(url, posterWidthFor(posters[index].right - posters[index].left)),
+  )
 }
 
 /** A missing image must not cost the member the whole picture, so it is null and the pen draws a stand-in. */
@@ -206,22 +210,22 @@ function drawCollage(pen: SharePen, headline: string, posters: HTMLImageElement[
   })
 }
 
-/** The wall slide: edge to edge, in watching order, down to the bottom of the image. */
-function drawWall(pen: SharePen, headline: string, posters: HTMLImageElement[]) {
-  const yearSize = (WALL_YEAR * WIDTH) / 100
-  const { rows, height } = wallRows(posters, (HEIGHT - wallHeader(yearSize)) / WIDTH)
-  let end = HEIGHT / WIDTH - height
-  pen.middleText(headline, WIDTH / 2, (end * WIDTH) / 2, display(yearSize), '#ffffff', 'center')
-  for (const row of rows) {
-    // Whole pixels, so that no seams show between posters.
-    const top = Math.round(end * WIDTH)
-    end += row.height
-    const bottom = Math.round(end * WIDTH)
-    const edge = (column: number) => Math.round((column * WIDTH) / row.items.length)
-    row.items.forEach((poster, column) =>
-      drawPoster(pen.ctx, poster, edge(column), top, edge(column + 1) - edge(column), bottom - top, 0),
-    )
+const wallLayout = (year: string, count: number) => layoutWall(year, count, HEIGHT / WIDTH, WALL_STRIP)
+
+/** The wall slide, in watching order. */
+function drawWall(pen: SharePen, year: string, posters: HTMLImageElement[]) {
+  const wall = wallLayout(year, posters.length)
+  for (const { text, center, middle } of wall.year.lines) {
+    pen.middleText(text, center * WIDTH, middle * WIDTH, display(wall.year.size * WIDTH), '#ffffff', 'center')
   }
+  wall.posters.forEach((poster, index) => {
+    // Whole pixels, so that no seams show between posters.
+    const left = Math.round(poster.left * WIDTH)
+    const top = Math.round(poster.top * WIDTH)
+    const width = Math.round(poster.right * WIDTH) - left
+    const height = Math.round(poster.bottom * WIDTH) - top
+    drawPoster(pen.ctx, posters[index], left, top, width, height, wall.radius * WIDTH, CUT_AT_TOP)
+  })
 }
 
 /** The centres of a staggered grid that covers the tilted image. The ones in plain view come first, and there are at

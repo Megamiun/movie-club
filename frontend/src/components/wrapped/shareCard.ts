@@ -64,7 +64,7 @@ export type ShareBlock =
 export type ShareBackdrop =
   /** Fills the whole image with these posters, with nothing but the headline in the middle. */
   | { kind: 'collage'; posterUrls: string[] }
-  /** Shows every one of these posters uncovered, in order, with nothing but the headline above them. */
+  /** Shows every one of these posters uncovered, in order, with the headline among them. */
   | { kind: 'wall'; posterUrls: string[] }
   | { kind: 'crack'; hasClosingLine: boolean }
   | { kind: 'circles'; colors: [string, string] }
