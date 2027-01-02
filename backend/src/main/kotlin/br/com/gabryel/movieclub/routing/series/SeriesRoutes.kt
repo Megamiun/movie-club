@@ -20,6 +20,7 @@ import br.com.gabryel.movieclub.routing.uuidPathParam
 import br.com.gabryel.movieclub.routing.viewerMemberId
 import br.com.gabryel.movieclub.service.EpisodeService
 import br.com.gabryel.movieclub.service.SeasonService
+import br.com.gabryel.movieclub.service.SeriesEpisodes
 import br.com.gabryel.movieclub.service.SeriesService
 import br.com.gabryel.movieclub.service.tmdb.TmdbTvSearchItem
 import io.ktor.http.HttpStatusCode.Companion.Created
@@ -101,6 +102,11 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
             call.respond(results.map { it.toResponse() })
         }
 
+        post("/series/load-episodes") {
+            val body = call.receive<LoadEpisodesRequest>()
+            call.respond(seriesService.loadEpisodes(body.tmdbId.toIntOrBadRequest(), body.refresh).toResponse())
+        }
+
         post("/clubs/{clubId}/series") {
             val body = call.receive<AddSeriesRequest>()
             val clubId = call.uuidPathParam("clubId")
@@ -115,10 +121,9 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
             call.respond(Created, series.toResponse())
         }
 
-        get("/clubs/{clubId}/episodes/search") {
-            val query = call.request.queryParameters["q"].orEmpty()
-            val results = episodeService.searchEpisodes(call.uuidPathParam("clubId"), call.actingMemberId(), query)
-            call.respond(results.map { it.toResponse() })
+        get("/clubs/{clubId}/series/underway") {
+            val seriesIds = episodeService.listUnderwaySeriesIds(call.uuidPathParam("clubId"), call.actingMemberId())
+            call.respond(seriesIds.map { it.toString() })
         }
 
         get("/clubs/{clubId}/episodes/next-suggestions") {
@@ -257,6 +262,18 @@ fun Route.seriesRoutes(seriesService: SeriesService, seasonService: SeasonServic
             call.respond(episode.toResponse())
         }
 
+        post("/meetings/{meetingId}/episodes") {
+            val body = call.receive<AddMeetingEpisodesRequest>()
+            val actingMemberId = call.actingMemberId()
+            val episodes = episodeService.addToMeeting(
+                body.episodeIds.map { it.toUuidOrBadRequest() },
+                actingMemberId,
+                call.uuidPathParam("meetingId"),
+                body.chosenByMemberId?.toUuidOrBadRequest() ?: actingMemberId,
+            )
+            call.respond(episodes.map { it.toResponse() })
+        }
+
         post("/episodes/{episodeId}/meetings/{meetingId}") {
             val episode = episodeService.assignToMeeting(
                 call.uuidPathParam("episodeId"),
@@ -363,6 +380,13 @@ private fun SeriesCatalogRow.toCatalogResponse() = SeriesCatalogResponse(
     posterUrl = posterUrl,
     status = status,
     mediaItemId = mediaItemId?.toString(),
+)
+
+private fun SeriesEpisodes.toResponse() = SeriesEpisodesResponse(
+    series = series.toCatalogResponse(),
+    seasons = seasons.map { season ->
+        SeasonEpisodesResponse(season.toResponse(), episodesBySeason[season.id].orEmpty().map { it.toResponse() })
+    },
 )
 
 private fun Translation.toResponse() = TranslationResponse(languageCode, countryCode, englishName, title)

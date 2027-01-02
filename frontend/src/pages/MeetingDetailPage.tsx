@@ -220,10 +220,14 @@ export function MeetingDetailPage() {
               members={club?.members ?? []}
               languagePrefs={languagePrefs}
               picks={meeting.episodes}
+              clubMeetings={clubMeetings ?? []}
               onRate={(...args) =>
                 setMeeting((prev) => prev && (patchEpisodeReview([prev], prev.id, ...args)?.[0] ?? prev))
               }
-              onPicksChange={silentReload}
+              onPicksChange={() => {
+                silentReload()
+                silentReloadClubMeetings()
+              }}
               showAddForm={addChoice === 'series'}
               onCloseAddForm={() => setAddChoice(null)}
             />

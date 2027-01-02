@@ -7,6 +7,7 @@ import type {
   SeasonReview,
   Series,
   SeriesCatalog,
+  SeriesEpisodes,
   SeriesReview,
   TmdbSearchResult,
   Translation,
@@ -15,9 +16,14 @@ import type {
 export const seriesApi = {
   list: (clubId: string) => api.get<Series[]>(`/clubs/${clubId}/series`),
 
+  listUnderway: (clubId: string) => api.get<string[]>(`/clubs/${clubId}/series/underway`),
+
   search: (query: string) => api.get<TmdbSearchResult[]>(`/series/search?q=${encodeURIComponent(query)}`),
 
   addByTmdbId: (clubId: string, tmdbId: string) => api.post<Series>(`/clubs/${clubId}/series`, { tmdbId }),
+
+  loadEpisodes: (tmdbId: string, refresh = false) =>
+    api.post<SeriesEpisodes>('/series/load-episodes', { tmdbId, refresh }),
 
   get: (globalSeriesId: string) => api.get<SeriesCatalog>(`/series/${globalSeriesId}`),
 
@@ -84,14 +90,14 @@ export const seasonsApi = {
 }
 
 export const episodesApi = {
-  search: (clubId: string, query: string) =>
-    api.get<EpisodeSearchResult[]>(`/clubs/${clubId}/episodes/search?q=${encodeURIComponent(query)}`),
-
   nextSuggestions: (clubId: string) => api.get<EpisodeSearchResult[]>(`/clubs/${clubId}/episodes/next-suggestions`),
 
   // Kept as its own endpoint (not the consolidated `mediaItemsApi.refreshMetadata`) since a never-refreshed
   // episode has no `mediaItemId` yet -- see `MediaItemService`'s own doc for why.
   refreshMetadata: (episodeId: string) => api.post<Episode>(`/episodes/${episodeId}/refresh-metadata`),
+
+  addToMeeting: (meetingId: string, episodeIds: string[], chosenByMemberId?: string) =>
+    api.post<Episode[]>(`/meetings/${meetingId}/episodes`, { episodeIds, chosenByMemberId }),
 
   assignToMeeting: (episodeId: string, meetingId: string) =>
     api.post<Episode>(`/episodes/${episodeId}/meetings/${meetingId}`),

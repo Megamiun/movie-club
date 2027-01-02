@@ -159,6 +159,38 @@ class SeasonAndEpisodeRepositoryIntegrationTest {
     }
 
     @Test
+    fun `listUnderwaySeriesIds lists started series with regular episodes left, per club`() {
+        val clubId = IntegrationFixtures.insertClub().also { clubIds.add(it) }
+        val otherClubId = IntegrationFixtures.insertClub().also { clubIds.add(it) }
+        val meetingId = IntegrationFixtures.insertMeeting(clubId)
+        val underway = newSeries()
+        val underwaySeason = seasonRepository.create(underway, 1)
+        episodeRepository.assignToMeeting(episodeRepository.create(underwaySeason.id, 1, "Pilot").id, meetingId)
+        episodeRepository.create(underwaySeason.id, 2, "Episode 2")
+        val finished = newSeries()
+        episodeRepository.create(seasonRepository.create(finished, 0).id, 1, "Behind the Scenes")
+        val finale = episodeRepository.create(seasonRepository.create(finished, 1).id, 1, "Finale")
+        episodeRepository.assignToMeeting(finale.id, meetingId)
+        val notStarted = newSeries()
+        episodeRepository.create(seasonRepository.create(notStarted, 1).id, 1, "Pilot")
+
+        assertEquals(listOf(underway), episodeRepository.listUnderwaySeriesIds(clubId))
+        assertEquals(emptyList(), episodeRepository.listUnderwaySeriesIds(otherClubId))
+    }
+
+    @Test
+    fun `findNextUnscheduled leaves specials for last`() {
+        val series = newSeries()
+        val special = episodeRepository.create(seasonRepository.create(series, 0).id, 1, "Behind the Scenes")
+        val pilot = episodeRepository.create(seasonRepository.create(series, 1).id, 1, "Pilot")
+        val clubId = IntegrationFixtures.insertClub().also { clubIds.add(it) }
+
+        assertEquals(pilot.id, episodeRepository.findNextUnscheduled(clubId, series)?.id)
+        episodeRepository.assignToMeeting(pilot.id, IntegrationFixtures.insertMeeting(clubId))
+        assertEquals(special.id, episodeRepository.findNextUnscheduled(clubId, series)?.id)
+    }
+
+    @Test
     fun `findNextUnscheduled returns null once every known episode has been scheduled`() {
         val series = newSeries()
         val season = seasonRepository.create(series, 1)

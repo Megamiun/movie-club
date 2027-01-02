@@ -34,6 +34,7 @@ import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
@@ -61,6 +62,18 @@ class ExposedSeriesRepository : SeriesRepository {
             }[ClubSeries.id]
             .value
         findById(pickId)!!
+    }
+
+    override fun follow(clubId: Uuid, chosenById: Uuid, globalSeriesId: Uuid) {
+        transaction {
+            ClubSeries.insertIgnore {
+                it[ClubSeries.clubId] = clubId
+                it[ClubSeries.seriesId] = globalSeriesId
+                it[ClubSeries.chosenById] = chosenById
+                it[ClubSeries.displayTitlePreference] = ORIGINAL
+                it[ClubSeries.createdAt] = Clock.System.now()
+            }
+        }
     }
 
     override fun findOrCreateCatalogEntry(imdbId: String, metadata: TmdbSeriesMetadata, mediaItemId: Uuid?): Uuid = transaction {
@@ -112,6 +125,8 @@ class ExposedSeriesRepository : SeriesRepository {
     override fun findCatalogById(globalSeriesId: Uuid): SeriesCatalogRow? = findCatalog(Series.id eq globalSeriesId)
 
     override fun findCatalogByMediaItemId(mediaItemId: Uuid): SeriesCatalogRow? = findCatalog(Series.mediaItemId eq mediaItemId)
+
+    override fun findCatalogByTmdbId(tmdbId: String): SeriesCatalogRow? = findCatalog(Series.tmdbId eq tmdbId)
 
     private fun findCatalog(condition: Op<Boolean>): SeriesCatalogRow? = transaction {
         Series.leftJoin(People).leftJoin(MediaItems)

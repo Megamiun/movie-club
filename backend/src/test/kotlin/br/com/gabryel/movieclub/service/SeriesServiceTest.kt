@@ -446,6 +446,38 @@ class SeriesServiceTest {
         }
 
     @Test
+    fun `loadEpisodes imports a series only when it has no episodes yet, unless asked to refresh`(): Unit =
+        runBlocking {
+            val globalSeriesId = Uuid.random()
+            val season = SeasonRow(Uuid.random(), globalSeriesId, 1)
+            val episode = EpisodeRow(Uuid.random(), season.id, 1, title = "Pilot")
+            val episodes = mutableListOf<EpisodeRow>()
+            every { seriesRepository.findCatalogByTmdbId("1396") } returns SeriesCatalogRow(
+                globalSeriesId = globalSeriesId,
+                imdbId = "tt0903747",
+                tmdbId = "1396",
+                originalTitle = "Breaking Bad",
+                translations = emptyList(),
+            )
+            coEvery { tmdbClient.getTvDetails(1396) } returns
+                TmdbTvDetails(originalName = "Breaking Bad", name = "Breaking Bad", seasons = listOf(TmdbSeasonSummary(1)))
+            coEvery { omdbClient.getSeasonEpisodes(any(), any()) } returns null
+            coEvery { tmdbClient.getSeasonDetails(1396, 1) } returns
+                TmdbSeasonDetails(seasonNumber = 1, episodes = listOf(TmdbEpisodeDetails(name = "Pilot", episodeNumber = 1)))
+            every { seasonRepository.listBySeries(globalSeriesId) } returns listOf(season)
+            every { episodeRepository.listBySeason(season.id) } answers { episodes.toList() }
+            every { episodeRepository.create(season.id, 1, "Pilot") } answers { episode.also { episodes += it } }
+            every { episodeRepository.updateTmdbMetadata(episode.id, any()) } returns episode
+
+            assertEquals(listOf(episode), seriesService.loadEpisodes(1396).episodesBySeason[season.id])
+            seriesService.loadEpisodes(1396)
+            coVerify(exactly = 1) { tmdbClient.getTvDetails(1396) }
+
+            seriesService.loadEpisodes(1396, refresh = true)
+            coVerify(exactly = 2) { tmdbClient.getTvDetails(1396) }
+        }
+
+    @Test
     fun `importSeasonsAndEpisodes creates the episode under OMDb's canonical number when it disagrees with TMDB's`(): Unit =
         runBlocking {
             // Cowboy Bebop case: TMDB numbers this episode 14 (broadcast order), OMDb/IMDB calls it 4.

@@ -19,6 +19,7 @@ data class WatchlistEntryRow(
     val type: MediaItemType,
     val title: String,
     val imdbId: String,
+    val tmdbId: String? = null,
     val year: Int? = null,
     val posterUrl: String? = null,
     val imdbRating: BigDecimal? = null,

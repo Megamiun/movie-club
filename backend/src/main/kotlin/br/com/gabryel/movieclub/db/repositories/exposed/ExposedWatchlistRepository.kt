@@ -95,6 +95,7 @@ class ExposedWatchlistRepository : WatchlistRepository {
         type = row[MediaItems.type],
         title = row[MediaItems.title],
         imdbId = row[MediaItems.imdbId],
+        tmdbId = row[MediaItems.tmdbId],
         year = row[MediaItems.year],
         posterUrl = row[MediaItems.posterUrl],
         imdbRating = row[MediaItems.imdbRating],

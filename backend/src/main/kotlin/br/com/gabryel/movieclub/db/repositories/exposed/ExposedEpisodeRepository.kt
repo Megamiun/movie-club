@@ -19,6 +19,7 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.SortOrder.ASC
+import org.jetbrains.exposed.v1.core.SortOrder.DESC
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
@@ -31,10 +32,12 @@ import org.jetbrains.exposed.v1.core.leftJoin
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.like
 import org.jetbrains.exposed.v1.core.lowerCase
+import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
@@ -42,6 +45,8 @@ import org.jetbrains.exposed.v1.jdbc.upsert
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
+
+private const val SPECIALS_SEASON = 0
 
 class ExposedEpisodeRepository : EpisodeRepository {
     override fun create(seasonId: Uuid, number: Int, title: String?): EpisodeRow = transaction {
@@ -106,39 +111,9 @@ class ExposedEpisodeRepository : EpisodeRepository {
         }
     }
 
-    override fun searchByClub(clubId: Uuid, query: String, limit: Int): List<EpisodeSearchRow> = transaction {
-        val pattern = "%${query.lowercase()}%"
-        (ClubSeries innerJoin Series)
-            .innerJoin(Seasons, { Series.id }, { Seasons.seriesId })
-            .innerJoin(Episodes, { Seasons.id }, { Episodes.seasonId })
-            .leftJoin(People)
-            .selectAll()
-            .where {
-                (ClubSeries.clubId eq clubId) and (
-                    (Episodes.title.lowerCase() like pattern) or
-                        (Series.originalTitle.lowerCase() like pattern) or
-                        (ClubSeries.customTitle.lowerCase() like pattern)
-                )
-            }
-            .limit(limit)
-            .map { row ->
-                EpisodeSearchRow(
-                    episode = toRow(row),
-                    seasonNumber = row[Seasons.number],
-                    series = EpisodeSearchSeriesTitle(
-                        originalTitle = row[Series.originalTitle],
-                        originalLanguage = row[Series.originalLanguage],
-                        translations = row[Series.translations],
-                        customTitle = row[ClubSeries.customTitle],
-                        displayTitlePreference = row[ClubSeries.displayTitlePreference],
-                        displayLanguageCode = row[ClubSeries.displayLanguageCode],
-                    ),
-                )
-            }
-    }
-
     /** Earliest (season, episode number) episode of [globalSeriesId] not yet scheduled by [clubId] -- scans every
-     * known episode rather than last-scheduled-plus-one, so a gap (skipped or out-of-order episode) isn't missed. */
+     * known episode rather than last-scheduled-plus-one, so a gap (skipped or out-of-order episode) isn't missed.
+     * Specials come last. */
     override fun findNextUnscheduled(clubId: Uuid, globalSeriesId: Uuid): EpisodeRow? = transaction {
         val scheduledEpisodeIds = (MeetingEpisodes innerJoin Meetings)
             .selectAll()
@@ -149,9 +124,31 @@ class ExposedEpisodeRepository : EpisodeRepository {
         (Seasons innerJoin Episodes).leftJoin(People)
             .selectAll()
             .where { Seasons.seriesId eq globalSeriesId }
-            .orderBy(Seasons.number to ASC, Episodes.number to ASC)
+            .orderBy((Seasons.number eq SPECIALS_SEASON) to ASC, Seasons.number to ASC, Episodes.number to ASC)
             .map(::toRow)
             .firstOrNull { it.id !in scheduledEpisodeIds }
+    }
+
+    override fun listUnderwaySeriesIds(clubId: Uuid): List<Uuid> = transaction {
+        val scheduled = (MeetingEpisodes innerJoin Meetings)
+            .innerJoin(Episodes, { MeetingEpisodes.episodeId }, { Episodes.id })
+            .innerJoin(Seasons, { Episodes.seasonId }, { Seasons.id })
+            .select(Seasons.seriesId, Episodes.id)
+            .where { Meetings.clubId eq clubId }
+            .orderBy(Meetings.date to DESC)
+            .map { it[Seasons.seriesId].value to it[Episodes.id].value }
+
+        val startedIds = scheduled.map { it.first }.distinct()
+        if (startedIds.isEmpty()) return@transaction emptyList()
+
+        val scheduledEpisodeIds = scheduled.map { it.second }.toSet()
+        val unfinishedIds = (Seasons innerJoin Episodes)
+            .select(Seasons.seriesId, Episodes.id)
+            .where { (Seasons.seriesId inList startedIds) and (Seasons.number neq SPECIALS_SEASON) }
+            .filter { it[Episodes.id].value !in scheduledEpisodeIds }
+            .map { it[Seasons.seriesId].value }
+            .toSet()
+        startedIds.filter { it in unfinishedIds }
     }
 
     override fun findSeriesImdbId(episodeId: Uuid): String? = transaction {

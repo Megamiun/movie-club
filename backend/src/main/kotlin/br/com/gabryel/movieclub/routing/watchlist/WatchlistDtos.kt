@@ -25,6 +25,7 @@ data class WatchlistEntryResponse(
     val type: String,
     val title: String,
     val imdbId: String,
+    val tmdbId: String?,
     val year: Int?,
     val posterUrl: String?,
     val imdbRating: String?,

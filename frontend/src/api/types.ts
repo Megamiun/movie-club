@@ -64,6 +64,11 @@ export interface TmdbSearchResult {
   creator?: string | null
 }
 
+/** A result offered before anything is typed, under a heading. */
+export interface TmdbSuggestion extends TmdbSearchResult {
+  group: string
+}
+
 interface EpisodeSearchSeriesTitle {
   originalTitle: string
   originalLanguage: string | null
@@ -251,6 +256,16 @@ export interface Episode {
   mediaItemId: string | null
 }
 
+export interface SeasonEpisodes {
+  season: Season
+  episodes: Episode[]
+}
+
+export interface SeriesEpisodes {
+  series: SeriesCatalog
+  seasons: SeasonEpisodes[]
+}
+
 export interface SeriesReview {
   seriesId: string
   memberId: string
@@ -294,6 +309,7 @@ export interface WatchlistEntry {
   type: 'MOVIE' | 'SERIES' | 'EPISODE'
   title: string
   imdbId: string
+  tmdbId: string | null
   year: number | null
   posterUrl: string | null
   imdbRating: string | null

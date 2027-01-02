@@ -1,6 +1,5 @@
 import BookmarkAddIcon from '@mui/icons-material/BookmarkAdd'
 import DeleteIcon from '@mui/icons-material/Delete'
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import LinkIcon from '@mui/icons-material/Link'
 import RefreshIcon from '@mui/icons-material/Refresh'
 import TranslateIcon from '@mui/icons-material/Translate'
@@ -8,17 +7,11 @@ import {
   Alert,
   Box,
   Button,
-  Collapse,
   Dialog,
   DialogContent,
   DialogTitle,
   Divider,
-  FormControlLabel,
   IconButton,
-  MenuItem,
-  Radio,
-  RadioGroup,
-  Select,
   Stack,
   TextField,
   Typography,
@@ -30,8 +23,6 @@ import { watchlistApi } from '../../api/watchlist'
 import { ApiError } from '../../api/client'
 import type { ClubMember, Movie, RatingScale, TmdbSearchResult } from '../../api/types'
 import { AsyncState } from '../../components/AsyncState'
-import { CountryFlags } from '../../components/CountryFlags'
-import { ImdbLink } from '../../components/ImdbLink'
 import { InlineRatingEditor } from '../../components/InlineRatingEditor'
 import { MemberAutocomplete } from '../../components/MemberAutocomplete'
 import { MemberBadge } from '../../components/MemberBadge'
@@ -39,21 +30,18 @@ import { ReviewsList } from '../../components/ReviewsList'
 import { TmdbSearchAutocomplete } from '../../components/TmdbSearchAutocomplete'
 import { useAuth } from '../../auth/useAuth'
 import { useAsync } from '../../hooks/useAsync'
-import { useContainerWidth } from '../../hooks/useContainerWidth'
 import { useSmartPolling } from '../../hooks/useSmartPolling'
 import { useTranslations } from '../../hooks/useTranslations'
 import { formatDuration } from '../../utils/duration'
 import { visibleRatingMembers } from '../../utils/members'
 import { ratingLabel } from '../../utils/rating'
 import { needsTranslations, resolveTitle, type LanguagePreferences } from '../../utils/title'
+import { DirectorFact } from './DirectorFact'
+import { Fact } from './Fact'
 import { ImdbScore } from './ImdbScore'
+import { PickCard } from './PickCard'
+import { TitleDialog } from './TitleDialog'
 import { WatchLink } from './WatchLink'
-
-const COLLAPSED_POSTER_WIDTH = 64
-const EXPANDED_POSTER_WIDTH = 350
-// Below this next to the full-size poster, the poster shrinks instead of squeezing the info.
-const MIN_INFO_WIDTH = 220
-const ROW_GAP_PX = 16 // matches the row Stack's spacing={2}
 
 export function MovieSection({
   meetingId,
@@ -78,10 +66,6 @@ export function MovieSection({
   useSmartPolling(silentReload, 7500)
   // The add Dialog stays mounted even when hiding the section, since it's the only way to add the first movie.
   const isEmpty = !loading && !error && (movies?.length ?? 0) === 0
-  // Pre-expand once the list is wide enough for two expanded posters side by side, rather than an arbitrary
-  // pixel breakpoint disconnected from the actual poster size.
-  const [listRef, listWidth] = useContainerWidth<HTMLDivElement>()
-  const defaultExpanded = listWidth >= 2 * EXPANDED_POSTER_WIDTH
   const { member: viewer } = useAuth()
   const [selectedResult, setSelectedResult] = useState<TmdbSearchResult | null>(null)
   const [chosenByMemberId, setChosenByMemberId] = useState<string | null>(viewer?.id ?? null)
@@ -116,7 +100,7 @@ export function MovieSection({
           </Typography>
 
           <AsyncState loading={loading} error={error}>
-            <Stack ref={listRef} spacing={1}>
+            <Stack spacing={1}>
               {movies?.map((movie) => (
                 <MovieItem
                   key={movie.id}
@@ -126,7 +110,6 @@ export function MovieSection({
                   members={members}
                   languagePrefs={languagePrefs}
                   onChange={handleChange}
-                  defaultExpanded={defaultExpanded}
                 />
               ))}
             </Stack>
@@ -168,16 +151,6 @@ export function MovieSection({
   )
 }
 
-/** 'LANGUAGE' picks the specific translation via a separate dropdown (`selectedLanguageCode` in `MovieItem`)
- * rather than one radio per translation, keeping this radio group a fixed 3 options. */
-type TitleMode = 'ORIGINAL' | 'CUSTOM' | 'LANGUAGE'
-
-function titleModeFor(movie: Movie): TitleMode {
-  if (movie.displayTitlePreference === 'CUSTOM') return 'CUSTOM'
-  if (movie.displayTitlePreference === 'LANGUAGE') return 'LANGUAGE'
-  return 'ORIGINAL'
-}
-
 function MovieItem({
   movie,
   clubId,
@@ -185,7 +158,6 @@ function MovieItem({
   members,
   languagePrefs,
   onChange,
-  defaultExpanded,
 }: {
   movie: Movie
   clubId: string
@@ -193,7 +165,6 @@ function MovieItem({
   members: ClubMember[]
   languagePrefs: LanguagePreferences
   onChange: () => void
-  defaultExpanded: boolean
 }) {
   const { member: viewer } = useAuth()
   const {
@@ -202,21 +173,6 @@ function MovieItem({
     silentReload: silentReloadReviews,
   } = useAsync(() => moviesApi.listReviews(movie.id), [movie.id])
   useSmartPolling(silentReloadReviews, 7500)
-  const [expanded, setExpanded] = useState(defaultExpanded)
-  const [wasDefaultExpanded, setWasDefaultExpanded] = useState(defaultExpanded)
-  if (defaultExpanded !== wasDefaultExpanded) {
-    setWasDefaultExpanded(defaultExpanded)
-    if (defaultExpanded) setExpanded(true)
-  }
-  const [rowRef, rowWidth] = useContainerWidth<HTMLDivElement>()
-
-  const fitsFullPoster = rowWidth === 0 || rowWidth >= EXPANDED_POSTER_WIDTH + MIN_INFO_WIDTH + ROW_GAP_PX
-  const expandedPosterWidth = fitsFullPoster ? EXPANDED_POSTER_WIDTH : Math.max(104, Math.round(rowWidth / 3))
-  const posterWidth = expanded ? expandedPosterWidth : COLLAPSED_POSTER_WIDTH
-
-  const [titleMode, setTitleMode] = useState<TitleMode>(() => titleModeFor(movie))
-  const [customTitle, setCustomTitle] = useState(movie.customTitle ?? '')
-  const [selectedLanguageCode, setSelectedLanguageCode] = useState(movie.displayLanguageCode ?? '')
   const [watchLink, setWatchLink] = useState(movie.watchLink ?? '')
   const [titleDialogOpen, setTitleDialogOpen] = useState(false)
   const [watchLinkDialogOpen, setWatchLinkDialogOpen] = useState(false)
@@ -240,31 +196,6 @@ function MovieItem({
   const handleOpenWatchLinkDialog = () => {
     setWatchLink(movie.watchLink ?? '')
     setWatchLinkDialogOpen(true)
-  }
-
-  const handleOpenTitleDialog = () => {
-    setTitleMode(titleModeFor(movie))
-    setCustomTitle(movie.customTitle ?? '')
-    setSelectedLanguageCode(movie.displayLanguageCode ?? '')
-    setTitleDialogOpen(true)
-  }
-
-  const handleSaveTitle = async () => {
-    setError(null)
-    try {
-      if (titleMode === 'CUSTOM') {
-        await moviesApi.update(movie.id, { customTitle: customTitle || undefined, preference: 'CUSTOM' })
-      } else if (titleMode === 'LANGUAGE') {
-        if (!selectedLanguageCode) return
-        await moviesApi.update(movie.id, { preference: 'LANGUAGE', languageCode: selectedLanguageCode })
-      } else {
-        await moviesApi.update(movie.id, { preference: 'ORIGINAL' })
-      }
-      onChange()
-      setTitleDialogOpen(false)
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong')
-    }
   }
 
   const handleSaveWatchLink = async () => {
@@ -333,88 +264,36 @@ function MovieItem({
   }
 
   return (
-    <Box sx={{ pb: 1.5, borderBottom: '1px solid', borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}>
-      {error && (
-        <Alert severity="error" sx={{ mb: 1 }}>
-          {error}
-        </Alert>
-      )}
-
-      {/* Only shown once expanded, above the poster, so they don't compete with the poster/text for space below. */}
-      <Collapse in={expanded}>
-        {viewer && (
-          <Stack direction="row" spacing={0.5} sx={{ mb: 1, flexWrap: 'wrap' }}>
-            <IconButton size="small" onClick={handleOpenTitleDialog} title="Title">
-              <TranslateIcon fontSize="small" />
-            </IconButton>
-            <IconButton size="small" onClick={handleOpenWatchLinkDialog} title="Edit watch link">
-              <LinkIcon fontSize="small" />
-            </IconButton>
-            <IconButton size="small" onClick={handleRefresh} disabled={!movie.mediaItemId} title="Refresh metadata">
-              <RefreshIcon fontSize="small" />
-            </IconButton>
-            <IconButton size="small" onClick={handleAddToWatchlist} disabled={!movie.tmdbId} title="Add to watchlist">
-              <BookmarkAddIcon fontSize="small" />
-            </IconButton>
-            <IconButton size="small" onClick={handleDelete} title="Delete pick">
-              <DeleteIcon fontSize="small" />
-            </IconButton>
-          </Stack>
-        )}
-      </Collapse>
-
-      <Stack ref={rowRef} direction="row" spacing={2}>
-        {/* One poster element total -- width just grows on expand, no separate image for the expanded state. */}
-        <Stack spacing={0.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
-          {movie.posterUrl ? (
-            <Box
-              component="img"
-              src={movie.posterUrl}
-              alt=""
-              onClick={() => setExpanded((prev) => !prev)}
-              sx={{
-                width: posterWidth,
-                aspectRatio: '2 / 3',
-                objectFit: 'cover',
-                borderRadius: 1,
-                cursor: 'pointer',
-                transition: 'width 0.2s ease-in-out',
-              }}
-            />
-          ) : (
-            <Box
-              onClick={() => setExpanded((prev) => !prev)}
-              sx={{
-                width: posterWidth,
-                aspectRatio: '2 / 3',
-                borderRadius: 1,
-                bgcolor: 'action.hover',
-                cursor: 'pointer',
-                transition: 'width 0.2s ease-in-out',
-              }}
-            />
-          )}
-        </Stack>
-
-        <Stack spacing={0.5} sx={{ flexGrow: 1, minWidth: 0 }}>
-          <Stack
-            direction="row"
-            useFlexGap
-            spacing={1}
-            sx={{ alignItems: 'center', cursor: 'pointer' }}
-            onClick={() => setExpanded((prev) => !prev)}
-          >
-            <MemberBadge member={chooser} />
-            <Typography sx={{ fontWeight: 500, minWidth: 0, overflowWrap: 'anywhere' }}>{title}</Typography>
-            <CountryFlags codes={movie.originCountry} />
-            <ExpandMoreIcon
-              fontSize="small"
-              color="action"
-              sx={{ ml: 'auto', ...(expanded && { transform: 'rotate(180deg)' }), transition: 'transform 0.2s' }}
-            />
-          </Stack>
-
-          <Collapse in={!expanded}>
+    <>
+      <PickCard
+        title={title}
+        posterUrl={movie.posterUrl}
+        countries={movie.originCountry}
+        chooser={chooser}
+        error={error}
+        actions={
+          viewer && (
+            <>
+              <IconButton size="small" onClick={() => setTitleDialogOpen(true)} title="Title">
+                <TranslateIcon fontSize="small" />
+              </IconButton>
+              <IconButton size="small" onClick={handleOpenWatchLinkDialog} title="Edit watch link">
+                <LinkIcon fontSize="small" />
+              </IconButton>
+              <IconButton size="small" onClick={handleRefresh} disabled={!movie.mediaItemId} title="Refresh metadata">
+                <RefreshIcon fontSize="small" />
+              </IconButton>
+              <IconButton size="small" onClick={handleAddToWatchlist} disabled={!movie.tmdbId} title="Add to watchlist">
+                <BookmarkAddIcon fontSize="small" />
+              </IconButton>
+              <IconButton size="small" onClick={handleDelete} title="Remove from this meeting">
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </>
+          )
+        }
+        summary={
+          <>
             <Typography variant="body2" color="text.secondary">
               {summary && `${summary} · `}
               <ImdbScore imdbId={movie.imdbId} rating={imdbRating} />
@@ -443,126 +322,49 @@ function MovieItem({
                 )
               })}
             </Stack>
-          </Collapse>
-
-          {viewer && movie.watchLink?.trim() && (
+          </>
+        }
+        link={
+          viewer &&
+          movie.watchLink?.trim() && (
             <Box sx={{ pt: 0.5 }}>
               <WatchLink value={movie.watchLink} />
             </Box>
-          )}
-
-          <Collapse in={expanded}>
-            <Stack spacing={1.25} sx={{ maxWidth: 500, mt: 1 }}>
-              <Typography variant="body2" color="text.secondary">
-                <Box component="span" sx={{ fontWeight: 700 }}>
-                  Year:
-                </Box>{' '}
-                {movie.year ?? '—'}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                <Box component="span" sx={{ fontWeight: 700 }}>
-                  IMDb rating:
-                </Box>{' '}
-                <ImdbScore imdbId={movie.imdbId} rating={imdbRating} />
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                <Box component="span" sx={{ fontWeight: 700 }}>
-                  Director:
-                </Box>{' '}
-                {movie.director ? (
-                  movie.directorImdbId ? (
-                    <ImdbLink imdbId={movie.directorImdbId} kind="name" variant="text">
-                      {movie.director}
-                    </ImdbLink>
-                  ) : (
-                    movie.director
-                  )
-                ) : (
-                  '—'
-                )}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                <Box component="span" sx={{ fontWeight: 700 }}>
-                  Runtime:
-                </Box>{' '}
-                {movie.runtimeMinutes ? formatDuration(movie.runtimeMinutes) : '—'}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                <Box component="span" sx={{ fontWeight: 700 }}>
-                  Genre:
-                </Box>{' '}
-                {movie.genre && movie.genre.length > 0 ? movie.genre.join(', ') : '—'}
-              </Typography>
-              <ReviewsList
-                reviews={reviews ?? []}
-                scales={scales}
-                members={ratingMembers}
-                viewerMemberId={viewer?.id}
-                onSaveQuality={handleSaveQuality}
-                onSaveSentiment={handleSaveSentiment}
-                onSaveComment={handleSaveComment}
-              />
-            </Stack>
-          </Collapse>
-        </Stack>
-      </Stack>
-
-      <Dialog open={titleDialogOpen} onClose={() => setTitleDialogOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Title</DialogTitle>
-        <DialogContent>
-          <RadioGroup value={titleMode} onChange={(e) => setTitleMode(e.target.value as TitleMode)} sx={{ mt: 1 }}>
-            <FormControlLabel value="ORIGINAL" control={<Radio />} label="Default" />
-
-            <FormControlLabel value="CUSTOM" control={<Radio />} label="Custom" />
-            {titleMode === 'CUSTOM' && (
-              <TextField
-                label="Custom title"
-                size="small"
-                value={customTitle}
-                onChange={(e) => setCustomTitle(e.target.value)}
-                fullWidth
-                autoFocus
-                sx={{ ml: 4, mt: 0.5, mb: 1, width: 'auto' }}
-              />
-            )}
-
-            <FormControlLabel
-              value="LANGUAGE"
-              control={<Radio />}
-              label="Language"
-              disabled={translations.length === 0}
+          )
+        }
+        details={
+          <>
+            <Fact label="Year">{movie.year}</Fact>
+            <Fact label="IMDb rating">
+              <ImdbScore imdbId={movie.imdbId} rating={imdbRating} />
+            </Fact>
+            <DirectorFact name={movie.director} imdbId={movie.directorImdbId} />
+            <Fact label="Runtime">{movie.runtimeMinutes && formatDuration(movie.runtimeMinutes)}</Fact>
+            <Fact label="Genre">{movie.genre?.join(', ')}</Fact>
+            <ReviewsList
+              reviews={reviews ?? []}
+              scales={scales}
+              members={ratingMembers}
+              viewerMemberId={viewer?.id}
+              onSaveQuality={handleSaveQuality}
+              onSaveSentiment={handleSaveSentiment}
+              onSaveComment={handleSaveComment}
             />
-            {titleMode === 'LANGUAGE' && (
-              <Select
-                size="small"
-                displayEmpty
-                value={selectedLanguageCode}
-                onChange={(e) => setSelectedLanguageCode(e.target.value)}
-                sx={{ ml: 4, mt: 0.5, mb: 1 }}
-              >
-                <MenuItem value="" disabled>
-                  <em>Choose a language</em>
-                </MenuItem>
-                {translations.map((t) => (
-                  <MenuItem key={`${t.languageCode}-${t.countryCode}`} value={t.languageCode}>
-                    {t.title} ({t.englishName})
-                  </MenuItem>
-                ))}
-              </Select>
-            )}
-          </RadioGroup>
-          <Stack sx={{ mt: 1 }}>
-            <Button
-              variant="contained"
-              onClick={handleSaveTitle}
-              disabled={titleMode === 'LANGUAGE' && !selectedLanguageCode}
-              sx={{ alignSelf: 'flex-start' }}
-            >
-              Save
-            </Button>
-          </Stack>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      />
+
+      {titleDialogOpen && (
+        <TitleDialog
+          current={movie}
+          translations={translations}
+          onSave={async (choice) => {
+            await moviesApi.update(movie.id, choice)
+            onChange()
+          }}
+          onClose={() => setTitleDialogOpen(false)}
+        />
+      )}
 
       <Dialog open={watchLinkDialogOpen} onClose={() => setWatchLinkDialogOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle>Edit watch link</DialogTitle>
@@ -581,6 +383,6 @@ function MovieItem({
           </Stack>
         </DialogContent>
       </Dialog>
-    </Box>
+    </>
   )
 }

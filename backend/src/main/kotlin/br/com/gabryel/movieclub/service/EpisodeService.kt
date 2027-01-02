@@ -102,6 +102,35 @@ class EpisodeService(
         if (episodeRepository.listByMeeting(meetingId).any { it.id == episodeId })
             throw BadRequestException("This episode has already been added to this meeting")
 
+        assign(episodeId, actingMemberId, meetingId, clubId)
+        return episodeRepository.findById(episodeId)!!
+    }
+
+    /** Adds several episodes at once, skipping those already there. The club starts following any series it didn't yet. */
+    fun addToMeeting(
+        episodeIds: List<Uuid>,
+        actingMemberId: Uuid,
+        meetingId: Uuid,
+        chosenById: Uuid = actingMemberId,
+    ): List<EpisodeRow> {
+        val clubId = requireMeeting(meetingId).clubId
+        clubService.requireMembership(clubId, actingMemberId)
+        clubService.requireMembership(clubId, chosenById)
+        if (episodeIds.isEmpty()) throw BadRequestException("Pick at least one episode")
+
+        val episodes = episodeIds.distinct().map {
+            episodeRepository.findById(it) ?: throw NotFoundException("Episode not found")
+        }
+        episodes.map { it.seasonId }.distinct()
+            .map { season(it).seriesId }.distinct()
+            .forEach { seriesRepository.follow(clubId, chosenById, it) }
+
+        val alreadyAdded = episodeRepository.listByMeeting(meetingId).map { it.id }.toSet()
+        episodes.filter { it.id !in alreadyAdded }.forEach { assign(it.id, actingMemberId, meetingId, clubId) }
+        return episodeRepository.listByMeeting(meetingId)
+    }
+
+    private fun assign(episodeId: Uuid, actingMemberId: Uuid, meetingId: Uuid, clubId: Uuid) {
         episodeRepository.assignToMeeting(episodeId, meetingId)
         auditLogService.record(
             clubId = clubId,
@@ -111,7 +140,6 @@ class EpisodeService(
             changedBy = actingMemberId,
             newValue = mapOf("meetingId" to meetingId.toString()),
         )
-        return episodeRepository.findById(episodeId)!!
     }
 
     fun unassignFromMeeting(episodeId: Uuid, actingMemberId: Uuid, meetingId: Uuid): EpisodeRow {
@@ -140,10 +168,9 @@ class EpisodeService(
         return episodeRepository.listByMeeting(meetingId)
     }
 
-    fun searchEpisodes(clubId: Uuid, actingMemberId: Uuid, query: String): List<EpisodeSearchRow> {
+    fun listUnderwaySeriesIds(clubId: Uuid, actingMemberId: Uuid): List<Uuid> {
         clubService.requireMembership(clubId, actingMemberId)
-        if (query.isBlank()) return emptyList()
-        return episodeRepository.searchByClub(clubId, query.trim())
+        return episodeRepository.listUnderwaySeriesIds(clubId)
     }
 
     /** One suggestion per followed series: its earliest unscheduled episode. Skips ended series. */

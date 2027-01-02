@@ -14,6 +14,9 @@ import kotlin.uuid.Uuid
 interface SeriesRepository {
     fun create(clubId: Uuid, chosenById: Uuid, imdbId: String, metadata: TmdbSeriesMetadata, mediaItemId: Uuid? = null): SeriesRow
 
+    /** Idempotent: an existing follow keeps its own [chosenById]. */
+    fun follow(clubId: Uuid, chosenById: Uuid, globalSeriesId: Uuid)
+
     /** Same idea as [MovieRepository.findOrCreateCatalogEntry], for the Series catalog. */
     fun findOrCreateCatalogEntry(imdbId: String, metadata: TmdbSeriesMetadata, mediaItemId: Uuid?): Uuid
 
@@ -34,6 +37,8 @@ interface SeriesRepository {
     fun findCatalogById(globalSeriesId: Uuid): SeriesCatalogRow?
 
     fun findCatalogByMediaItemId(mediaItemId: Uuid): SeriesCatalogRow?
+
+    fun findCatalogByTmdbId(tmdbId: String): SeriesCatalogRow?
 
     /** The catalog row's own `imdbId`/`tmdbId` by *global* id, with no member/pick context needed -- for callers
      * that have no acting member to authorize against (e.g. a system-triggered refresh). */

@@ -68,6 +68,7 @@ private fun WatchlistEntryRow.toResponse() = WatchlistEntryResponse(
     type = type.name,
     title = title,
     imdbId = imdbId,
+    tmdbId = tmdbId,
     year = year,
     posterUrl = posterUrl,
     imdbRating = imdbRating?.toPlainString(),

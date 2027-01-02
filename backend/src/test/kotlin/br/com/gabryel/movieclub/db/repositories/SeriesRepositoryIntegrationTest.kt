@@ -180,6 +180,20 @@ class SeriesRepositoryIntegrationTest {
         assertEquals("1396", found?.tmdbId)
     }
 
+    @Test
+    fun `follow is idempotent and keeps the first member who chose the series`() {
+        val club = newClub()
+        val member = newMember()
+        val other = newMember()
+        val globalSeriesId = seriesRepository.findOrCreateCatalogEntry("tt0903747", metadata(), null)
+
+        seriesRepository.follow(club, member, globalSeriesId)
+        seriesRepository.follow(club, other, globalSeriesId)
+
+        assertEquals(listOf(globalSeriesId to member), seriesRepository.listByClub(club).map { it.globalSeriesId to it.chosenById })
+        assertEquals(globalSeriesId, seriesRepository.findCatalogByTmdbId("1396")?.globalSeriesId)
+    }
+
     private fun metadata(originalTitle: String = "Breaking Bad") = TmdbSeriesMetadata(
         tmdbId = "1396",
         originalTitle = originalTitle,

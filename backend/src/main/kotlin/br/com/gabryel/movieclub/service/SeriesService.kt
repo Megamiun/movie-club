@@ -172,7 +172,29 @@ class SeriesService(
     /** One import per series at a time, so following a series while its Watchlist import runs can't create rows twice. */
     private suspend fun importCatalogEpisodes(globalSeriesId: Uuid, imdbId: String, tmdbId: String?): Int {
         val id = tmdbId?.toIntOrNull() ?: throw BadRequestException("Series has not been matched to TMDB yet")
-        return importLocks.computeIfAbsent(globalSeriesId) { Mutex() }.withLock { importFromTmdb(globalSeriesId, imdbId, id) }
+        return importLock(globalSeriesId).withLock { importFromTmdb(globalSeriesId, imdbId, id) }
+    }
+
+    private fun importLock(globalSeriesId: Uuid): Mutex = importLocks.computeIfAbsent(globalSeriesId) { Mutex() }
+
+    /** Every known episode of a series, followed or not. Imports them when there are none yet, or when [refresh] is set. */
+    suspend fun loadEpisodes(tmdbId: Int, refresh: Boolean = false): SeriesEpisodes {
+        val series = seriesRepository.findCatalogByTmdbId(tmdbId.toString())
+            ?: seriesRepository.findCatalogByMediaItemId(findOrCreateCatalogMediaItem(tmdbId).id)
+            ?: throw NotFoundException("Series not found")
+
+        // Inside the lock, so a list read while another import runs isn't cut short.
+        return importLock(series.globalSeriesId).withLock {
+            val known = listEpisodes(series)
+            if (!refresh && known.episodesBySeason.values.any { it.isNotEmpty() }) return@withLock known
+            importFromTmdb(series.globalSeriesId, series.imdbId, tmdbId)
+            listEpisodes(series)
+        }
+    }
+
+    private fun listEpisodes(series: SeriesCatalogRow): SeriesEpisodes {
+        val seasons = seasonRepository.listBySeries(series.globalSeriesId).sortedBy { it.number }
+        return SeriesEpisodes(series, seasons, seasons.associate { it.id to episodeRepository.listBySeason(it.id) })
     }
 
     private suspend fun importFromTmdb(globalSeriesId: Uuid, imdbId: String, tmdbId: Int): Int {

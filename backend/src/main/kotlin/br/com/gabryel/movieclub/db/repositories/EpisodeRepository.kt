@@ -22,11 +22,11 @@ interface EpisodeRepository {
     /** Batched [listByMeeting], grouped by meeting. */
     fun listByMeetings(meetingIds: List<Uuid>): Map<Uuid, List<EpisodeRow>>
 
-    /** Matches by episode or parent series title, within series [clubId] follows. */
-    fun searchByClub(clubId: Uuid, query: String, limit: Int = 20): List<EpisodeSearchRow>
-
     /** Earliest episode of [globalSeriesId] that [clubId] has not scheduled, or null. */
     fun findNextUnscheduled(clubId: Uuid, globalSeriesId: Uuid): EpisodeRow?
+
+    /** Global ids of the series [clubId] has started but not finished, the last scheduled first. Specials don't count as unfinished. */
+    fun listUnderwaySeriesIds(clubId: Uuid): List<Uuid>
 
     /** The `imdb_id` of the episode's parent series. */
     fun findSeriesImdbId(episodeId: Uuid): String?

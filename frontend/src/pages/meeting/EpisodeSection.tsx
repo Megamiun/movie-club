@@ -1,10 +1,9 @@
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd'
-import { Alert, Box, Button, Chip, Dialog, DialogContent, DialogTitle, Divider, Stack, Typography } from '@mui/material'
-import { useState, type FormEvent } from 'react'
+import { Alert, Box, Chip, Divider, Stack, Typography } from '@mui/material'
+import { useState } from 'react'
 import { episodesApi } from '../../api/series'
 import { ApiError } from '../../api/client'
-import type { ClubMember, EpisodeSearchResult, MeetingEpisodePick, RatingScale } from '../../api/types'
-import { EpisodeSearchAutocomplete } from '../../components/EpisodeSearchAutocomplete'
+import type { ClubMember, MeetingEpisodePick, MeetingWithPicks, RatingScale } from '../../api/types'
 import { useAuth } from '../../auth/useAuth'
 import { useAsync } from '../../hooks/useAsync'
 import { useSmartPolling } from '../../hooks/useSmartPolling'
@@ -12,7 +11,9 @@ import { useSeasonNumbers } from '../../hooks/useSeasonNumbers'
 import { episodeCode } from '../../utils/episode'
 import { resolveTitle, type LanguagePreferences } from '../../utils/title'
 import { groupEpisodesBySeries } from '../meetingsTable/shared'
-import { SeriesBlock, type RateEpisode } from './SeriesBlock'
+import { AddEpisodesDialog } from './AddEpisodesDialog'
+import type { RateEpisode } from './EpisodeItem'
+import { SeriesBlock } from './SeriesBlock'
 
 export function EpisodeSection({
   meetingId,
@@ -21,6 +22,7 @@ export function EpisodeSection({
   members,
   languagePrefs,
   picks,
+  clubMeetings,
   onRate,
   onPicksChange,
   showAddForm,
@@ -32,6 +34,7 @@ export function EpisodeSection({
   members: ClubMember[]
   languagePrefs: LanguagePreferences
   picks: MeetingEpisodePick[]
+  clubMeetings: MeetingWithPicks[]
   onRate: RateEpisode
   onPicksChange: () => void
   showAddForm: boolean
@@ -45,7 +48,6 @@ export function EpisodeSection({
   } = useAsync(() => episodesApi.nextSuggestions(clubId), [clubId])
   useSmartPolling(silentReloadSuggestions, 7500)
   const seasonNumbers = useSeasonNumbers(picks.map((pick) => pick.episode.seasonId))
-  const [selectedEpisode, setSelectedEpisode] = useState<EpisodeSearchResult | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   // Unlike MovieSection, "Up next" suggestions alone still justify a heading, so this only counts as empty when
   // there's neither an episode nor a suggestion.
@@ -54,20 +56,6 @@ export function EpisodeSection({
   const handleChange = () => {
     reloadSuggestions()
     onPicksChange()
-  }
-
-  const handleAssign = async (event: FormEvent) => {
-    event.preventDefault()
-    if (!selectedEpisode) return
-    setSubmitError(null)
-    try {
-      await episodesApi.assignToMeeting(selectedEpisode.episodeId, meetingId)
-      setSelectedEpisode(null)
-      handleChange()
-      onCloseAddForm()
-    } catch (err) {
-      setSubmitError(err instanceof ApiError ? err.message : 'Something went wrong')
-    }
   }
 
   const handleQuickAssign = async (episodeId: string) => {
@@ -86,15 +74,16 @@ export function EpisodeSection({
         <>
           <Divider sx={{ mb: 3 }} />
           <Typography variant="h6" gutterBottom>
-            Episodes
+            Series
           </Typography>
 
-          <Stack spacing={3}>
+          <Stack spacing={1}>
             {groupEpisodesBySeries(picks).map(({ series, picks: seriesPicks }) => (
               <SeriesBlock
                 key={series?.id ?? 'unknown'}
                 picks={seriesPicks}
                 meetingId={meetingId}
+                clubId={clubId}
                 members={members}
                 scales={scales}
                 languagePrefs={languagePrefs}
@@ -105,7 +94,7 @@ export function EpisodeSection({
             ))}
           </Stack>
 
-          {submitError && !showAddForm && (
+          {submitError && (
             <Alert severity="error" sx={{ mt: 2 }}>
               {submitError}
             </Alert>
@@ -129,29 +118,17 @@ export function EpisodeSection({
         </>
       )}
 
-      <Dialog open={showAddForm} onClose={onCloseAddForm} fullWidth maxWidth="sm">
-        <DialogTitle>Add a series episode</DialogTitle>
-        <DialogContent>
-          <Box component="form" onSubmit={handleAssign} sx={{ mt: 1 }}>
-            {submitError && (
-              <Alert severity="error" sx={{ mb: 2 }}>
-                {submitError}
-              </Alert>
-            )}
-            <Stack spacing={1}>
-              <EpisodeSearchAutocomplete
-                clubId={clubId}
-                value={selectedEpisode}
-                onChange={setSelectedEpisode}
-                languagePrefs={languagePrefs}
-              />
-              <Button type="submit" variant="contained">
-                Assign to this meeting
-              </Button>
-            </Stack>
-          </Box>
-        </DialogContent>
-      </Dialog>
+      {showAddForm && (
+        <AddEpisodesDialog
+          meetingId={meetingId}
+          clubId={clubId}
+          members={members}
+          languagePrefs={languagePrefs}
+          clubMeetings={clubMeetings}
+          onAdded={handleChange}
+          onClose={onCloseAddForm}
+        />
+      )}
     </Box>
   )
 }

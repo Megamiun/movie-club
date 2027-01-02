@@ -278,10 +278,18 @@ by ktlint. This section covers what ktlint can't check.
   `fromWatchlistEntryId` (`WatchlistService.moveEntryToMeeting`). Any club member can do it, even from someone else's
   Watchlist, because a split composition would add the movie and then fail the owner-only delete.
 - **No standalone search-and-add page.** Search happens from a meeting's Add toggle or the Watchlist's add form. The
-  list of followed series (`/clubs/{clubId}/series`) is the exception, because it's the only place to follow one. It has no
-  tab, and nothing outside the series and season pages links to it.
-- **Add forms**: a meeting's Movie/Series `ToggleButtonGroup` shows one add form at a time. The "Up next" episode chips
-  stay visible.
+  list of followed series (`/clubs/{clubId}/series`) still has an add form, but no tab. Only the series page links
+  to it.
+- **Add forms**: a meeting's Add button opens a menu, and each choice its own dialog. The "Up next" episode chips stay
+  visible.
+- **Add episodes dialog** (`AddEpisodesDialog`): pick any series, then tick episodes of one or more seasons.
+  - Before anything is typed, it offers series under headings: underway (`GET /clubs/{clubId}/series/underway`: started,
+    with regular episodes left, the last scheduled first), the viewer's watchlist, everyone else's, then the club's others.
+  - `POST /series/load-episodes` returns a series' episodes without following it. It imports them only if there are none
+    yet, or when the dialog's Refresh button asks for new ones.
+  - `POST /meetings/{meetingId}/episodes` adds them all at once, and follows the series if the club didn't yet. The dialog
+    asks who chose the series only in that case. A Watchlist entry stays.
+  - It opens on the first season with an episode the club hasn't scheduled. "Select all" ticks only those.
 
 ### Series → Season → Episode
 
@@ -318,8 +326,9 @@ by ktlint. This section covers what ktlint can't check.
   zero-pads to the widest number in view. Season width comes from `GET /seasons/{seasonId}/siblings`, and episode width
   from that season's own list.
 - **Up next**: `GET /clubs/{clubId}/episodes/next-suggestions` suggests, for each followed series, the earliest unscheduled
-  episode for this club. Series with nothing left are omitted. A series whose `status` says it's no longer running is
-  skipped, unless the club is watchlisting it. A series with no `status` yet counts as running.
+  episode for this club, with specials (season 0) after everything else. Series with nothing left are omitted. A series
+  whose `status` says it's no longer running is skipped, unless the club is watchlisting it. A series with no `status` yet
+  counts as running.
 
 ### WatchlistEntry
 
@@ -467,9 +476,14 @@ by ktlint. This section covers what ktlint can't check.
 - **Meeting detail**: the date is the heading, between links to the previous and next meetings, which show only their dates
   (without the year on phones). "All meetings" goes back to the club. Empty sections are hidden. Only a meeting without
   picks can be deleted.
-  - Episodes are grouped into one `SeriesBlock` per series, with everyone's ratings on each episode's line. They come from
-    the meeting itself, so ratings are patched into it with `patchEpisodeReview`, as on the Meetings page.
-  - A collapsed movie shows everyone's ratings. An expanded one shrinks its poster on narrow screens rather than stacking.
+  - Movies and series share `PickCard`, so they look and expand alike: a small poster with a summary, or the full poster with
+    labelled `Fact`s and an action row. Change the layout there, not in one of them. Cards start expanded when they're wide
+    enough, and the expanded poster shrinks on narrow screens rather than stacking.
+  - Episodes are grouped into one `SeriesBlock` per series, with everyone's ratings on each episode's line, next to the
+    poster when there's room. An expanded `EpisodeItem` shows the same things as an expanded movie, without the episode's
+    summary. Episodes start expanded when their card does. They come from the meeting itself, so ratings are patched into
+    it with `patchEpisodeReview`, as on the Meetings page.
+  - A series' card links to its series page, which has the seasons and the series' own ratings.
   - Move, swap, and merge share one `MonthCalendar` (`RescheduleDialog`), opened on the meeting's own date. Move to a free
     day changes the date. Move to a day with another meeting merges this one into it, and the page follows. A day with
     another meeting also enables Swap (unless both have the same turn) and "Merge from", which brings its picks here and

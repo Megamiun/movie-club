@@ -1,16 +1,19 @@
 import { Autocomplete, Avatar, Box, Stack, TextField, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
-import type { TmdbSearchResult } from '../api/types'
+import type { TmdbSearchResult, TmdbSuggestion } from '../api/types'
 
 const MIN_QUERY_LENGTH = 2
 
 export function TmdbSearchAutocomplete({
   search,
+  suggestions = [],
   value,
   onChange,
   label = 'Search by title',
 }: {
   search: (query: string) => Promise<TmdbSearchResult[]>
+  /** Offered until there's enough text to search for. */
+  suggestions?: TmdbSuggestion[]
   value: TmdbSearchResult | null
   onChange: (item: TmdbSearchResult | null) => void
   label?: string
@@ -33,10 +36,13 @@ export function TmdbSearchAutocomplete({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inputValue])
 
+  const isSuggesting = inputValue.trim().length < MIN_QUERY_LENGTH
+
   return (
-    <Autocomplete
+    <Autocomplete<TmdbSearchResult | TmdbSuggestion>
       size="small"
-      options={inputValue.trim().length < MIN_QUERY_LENGTH ? [] : options}
+      options={isSuggesting ? suggestions : options}
+      groupBy={isSuggesting ? (item) => ('group' in item ? item.group : '') : undefined}
       filterOptions={(x) => x}
       getOptionLabel={(item) => `${item.title}${item.year ? ` (${item.year})` : ''}`}
       isOptionEqualToValue={(a, b) => a.tmdbId === b.tmdbId}
@@ -44,7 +50,7 @@ export function TmdbSearchAutocomplete({
       onChange={(_, option) => onChange(option)}
       inputValue={inputValue}
       onInputChange={(_, newValue) => setInputValue(newValue)}
-      noOptionsText={inputValue.trim().length < MIN_QUERY_LENGTH ? 'Type to search' : 'No results found'}
+      noOptionsText={isSuggesting ? 'Type to search' : 'No results found'}
       renderOption={({ key: _key, ...props }, option) => {
         const credit = option.director ?? option.creator
         return (
@@ -79,7 +85,7 @@ export function TmdbSearchAutocomplete({
         )
       }}
       renderInput={(params) => <TextField {...params} label={label} />}
-      sx={{ minWidth: 280 }}
+      sx={{ minWidth: 'min(280px, 100%)' }}
     />
   )
 }

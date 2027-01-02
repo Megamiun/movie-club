@@ -38,6 +38,9 @@
       with the same steps added to the template separately if it should also survive a future instance
       replacement.
 
+- [ ] Test two episodes per row on the meeting page, on wide screens (`SeriesBlock`). Open episodes leave the right side
+  empty, and a day with many of them gets very tall: 8 August 2026, with nine, is about 3,700 px at 1280 px wide.
+
 # Stretch goals (only start after asked)
 
 - [ ] Drag-and-drop on mobile — meetings table uses `@dnd-kit` (desktop mouse drag works), but touch drag doesn't

@@ -10,6 +10,30 @@ data class AddSeriesRequest(
 )
 
 @Serializable
+data class LoadEpisodesRequest(
+    val tmdbId: String,
+    val refresh: Boolean = false,
+)
+
+@Serializable
+data class SeriesEpisodesResponse(
+    val series: SeriesCatalogResponse,
+    val seasons: List<SeasonEpisodesResponse>,
+)
+
+@Serializable
+data class SeasonEpisodesResponse(
+    val season: SeasonResponse,
+    val episodes: List<EpisodeResponse>,
+)
+
+@Serializable
+data class AddMeetingEpisodesRequest(
+    val episodeIds: List<String>,
+    val chosenByMemberId: String? = null,
+)
+
+@Serializable
 data class SeriesSearchResultResponse(
     val tmdbId: String,
     val title: String,
