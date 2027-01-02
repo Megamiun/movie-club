@@ -125,12 +125,10 @@ function OwnPhotoUploader() {
   )
 }
 
-/** Club name in the header while inside a club, with a swap icon that opens the club switcher. */
-function ClubSwitcher({ clubId }: { clubId: string }) {
+/** Header title with a swap icon that opens the club switcher. Shows the club's name while inside one. */
+function ClubSwitcher({ clubId }: { clubId?: string }) {
   const { data: clubs } = useAsync(() => clubsApi.list(), [clubId])
   const [switchOpen, setSwitchOpen] = useState(false)
-
-  if (!clubs) return <Box sx={{ flexGrow: 1 }} />
 
   return (
     <>
@@ -139,16 +137,24 @@ function ClubSwitcher({ clubId }: { clubId: string }) {
           variant="h6"
           noWrap
           component={RouterLink}
-          to={`/clubs/${clubId}`}
+          to={clubId ? `/clubs/${clubId}` : '/'}
           sx={{ color: 'inherit', textDecoration: 'none' }}
         >
-          {clubs.find((club) => club.id === clubId)?.name}
+          {clubId ? clubs?.find((club) => club.id === clubId)?.name : 'Movie Club'}
         </Typography>
-        <IconButton color="inherit" size="small" onClick={() => setSwitchOpen(true)} title="Switch club">
+        <IconButton
+          color="inherit"
+          size="small"
+          onClick={() => setSwitchOpen(true)}
+          disabled={!clubs}
+          title="Switch club"
+        >
           <SwapHorizIcon fontSize="small" />
         </IconButton>
       </Stack>
-      {switchOpen && <ClubSwitchDialog clubs={clubs} currentClubId={clubId} onClose={() => setSwitchOpen(false)} />}
+      {clubs && switchOpen && (
+        <ClubSwitchDialog clubs={clubs} currentClubId={clubId} onClose={() => setSwitchOpen(false)} />
+      )}
     </>
   )
 }
@@ -159,7 +165,7 @@ function ClubSwitchDialog({
   onClose,
 }: {
   clubs: Club[]
-  currentClubId: string
+  currentClubId?: string
   onClose: () => void
 }) {
   const navigate = useNavigate()
@@ -167,7 +173,8 @@ function ClubSwitchDialog({
 
   const switchTo = (clubId: string) => {
     onClose()
-    if (clubId !== currentClubId) navigate(pathname.replace(`/clubs/${currentClubId}`, `/clubs/${clubId}`))
+    if (!currentClubId) navigate(`/clubs/${clubId}`)
+    else if (clubId !== currentClubId) navigate(pathname.replace(`/clubs/${currentClubId}`, `/clubs/${clubId}`))
   }
 
   return (
@@ -210,8 +217,8 @@ export function AppLayout() {
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <AppBar position="static">
         <Toolbar>
-          {member && clubMatch?.params.clubId ? (
-            <ClubSwitcher clubId={clubMatch.params.clubId} />
+          {member ? (
+            <ClubSwitcher clubId={clubMatch?.params.clubId} />
           ) : (
             <Typography
               variant="h6"
