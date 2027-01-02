@@ -23,7 +23,7 @@ import {
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { meetingsApi } from '../api/meetings'
 import { moviesApi } from '../api/movies'
@@ -131,6 +131,20 @@ type WatchlistTypeFilter = 'ALL' | 'MOVIE' | 'SERIES'
 
 const TYPE_FILTER_LABELS: Record<WatchlistTypeFilter, string> = { ALL: 'All', MOVIE: 'Movies', SERIES: 'Series' }
 
+/** An icon on phones, where the words would leave no room for the member's name. */
+function TypeFilterLabel({ icon, text }: { icon: ReactNode; text: string }) {
+  return (
+    <>
+      <Box component="span" sx={{ display: { xs: 'inline-flex', sm: 'none' }, mr: 0.5 }}>
+        {icon}
+      </Box>
+      <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' }, mr: 0.5 }}>
+        {text}
+      </Box>
+    </>
+  )
+}
+
 function WatchlistMemberSection({
   member,
   entries,
@@ -190,7 +204,6 @@ function WatchlistMemberSection({
         sx={{
           alignItems: 'center',
           height: 56,
-          flexWrap: 'wrap',
           position: 'sticky',
           top: 48,
           zIndex: 1,
@@ -198,18 +211,26 @@ function WatchlistMemberSection({
         }}
       >
         <MemberBadge member={member} size={28} />
-        <Typography variant="h6">{member.name}</Typography>
+        <Typography variant="h6" noWrap title={member.name} sx={{ minWidth: 0 }}>
+          {member.name}
+        </Typography>
         {entries.length > 0 && (
           <ToggleButtonGroup
             size="small"
             exclusive
             value={typeFilter}
             onChange={(_, value: WatchlistTypeFilter | null) => value && setTypeFilter(value)}
-            sx={{ ml: 'auto' }}
+            sx={{ ml: 'auto', flexShrink: 0, whiteSpace: 'nowrap' }}
           >
             <ToggleButton value="ALL">{`${TYPE_FILTER_LABELS.ALL} (${entries.length})`}</ToggleButton>
-            <ToggleButton value="MOVIE">{`${TYPE_FILTER_LABELS.MOVIE} (${movieCount})`}</ToggleButton>
-            <ToggleButton value="SERIES">{`${TYPE_FILTER_LABELS.SERIES} (${seriesCount})`}</ToggleButton>
+            <ToggleButton value="MOVIE" aria-label={`${TYPE_FILTER_LABELS.MOVIE} (${movieCount})`}>
+              <TypeFilterLabel icon={<MovieIcon fontSize="small" />} text={TYPE_FILTER_LABELS.MOVIE} />
+              {`(${movieCount})`}
+            </ToggleButton>
+            <ToggleButton value="SERIES" aria-label={`${TYPE_FILTER_LABELS.SERIES} (${seriesCount})`}>
+              <TypeFilterLabel icon={<LiveTvIcon fontSize="small" />} text={TYPE_FILTER_LABELS.SERIES} />
+              {`(${seriesCount})`}
+            </ToggleButton>
           </ToggleButtonGroup>
         )}
       </Stack>
