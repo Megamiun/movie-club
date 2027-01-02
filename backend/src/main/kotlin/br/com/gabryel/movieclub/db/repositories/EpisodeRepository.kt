@@ -15,6 +15,9 @@ interface EpisodeRepository {
 
     fun findById(id: Uuid): EpisodeRow?
 
+    /** Batched [findById]. Unknown ids are left out. */
+    fun findByIds(ids: List<Uuid>): List<EpisodeRow>
+
     fun listBySeason(seasonId: Uuid): List<EpisodeRow>
 
     fun listByMeeting(meetingId: Uuid): List<EpisodeRow>
@@ -36,6 +39,9 @@ interface EpisodeRepository {
 
     /** Idempotent: schedules the episode for [meetingId]. */
     fun assignToMeeting(episodeId: Uuid, meetingId: Uuid)
+
+    /** Schedules every meeting's episodes, or none if it fails. Returns only the ones that weren't there yet, by meeting. */
+    fun assignToMeetings(episodeIdsByMeeting: Map<Uuid, List<Uuid>>): Map<Uuid, List<Uuid>>
 
     /** Removes only this meeting's assignment. */
     fun unassignFromMeeting(episodeId: Uuid, meetingId: Uuid)

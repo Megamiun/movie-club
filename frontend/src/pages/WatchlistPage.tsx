@@ -30,7 +30,7 @@ import { moviesApi } from '../api/movies'
 import { seriesApi } from '../api/series'
 import { watchlistApi } from '../api/watchlist'
 import { ApiError } from '../api/client'
-import type { ClubMember, Meeting, TmdbSearchResult, WatchlistEntry } from '../api/types'
+import type { ClubMember, MeetingWithPicks, TmdbSearchResult, WatchlistEntry } from '../api/types'
 import { AsyncState } from '../components/AsyncState'
 import { CountryFlags } from '../components/CountryFlags'
 import { MemberAutocomplete } from '../components/MemberAutocomplete'
@@ -42,6 +42,7 @@ import { useAsync } from '../hooks/useAsync'
 import { useSmartPolling } from '../hooks/useSmartPolling'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
 import { resolveTitle, type LanguagePreferences } from '../utils/title'
+import { ScheduleSeriesDialog } from './watchlist/ScheduleSeriesDialog'
 
 /** One mixed, member-ordered list (movies and series together) per member, full-width, viewer's own section
  * first -- so on a phone you see your own whole list before anyone else's. */
@@ -49,7 +50,7 @@ export function WatchlistPage() {
   const { club } = useOutletContext<ClubOutletContext>()
   const { member } = useAuth()
   const { data: entries, loading, error, silentReload, setData } = useAsync(() => watchlistApi.list(club.id), [club.id])
-  const { data: meetings } = useAsync(() => meetingsApi.list(club.id), [club.id])
+  const { data: meetings, silentReload: reloadMeetings } = useAsync(() => meetingsApi.list(club.id), [club.id])
   const [addOpen, setAddOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -106,10 +107,14 @@ export function WatchlistPage() {
                 .filter((entry) => entry.memberId === sectionMember.memberId)
                 .sort((a, b) => a.position - b.position)}
               isOwnSection={sectionMember.memberId === member?.id}
+              members={club.members}
               meetings={sortedMeetings}
               languagePrefs={languagePrefs}
               onChange={silentReload}
-              onMovedToMeeting={() => setNotice('Moved to meeting')}
+              onScheduled={(summary) => {
+                setNotice(summary)
+                reloadMeetings()
+              }}
               onReorder={(reordered) =>
                 setData((prev) =>
                   prev == null
@@ -149,19 +154,21 @@ function WatchlistMemberSection({
   member,
   entries,
   isOwnSection,
+  members,
   meetings,
   languagePrefs,
   onChange,
-  onMovedToMeeting,
+  onScheduled,
   onReorder,
 }: {
   member: ClubMember
   entries: WatchlistEntry[]
   isOwnSection: boolean
-  meetings: Meeting[]
+  members: ClubMember[]
+  meetings: MeetingWithPicks[]
   languagePrefs: LanguagePreferences
   onChange: () => void
-  onMovedToMeeting: () => void
+  onScheduled: (summary: string) => void
   onReorder: (reordered: WatchlistEntry[]) => void
 }) {
   const [dragError, setDragError] = useState<string | null>(null)
@@ -268,11 +275,12 @@ function WatchlistMemberSection({
               <WatchlistCard
                 key={entry.id}
                 entry={entry}
+                members={members}
                 meetings={meetings}
                 isOwner={isOwnSection}
                 languagePrefs={languagePrefs}
                 onChange={onChange}
-                onMovedToMeeting={onMovedToMeeting}
+                onScheduled={onScheduled}
                 showType={typeFilter === 'ALL'}
               />
             ))}
@@ -370,22 +378,24 @@ function AddToWatchlistDialog({
 
 function WatchlistCard({
   entry,
+  members,
   meetings,
   isOwner,
   languagePrefs,
   onChange,
-  onMovedToMeeting,
+  onScheduled,
   showType = false,
 }: {
   entry: WatchlistEntry
-  meetings: Meeting[]
+  members: ClubMember[]
+  meetings: MeetingWithPicks[]
   isOwner: boolean
   languagePrefs: LanguagePreferences
   onChange: () => void
-  onMovedToMeeting: () => void
+  onScheduled: (summary: string) => void
   showType?: boolean
 }) {
-  const [moveOpen, setMoveOpen] = useState(false)
+  const [scheduleOpen, setScheduleOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { member } = useAuth()
@@ -402,9 +412,9 @@ function WatchlistCard({
     }
   }
 
-  // Not owner-restricted, unlike editing/deleting -- any member may schedule a movie from someone else's
+  // Not owner-restricted, unlike editing/deleting -- any member may schedule from someone else's
   // Watchlist onto a meeting, same as adding one from scratch.
-  const canMoveToMeeting = entry.type === 'MOVIE' && meetings.length > 0
+  const canSchedule = meetings.length > 0 && (entry.type === 'MOVIE' || entry.tmdbId !== null)
   // No customTitle/displayTitlePreference/displayLanguageCode on a watchlist entry -- title always resolves as ORIGINAL.
   const title = resolveTitle(
     {
@@ -456,35 +466,52 @@ function WatchlistCard({
         )}
       </Stack>
 
-      {entry.posterUrl ? (
-        <Box
-          component="img"
-          src={entry.posterUrl}
-          alt=""
-          sx={{ width: '100%', aspectRatio: '2 / 3', objectFit: 'cover', borderRadius: 1 }}
-        />
-      ) : (
-        <Box
-          sx={{
-            width: '100%',
-            aspectRatio: '2 / 3',
-            borderRadius: 1,
-            bgcolor: 'action.hover',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'text.disabled',
-          }}
-        >
-          {entry.type === 'SERIES' ? <LiveTvIcon /> : <MovieIcon />}
-        </Box>
-      )}
+      <Box sx={{ position: 'relative' }} title={title}>
+        {entry.posterUrl ? (
+          <>
+            <Box
+              component="img"
+              src={entry.posterUrl}
+              alt=""
+              sx={{ display: 'block', width: '100%', aspectRatio: '2 / 3', objectFit: 'cover', borderRadius: 1 }}
+            />
+            {/* Transparent rather than hidden, so the browser's find still matches it and highlights it on the poster. */}
+            <Typography
+              sx={{
+                position: 'absolute',
+                inset: 'auto 8px 8px',
+                color: 'transparent',
+                fontWeight: 500,
+                lineHeight: 1.2,
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {title}
+            </Typography>
+          </>
+        ) : (
+          <Stack
+            spacing={1}
+            sx={{
+              width: '100%',
+              aspectRatio: '2 / 3',
+              borderRadius: 1,
+              p: 1,
+              bgcolor: 'action.hover',
+              alignItems: 'center',
+              justifyContent: 'center',
+              textAlign: 'center',
+              color: 'text.secondary',
+            }}
+          >
+            {entry.type === 'SERIES' ? <LiveTvIcon /> : <MovieIcon />}
+            <Typography variant="body2" sx={{ fontWeight: 500, maxWidth: '100%', overflowWrap: 'anywhere' }}>
+              {title}
+            </Typography>
+          </Stack>
+        )}
+      </Box>
 
-      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'flex-start', justifyContent: 'space-between', mt: 0.5 }}>
-        <Typography variant="body2" sx={{ fontWeight: 500, lineHeight: 1.2, minWidth: 0, overflowWrap: 'anywhere' }}>
-          {title}
-        </Typography>
-      </Stack>
       {error && (
         <Alert severity="error" sx={{ mt: 0.5 }}>
           {error}
@@ -506,27 +533,43 @@ function WatchlistCard({
         </Dialog>
       )}
 
-      {member && canMoveToMeeting && (
+      {member && canSchedule && (
         <>
           <Button
             size="small"
             variant="outlined"
             fullWidth
             startIcon={<EventIcon fontSize="small" />}
-            onClick={() => setMoveOpen(true)}
+            onClick={() => setScheduleOpen(true)}
             sx={{ mt: 0.5 }}
           >
             Schedule
           </Button>
-          {moveOpen && (
+          {scheduleOpen && entry.type === 'MOVIE' && (
             <MoveToMeetingDialog
               entryId={entry.id}
               meetings={meetings}
-              onClose={() => setMoveOpen(false)}
+              onClose={() => setScheduleOpen(false)}
               onMoved={() => {
                 onChange()
-                onMovedToMeeting()
+                onScheduled('Moved to meeting')
               }}
+            />
+          )}
+          {scheduleOpen && entry.type === 'SERIES' && entry.tmdbId && (
+            <ScheduleSeriesDialog
+              entryId={entry.id}
+              clubId={entry.clubId}
+              tmdbId={entry.tmdbId}
+              title={title}
+              ownerId={entry.memberId}
+              members={members}
+              meetings={meetings}
+              onScheduled={(summary) => {
+                onChange()
+                onScheduled(summary)
+              }}
+              onClose={() => setScheduleOpen(false)}
             />
           )}
         </>

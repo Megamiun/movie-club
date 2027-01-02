@@ -102,36 +102,52 @@ class EpisodeService(
         if (episodeRepository.listByMeeting(meetingId).any { it.id == episodeId })
             throw BadRequestException("This episode has already been added to this meeting")
 
-        assign(episodeId, actingMemberId, meetingId, clubId)
+        episodeRepository.assignToMeeting(episodeId, meetingId)
+        logAssignment(episodeId, actingMemberId, meetingId, clubId)
         return episodeRepository.findById(episodeId)!!
     }
 
-    /** Adds several episodes at once, skipping those already there. The club starts following any series it didn't yet. */
+    /** [schedule] for a single meeting. Returns everything in it afterwards. */
     fun addToMeeting(
         episodeIds: List<Uuid>,
         actingMemberId: Uuid,
         meetingId: Uuid,
         chosenById: Uuid = actingMemberId,
     ): List<EpisodeRow> {
-        val clubId = requireMeeting(meetingId).clubId
+        schedule(requireMeeting(meetingId).clubId, actingMemberId, mapOf(meetingId to episodeIds), chosenById)
+        return episodeRepository.listByMeeting(meetingId)
+    }
+
+    /**
+     * Adds episodes to several meetings at once, skipping those already there. Nothing is added if anything is invalid.
+     * The club starts following any series it didn't yet.
+     */
+    fun schedule(
+        clubId: Uuid,
+        actingMemberId: Uuid,
+        episodeIdsByMeeting: Map<Uuid, List<Uuid>>,
+        chosenById: Uuid = actingMemberId,
+    ) {
         clubService.requireMembership(clubId, actingMemberId)
         clubService.requireMembership(clubId, chosenById)
+        val episodeIds = episodeIdsByMeeting.values.flatten().distinct()
         if (episodeIds.isEmpty()) throw BadRequestException("Pick at least one episode")
 
-        val episodes = episodeIds.distinct().map {
-            episodeRepository.findById(it) ?: throw NotFoundException("Episode not found")
-        }
+        val clubMeetingIds = meetingRepository.listByClub(clubId).map { it.id }.toSet()
+        if (!clubMeetingIds.containsAll(episodeIdsByMeeting.keys)) throw NotFoundException("Meeting not found")
+        val episodes = episodeRepository.findByIds(episodeIds)
+        if (episodes.size != episodeIds.size) throw NotFoundException("Episode not found")
+
         episodes.map { it.seasonId }.distinct()
             .map { season(it).seriesId }.distinct()
             .forEach { seriesRepository.follow(clubId, chosenById, it) }
 
-        val alreadyAdded = episodeRepository.listByMeeting(meetingId).map { it.id }.toSet()
-        episodes.filter { it.id !in alreadyAdded }.forEach { assign(it.id, actingMemberId, meetingId, clubId) }
-        return episodeRepository.listByMeeting(meetingId)
+        episodeRepository.assignToMeetings(episodeIdsByMeeting).forEach { (meetingId, addedIds) ->
+            addedIds.forEach { logAssignment(it, actingMemberId, meetingId, clubId) }
+        }
     }
 
-    private fun assign(episodeId: Uuid, actingMemberId: Uuid, meetingId: Uuid, clubId: Uuid) {
-        episodeRepository.assignToMeeting(episodeId, meetingId)
+    private fun logAssignment(episodeId: Uuid, actingMemberId: Uuid, meetingId: Uuid, clubId: Uuid) {
         auditLogService.record(
             clubId = clubId,
             entityType = MEETING_EPISODE,
@@ -167,6 +183,10 @@ class EpisodeService(
         clubService.readScope(requireMeeting(meetingId).clubId, viewerMemberId)
         return episodeRepository.listByMeeting(meetingId)
     }
+
+    /** Specials count too. */
+    fun hasUnscheduledEpisodes(clubId: Uuid, globalSeriesId: Uuid): Boolean =
+        episodeRepository.findNextUnscheduled(clubId, globalSeriesId) != null
 
     fun listUnderwaySeriesIds(clubId: Uuid, actingMemberId: Uuid): List<Uuid> {
         clubService.requireMembership(clubId, actingMemberId)

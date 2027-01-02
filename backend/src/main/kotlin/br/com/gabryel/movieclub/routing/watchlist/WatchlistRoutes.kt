@@ -53,6 +53,19 @@ fun Route.watchlistRoutes(watchlistService: WatchlistService) {
             call.respond(entry.toResponse())
         }
 
+        post("/watchlist/{entryId}/schedule") {
+            val body = call.receive<ScheduleSeriesRequest>()
+            val removed = watchlistService.scheduleSeries(
+                call.uuidPathParam("entryId"),
+                call.actingMemberId(),
+                body.meetings
+                    .groupBy({ it.meetingId.toUuidOrBadRequest() }, { it.episodeIds.map { id -> id.toUuidOrBadRequest() } })
+                    .mapValues { (_, episodeIds) -> episodeIds.flatten() },
+                body.chosenByMemberId?.toUuidOrBadRequest(),
+            )
+            call.respond(ScheduleSeriesResponse(removed))
+        }
+
         delete("/watchlist/{entryId}") {
             watchlistService.deleteEntry(call.uuidPathParam("entryId"), call.actingMemberId())
             call.respond(NoContent)

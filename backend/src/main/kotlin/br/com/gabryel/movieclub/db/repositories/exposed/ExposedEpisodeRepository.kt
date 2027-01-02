@@ -35,6 +35,7 @@ import org.jetbrains.exposed.v1.core.lowerCase
 import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
+import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.select
@@ -71,6 +72,16 @@ class ExposedEpisodeRepository : EpisodeRepository {
             .where { Episodes.id eq id }
             .map(::toRow)
             .singleOrNull()
+    }
+
+    override fun findByIds(ids: List<Uuid>): List<EpisodeRow> {
+        if (ids.isEmpty()) return emptyList()
+        return transaction {
+            joined()
+                .selectAll()
+                .where { Episodes.id inList ids }
+                .map(::toRow)
+        }
     }
 
     override fun listBySeason(seasonId: Uuid): List<EpisodeRow> = transaction {
@@ -186,6 +197,28 @@ class ExposedEpisodeRepository : EpisodeRepository {
                     it[MeetingEpisodes.createdAt] = Clock.System.now()
                 }
             }
+        }
+    }
+
+    override fun assignToMeetings(episodeIdsByMeeting: Map<Uuid, List<Uuid>>): Map<Uuid, List<Uuid>> {
+        if (episodeIdsByMeeting.isEmpty()) return emptyMap()
+        return transaction {
+            val present = MeetingEpisodes
+                .select(MeetingEpisodes.meetingId, MeetingEpisodes.episodeId)
+                .where { MeetingEpisodes.meetingId inList episodeIdsByMeeting.keys }
+                .groupBy({ it[MeetingEpisodes.meetingId].value }, { it[MeetingEpisodes.episodeId].value })
+            val missing = episodeIdsByMeeting
+                .mapValues { (meetingId, episodeIds) -> episodeIds.distinct() - present[meetingId].orEmpty().toSet() }
+                .filterValues { it.isNotEmpty() }
+
+            val now = Clock.System.now()
+            val rows = missing.flatMap { (meetingId, episodeIds) -> episodeIds.map { meetingId to it } }
+            MeetingEpisodes.batchInsert(rows, ignore = true, shouldReturnGeneratedValues = false) { (meetingId, episodeId) ->
+                this[MeetingEpisodes.meetingId] = meetingId
+                this[MeetingEpisodes.episodeId] = episodeId
+                this[MeetingEpisodes.createdAt] = now
+            }
+            missing
         }
     }
 

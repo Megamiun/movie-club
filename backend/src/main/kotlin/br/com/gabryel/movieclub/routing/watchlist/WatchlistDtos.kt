@@ -17,6 +17,23 @@ data class UpdateWatchlistEntryRequest(
 )
 
 @Serializable
+data class ScheduleSeriesRequest(
+    val meetings: List<MeetingEpisodesRequest>,
+    val chosenByMemberId: String? = null,
+)
+
+@Serializable
+data class MeetingEpisodesRequest(
+    val meetingId: String,
+    val episodeIds: List<String>,
+)
+
+@Serializable
+data class ScheduleSeriesResponse(
+    val removedFromWatchlist: Boolean,
+)
+
+@Serializable
 data class WatchlistEntryResponse(
     val id: String,
     val clubId: String,

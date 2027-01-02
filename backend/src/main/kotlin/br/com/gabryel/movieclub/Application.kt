@@ -156,6 +156,7 @@ fun Application.module() {
         tmdbClient,
         movieService,
         seriesService,
+        episodeService,
         auditLogService,
         backgroundScope = this,
     )

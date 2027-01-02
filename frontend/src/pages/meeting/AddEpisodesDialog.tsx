@@ -27,10 +27,9 @@ import { TmdbSearchAutocomplete } from '../../components/TmdbSearchAutocomplete'
 import { useAsync } from '../../hooks/useAsync'
 import { useDateDisplay } from '../../settings/useDateDisplay'
 import { formatMeetingDate } from '../../utils/date'
+import { scheduledDates, seasonLabel } from '../../utils/episode'
 import type { LanguagePreferences } from '../../utils/title'
-import { clubSeriesOptions, scheduledDates } from './seriesOptions'
-
-const seasonLabel = (number: number) => (number === 0 ? 'Specials' : `Season ${number}`)
+import { clubSeriesOptions } from './seriesOptions'
 
 /** The first season with something left to schedule. Specials only count when there's nothing else. */
 function defaultSeason(seasons: SeasonEpisodes[], isScheduled: (episode: Episode) => boolean) {

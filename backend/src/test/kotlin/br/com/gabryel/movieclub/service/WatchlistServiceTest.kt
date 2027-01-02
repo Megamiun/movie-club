@@ -18,9 +18,11 @@ import br.com.gabryel.movieclub.exception.BadRequestException
 import br.com.gabryel.movieclub.exception.ForbiddenException
 import br.com.gabryel.movieclub.exception.NotFoundException
 import br.com.gabryel.movieclub.service.tmdb.TmdbClient
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
@@ -30,6 +32,8 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -41,6 +45,7 @@ class WatchlistServiceTest {
     private val tmdbClient = mockk<TmdbClient>()
     private val movieService = mockk<MovieService>()
     private val seriesService = mockk<SeriesService>()
+    private val episodeService = mockk<EpisodeService>()
     private val auditLogService = mockk<AuditLogService>(relaxed = true)
     private val watchlistService = WatchlistService(
         watchlistRepository,
@@ -50,6 +55,7 @@ class WatchlistServiceTest {
         tmdbClient,
         movieService,
         seriesService,
+        episodeService,
         auditLogService,
         CoroutineScope(Dispatchers.Unconfined),
     )
@@ -417,6 +423,39 @@ class WatchlistServiceTest {
         every { watchlistRepository.findById(entryId) } returns null
 
         assertFailsWith<NotFoundException> { watchlistService.moveEntryToMeeting(entryId, Uuid.random(), memberId) }
+    }
+
+    @Test
+    fun `scheduleSeries keeps the entry while episodes are left, and removes it after the last one`() {
+        val entry = entry(memberId = Uuid.random(), type = SERIES)
+        val seriesId = Uuid.random()
+        val plan = mapOf(Uuid.random() to listOf(Uuid.random()))
+        every { watchlistRepository.findById(entry.id) } returns entry
+        every { seriesRepository.findCatalogByMediaItemId(entry.mediaItemId) } returns
+            mockk { every { globalSeriesId } returns seriesId }
+        every { episodeService.schedule(clubId, memberId, plan, entry.memberId) } just Runs
+        every { episodeService.hasUnscheduledEpisodes(clubId, seriesId) } returnsMany listOf(true, false)
+        every { watchlistRepository.delete(entry.id) } just Runs
+
+        assertFalse(watchlistService.scheduleSeries(entry.id, memberId, plan))
+        verify(exactly = 0) { watchlistRepository.delete(any()) }
+
+        assertTrue(watchlistService.scheduleSeries(entry.id, memberId, plan))
+        verify(exactly = 1) { watchlistRepository.delete(entry.id) }
+    }
+
+    @Test
+    fun `scheduleSeries keeps the entry when scheduling fails, and rejects movies`() {
+        val series = entry(type = SERIES)
+        val movie = entry(type = MOVIE)
+        every { watchlistRepository.findById(series.id) } returns series
+        every { watchlistRepository.findById(movie.id) } returns movie
+        every { seriesRepository.findCatalogByMediaItemId(series.mediaItemId) } returns mockk()
+        every { episodeService.schedule(any(), any(), any(), any()) } throws ForbiddenException("Not a member of this club")
+
+        assertFailsWith<ForbiddenException> { watchlistService.scheduleSeries(series.id, memberId, emptyMap()) }
+        assertFailsWith<BadRequestException> { watchlistService.scheduleSeries(movie.id, memberId, emptyMap()) }
+        verify(exactly = 0) { watchlistRepository.delete(any()) }
     }
 
     @Test

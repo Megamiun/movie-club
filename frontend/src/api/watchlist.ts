@@ -13,4 +13,10 @@ export const watchlistApi = {
 
   moveToMeeting: (entryId: string, meetingId: string) =>
     api.post<Movie>(`/meetings/${meetingId}/movies`, { fromWatchlistEntryId: entryId }),
+
+  scheduleSeries: (
+    entryId: string,
+    meetings: { meetingId: string; episodeIds: string[] }[],
+    chosenByMemberId?: string,
+  ) => api.post<{ removedFromWatchlist: boolean }>(`/watchlist/${entryId}/schedule`, { meetings, chosenByMemberId }),
 }

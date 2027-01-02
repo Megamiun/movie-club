@@ -33,6 +33,7 @@ class WatchlistService(
     private val tmdbClient: TmdbClient,
     private val movieService: MovieService,
     private val seriesService: SeriesService,
+    private val episodeService: EpisodeService,
     private val auditLogService: AuditLogService,
     private val backgroundScope: CoroutineScope,
 ) {
@@ -147,6 +148,28 @@ class WatchlistService(
         watchlistRepository.delete(entry.id)
         logEntryDeleted(entry, actingMemberId)
         return movie
+    }
+
+    /**
+     * Schedules episodes of a series entry, by meeting. The entry goes only when the club has nothing of the series left to
+     * schedule, specials included. Returns whether it did. Any club member may do it, as with [moveEntryToMeeting].
+     */
+    fun scheduleSeries(
+        entryId: Uuid,
+        actingMemberId: Uuid,
+        episodeIdsByMeeting: Map<Uuid, List<Uuid>>,
+        chosenById: Uuid? = null,
+    ): Boolean {
+        val entry = watchlistRepository.findById(entryId) ?: throw NotFoundException("Watchlist entry not found")
+        if (entry.type != SERIES) throw BadRequestException("Only series have episodes to schedule")
+        val series = seriesRepository.findCatalogByMediaItemId(entry.mediaItemId)
+            ?: throw NotFoundException("Series not found")
+
+        episodeService.schedule(entry.clubId, actingMemberId, episodeIdsByMeeting, chosenById ?: entry.memberId)
+        if (episodeService.hasUnscheduledEpisodes(entry.clubId, series.globalSeriesId)) return false
+        watchlistRepository.delete(entry.id)
+        logEntryDeleted(entry, actingMemberId)
+        return true
     }
 
     private fun requireOwnedEntry(entryId: Uuid, actingMemberId: Uuid): WatchlistEntryRow {

@@ -195,44 +195,59 @@ class EpisodeServiceTest {
     }
 
     @Test
-    fun `addToMeeting follows the series once and skips episodes that are already there`() {
-        val meetingId = Uuid.random()
+    fun `schedule follows the series once and logs only the episodes that weren't there yet`() {
+        val (first, second) = List(2) { MeetingRow(Uuid.random(), clubId, LocalDate(2026, 1, 5 + it)) }
         val chosenById = Uuid.random()
         val present = episode()
-        val added = listOf(episode(), episode())
-        (added + present).forEach { every { episodeRepository.findById(it.id) } returns it }
-        every { meetingRepository.findById(meetingId) } returns MeetingRow(meetingId, clubId, LocalDate(2026, 1, 5))
+        val added = episode()
+        val plan = mapOf(first.id to listOf(present.id), second.id to listOf(added.id))
         every { clubService.requireMembership(clubId, any()) } returns membership()
+        every { meetingRepository.listByClub(clubId) } returns listOf(first, second)
+        every { episodeRepository.findByIds(listOf(present.id, added.id)) } returns listOf(added, present)
         every { seasonRepository.findById(seasonId) } returns SeasonRow(seasonId, globalSeriesId, 1)
         every { seriesRepository.follow(clubId, chosenById, globalSeriesId) } just Runs
-        every { episodeRepository.listByMeeting(meetingId) } returns listOf(present)
-        every { episodeRepository.assignToMeeting(any(), meetingId) } just Runs
+        every { episodeRepository.assignToMeetings(plan) } returns mapOf(second.id to listOf(added.id))
 
-        episodeService.addToMeeting((added + present).map { it.id }, memberId, meetingId, chosenById)
+        episodeService.schedule(clubId, memberId, plan, chosenById)
 
         verify(exactly = 1) { seriesRepository.follow(clubId, chosenById, globalSeriesId) }
-        added.forEach { verify(exactly = 1) { episodeRepository.assignToMeeting(it.id, meetingId) } }
-        verify(exactly = 0) { episodeRepository.assignToMeeting(present.id, any()) }
+        verify(exactly = 1) { episodeRepository.assignToMeetings(plan) }
+        verify(exactly = 1) {
+            auditLogService.record(
+                clubId = clubId,
+                entityType = MEETING_EPISODE,
+                entityId = any(),
+                field = "created",
+                changedBy = memberId,
+                newValue = any(),
+            )
+        }
     }
 
     @Test
-    fun `addToMeeting changes nothing when an episode is unknown or the member is from another club`() {
-        val meetingId = Uuid.random()
+    fun `schedule changes nothing when an episode, a meeting or a member doesn't belong`() {
+        val meeting = MeetingRow(Uuid.random(), clubId, LocalDate(2026, 1, 5))
         val known = episode()
         val unknownId = Uuid.random()
         val outsiderId = Uuid.random()
-        every { episodeRepository.findById(known.id) } returns known
-        every { episodeRepository.findById(unknownId) } returns null
-        every { meetingRepository.findById(meetingId) } returns MeetingRow(meetingId, clubId, LocalDate(2026, 1, 5))
         every { clubService.requireMembership(clubId, memberId) } returns membership()
         every { clubService.requireMembership(clubId, outsiderId) } throws ForbiddenException("Not a member of this club")
+        every { meetingRepository.listByClub(clubId) } returns listOf(meeting)
+        every { episodeRepository.findByIds(any()) } returns listOf(known)
 
-        assertFailsWith<NotFoundException> { episodeService.addToMeeting(listOf(known.id, unknownId), memberId, meetingId) }
-        assertFailsWith<ForbiddenException> { episodeService.addToMeeting(listOf(known.id), outsiderId, meetingId) }
-        assertFailsWith<ForbiddenException> { episodeService.addToMeeting(listOf(known.id), memberId, meetingId, outsiderId) }
+        val valid = mapOf(meeting.id to listOf(known.id))
+        assertFailsWith<NotFoundException> {
+            episodeService.schedule(clubId, memberId, mapOf(meeting.id to listOf(known.id, unknownId)))
+        }
+        assertFailsWith<NotFoundException> {
+            episodeService.schedule(clubId, memberId, valid + (Uuid.random() to listOf(known.id)))
+        }
+        assertFailsWith<BadRequestException> { episodeService.schedule(clubId, memberId, mapOf(meeting.id to emptyList())) }
+        assertFailsWith<ForbiddenException> { episodeService.schedule(clubId, outsiderId, valid) }
+        assertFailsWith<ForbiddenException> { episodeService.schedule(clubId, memberId, valid, outsiderId) }
 
         verify(exactly = 0) { seriesRepository.follow(any(), any(), any()) }
-        verify(exactly = 0) { episodeRepository.assignToMeeting(any(), any()) }
+        verify(exactly = 0) { episodeRepository.assignToMeetings(any()) }
     }
 
     @Test

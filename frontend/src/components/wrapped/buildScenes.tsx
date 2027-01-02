@@ -44,6 +44,7 @@ import { passportStamps } from './stamps'
 import type { ShareFilm } from './shareCard'
 import type { Story, StoryMovie, StoryPerson, StoryScene } from './story'
 import { monthName } from './units'
+import { plural } from '../../utils/plural'
 
 const VIOLET = '#7c5cff'
 const ROSE = '#ff5c8a'
@@ -88,8 +89,6 @@ const PERSONALITIES: Record<PersonalityType, { name: string; description: string
   },
   FAIR_JUDGE: { name: 'The\nFair Judge', description: 'You use the whole scale, and you mean every step of it.' },
 }
-
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
 const EITHER = new Intl.ListFormat('en', { type: 'disjunction' })
 

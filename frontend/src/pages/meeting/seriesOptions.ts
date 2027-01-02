@@ -1,13 +1,5 @@
-import type { MeetingWithPicks, Series, TmdbSuggestion, WatchlistEntry } from '../../api/types'
+import type { Series, TmdbSuggestion, WatchlistEntry } from '../../api/types'
 import { resolveTitle, type LanguagePreferences } from '../../utils/title'
-
-/** The latest date each episode is scheduled for in the club. */
-export function scheduledDates(meetings: MeetingWithPicks[]): Map<string, string> {
-  const dates = new Map<string, string>()
-  for (const { date, episodes } of meetings)
-    for (const { episode } of episodes) if (date > (dates.get(episode.id) ?? '')) dates.set(episode.id, date)
-  return dates
-}
 
 /** What to offer before anything is typed: series underway, the viewer's watchlist, everyone else's, then the rest. */
 export function clubSeriesOptions(

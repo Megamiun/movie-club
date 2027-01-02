@@ -29,6 +29,9 @@ Prefer names and paths over line numbers or counts, which go stale.
 - Frontend format: `npx prettier --no-semi --single-quote --print-width 120 --trailing-comma all <files>`. Don't use
   Prettier's defaults; this repo doesn't use them.
 - Full local stack: `docker compose up -d --build backend frontend` (backend on `:8080`, frontend on `:5173`).
+- Fast local redeploy, in seconds instead of minutes, because Gradle compiles outside Docker:
+  `./gradlew :backend:installDist && docker build --target from-artifact -t movie-club-backend -f backend/Dockerfile .`,
+  then `docker compose build frontend && docker compose up -d --no-deps backend frontend`.
 
 ## Coding Conventions
 
@@ -349,10 +352,24 @@ by ktlint. This section covers what ktlint can't check.
   nightly sweep.
 - **Layout**: `WatchlistPage` shows one section per member: the viewer first, then the rest in rotation order. Each
   section is a CSS grid of poster cards (`repeat(auto-fill, minmax(150px, 1fr))`), not a board of columns.
+- **Card titles** are transparent text over the poster, so the browser's find still matches them. They show only when there's
+  no poster. Don't hide them with `display` or `visibility`, which would take them out of the search.
 - **Notes**: entries have no free-text field.
 - **Add form**: one form inside the viewer's own section, with a Movie/Series toggle that picks the search autocomplete.
 - **Target-meeting picker** (for scheduling a Watchlist movie): `MoveToMeetingDialog`, a `MonthCalendar` opened on the
   current month, where only days with a meeting can be picked.
+- **Scheduling a series** (`ScheduleSeriesDialog`): spreads one season over the club's meetings, a few episodes per meeting,
+  with a preview to adjust before saving. `planMeetings` (`pages/watchlist/episodePlan.ts`) holds the rules.
+  - It opens on the first season with an unscheduled episode. Specials are a season of their own, the last one. Episodes the
+    club already scheduled are left out. It starts on the first coming meeting after the ones that already have earlier
+    episodes, or on the last of those when none comes after.
+  - Best effort: when the meetings run out, the rest stays unscheduled, and the preview lists it. It never blocks saving.
+  - Changing one meeting's date moves the later ones with it, so the episodes stay in order. Any episode can be left out,
+    and the rest close the gap.
+  - Dragging an episode to another meeting moves only that one. From then on the arrangement is fixed: nothing closes gaps,
+    and a meeting can end up empty. Changing the season or the episodes per meeting splits them evenly again.
+  - `POST /watchlist/{entryId}/schedule` saves every meeting or none, and follows the series if the club didn't yet. Any club
+    member can do it. The entry is deleted only when nothing of the series is left to schedule, specials included.
 
 ### RatingScale
 

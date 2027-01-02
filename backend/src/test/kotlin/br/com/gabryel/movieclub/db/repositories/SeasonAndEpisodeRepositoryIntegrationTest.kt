@@ -24,6 +24,7 @@ import java.util.concurrent.CyclicBarrier
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -110,6 +111,47 @@ class SeasonAndEpisodeRepositoryIntegrationTest {
             MeetingEpisodes.selectAll().where { MeetingEpisodes.episodeId eq episode.id }.count()
         }
         assertEquals(1, assignmentCount, "assigning the same episode to the same meeting twice must not duplicate")
+    }
+
+    @Test
+    fun `assignToMeetings adds what's missing to each meeting and returns only that`() {
+        val season = seasonRepository.create(newSeries(), 1)
+        val (first, second, third) = (1..3).map { episodeRepository.create(season.id, it).id }
+        val meetingA = newMeeting()
+        val meetingB = newMeeting()
+        episodeRepository.assignToMeeting(first, meetingA)
+
+        val added = episodeRepository.assignToMeetings(
+            mapOf(meetingA to listOf(first, second), meetingB to listOf(third, third)),
+        )
+
+        assertEquals(mapOf(meetingA to listOf(second), meetingB to listOf(third)), added)
+        assertEquals(listOf(first, second), episodeRepository.listByMeeting(meetingA).map { it.id })
+        assertEquals(listOf(third), episodeRepository.listByMeeting(meetingB).map { it.id })
+    }
+
+    @Test
+    fun `assignToMeetings adds nothing when one of the meetings doesn't exist`() {
+        val season = seasonRepository.create(newSeries(), 1)
+        val episode = episodeRepository.create(season.id, 1)
+        val meeting = newMeeting()
+
+        assertFails {
+            episodeRepository.assignToMeetings(
+                mapOf(meeting to listOf(episode.id), Uuid.random() to listOf(episode.id)),
+            )
+        }
+
+        assertEquals(emptyList(), episodeRepository.listByMeeting(meeting))
+    }
+
+    @Test
+    fun `findByIds leaves out unknown ids`() {
+        val season = seasonRepository.create(newSeries(), 1)
+        val episode = episodeRepository.create(season.id, 1)
+
+        assertEquals(listOf(episode.id), episodeRepository.findByIds(listOf(episode.id, Uuid.random())).map { it.id })
+        assertEquals(emptyList(), episodeRepository.findByIds(emptyList()))
     }
 
     @Test
