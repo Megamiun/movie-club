@@ -41,6 +41,23 @@
 - [ ] Test two episodes per row on the meeting page, on wide screens (`SeriesBlock`). Open episodes leave the right side
   empty, and a day with many of them gets very tall: 8 August 2026, with nine, is about 3,700 px at 1280 px wide.
 
+- [ ] Prioritize posters in the club's preferred languages
+  - Checked on 2027-01-02 against 394 local movies: 385 posters are already English, the club's only preferred language, so
+    following `preferred_languages` alone would change almost nothing.
+  - Following the title rule instead (the original language, unless the club ignores it, then the preferred ones) would
+    change 46 posters, mostly Spanish (15) and Portuguese (13). Four more movies have no poster in their original language.
+  - Open question: which of the two rules is wanted?
+  - TMDB lists every poster with its language and region under `images`, which can be added to `append_to_response`, so it
+    needs no extra requests. `poster_url` is global and the preference is per club, so store one poster per language on
+    `MediaItem` and resolve it per club, like titles. Existing rows need a metadata refresh.
+
+- [ ] Let members choose the poster of a movie or series
+  - A choice wins over the language rule above, like a custom title does. TMDB often has dozens of posters per movie, so show
+    them grouped by language.
+  - It must be possible from the Watchlist too, not only from a meeting, so it can't be stored on the pick: a Watchlist entry
+    may have none yet. Store it per club and `MediaItem`, so the choice carries over when the movie is scheduled.
+  - Open question: on the Watchlist, can any member change it, or only the entry's owner?
+
 # Stretch goals (only start after asked)
 
 - [ ] Drag-and-drop on mobile — meetings table uses `@dnd-kit` (desktop mouse drag works), but touch drag doesn't
