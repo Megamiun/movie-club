@@ -278,7 +278,8 @@ by ktlint. This section covers what ktlint can't check.
   `fromWatchlistEntryId` (`WatchlistService.moveEntryToMeeting`). Any club member can do it, even from someone else's
   Watchlist, because a split composition would add the movie and then fail the owner-only delete.
 - **No standalone search-and-add page.** Search happens from a meeting's Add toggle or the Watchlist's add form. The
-  club's Series tab stays, because it is the browse list for followed series.
+  list of followed series (`/clubs/{clubId}/series`) is the exception, because it's the only place to follow one. It has no
+  tab, and nothing outside the series and season pages links to it.
 - **Add forms**: a meeting's Movie/Series `ToggleButtonGroup` shows one add form at a time. The "Up next" episode chips
   stay visible.
 

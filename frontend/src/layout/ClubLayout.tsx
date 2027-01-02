@@ -9,7 +9,6 @@ import { setLastVisitedClubId } from '../utils/lastVisitedClub'
 
 const TABS = [
   { path: '', label: 'Meetings' },
-  { path: 'series', label: 'Series' },
   { path: 'watchlist', label: 'Watchlist' },
   { path: 'ranking', label: 'Ranking' },
   { path: 'calendar', label: 'Calendar' },
