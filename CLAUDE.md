@@ -302,7 +302,7 @@ by ktlint. This section covers what ktlint can't check.
 - **Adding a series** (by IMDB URL or TMDB id) runs `importSeasonsAndEpisodes` best-effort, so seasons and episodes
   appear immediately. A transient failure can leave the catalog incomplete, and nothing retries automatically.
   `POST /clubs/{clubId}/series/{seriesId}/import-seasons` is the recovery path, behind a "Refresh seasons/episodes"
-  button. It is idempotent.
+  button. It is idempotent. Imports of one series run one at a time.
 - **Numbering**: `importSeasonsAndEpisodes` treats OMDb's (IMDB's) numbering as authoritative, because some TMDB entries
   number by broadcast order (Cowboy Bebop, for example). Each TMDB episode is matched to an OMDb one by title similarity
   (`episodeTitleSimilarity`). A confident match takes OMDb's number. Otherwise TMDB's number is used.
@@ -327,6 +327,8 @@ by ktlint. This section covers what ktlint can't check.
   the optional `memberId` on `POST /clubs/{clubId}/watchlist`.
 - References a **MediaItem** (movie or series). Entries are added by TMDB search only. `(club, member, media_item)` is
   unique.
+- Adding a series imports its seasons and episodes in the background (`SeriesService.importCatalogEpisodes`), without
+  following it. A failed import is only logged. Following the series imports again.
 - **Position** is one mixed list per member (movies and series together), scoped to `(club, member)`. A card moves to any
   index with `PATCH /watchlist/{id}` (`{ position }`, 0-based, clamped). Every sibling between the old and new positions
   shifts in the same call. Any club member can reorder any list, but only the owner can delete an entry

@@ -15,10 +15,15 @@ import br.com.gabryel.movieclub.exception.BadRequestException
 import br.com.gabryel.movieclub.exception.ForbiddenException
 import br.com.gabryel.movieclub.exception.NotFoundException
 import br.com.gabryel.movieclub.service.tmdb.TmdbClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import org.slf4j.LoggerFactory
 import kotlin.uuid.Uuid
+
+private val logger = LoggerFactory.getLogger("WatchlistService")
 
 class WatchlistService(
     private val watchlistRepository: WatchlistRepository,
@@ -29,6 +34,7 @@ class WatchlistService(
     private val movieService: MovieService,
     private val seriesService: SeriesService,
     private val auditLogService: AuditLogService,
+    private val backgroundScope: CoroutineScope,
 ) {
     /** Any club member may add to any member's list. Only [deleteEntry] is owner-only. */
     suspend fun addEntry(
@@ -61,7 +67,16 @@ class WatchlistService(
             subjectMemberId = targetMemberId,
             newValue = mapOf("mediaItemId" to mediaItem.id.toString(), "type" to type.name),
         )
+        if (type == SERIES) importEpisodesInBackground(mediaItem)
         return enrichCatalogTitle(entry)
+    }
+
+    /** A long series takes several requests per season, too slow to hold up the add. */
+    private fun importEpisodesInBackground(mediaItem: MediaItemRow) {
+        backgroundScope.launch {
+            runCatching { seriesService.importCatalogEpisodes(mediaItem.id) }
+                .onFailure { logger.warn("Failed to import the episodes of series {}", mediaItem.imdbId, it) }
+        }
     }
 
     private suspend fun fetchMovieMediaItem(tmdbId: Int): MediaItemRow = movieService.findOrCreateCatalogMediaItem(tmdbId)

@@ -44,6 +44,7 @@ class SeriesRepositoryIntegrationTest {
             MemberSeriesReviews.deleteWhere { seriesId inList seriesIds }
             ClubSeries.deleteWhere { id inList pickIds }
             Series.deleteWhere { id inList seriesIds }
+            Series.deleteWhere { mediaItemId inList mediaItemIds }
             MediaItems.deleteWhere { id inList mediaItemIds }
             ClubMembers.deleteWhere { clubId inList clubIds }
             Clubs.deleteWhere { id inList clubIds }
@@ -165,6 +166,18 @@ class SeriesRepositoryIntegrationTest {
     @Test
     fun `findByClubAndImdbIds returns nothing for an empty imdb id list`() {
         assertEquals(emptyList(), seriesRepository.findByClubAndImdbIds(Uuid.random(), emptyList()))
+    }
+
+    @Test
+    fun `findCatalogByMediaItemId finds a series no club follows`() {
+        val mediaItemId = newMediaItem(posterUrl = null)
+        val imdbId = "tt${Uuid.random().toString().take(7)}"
+        val globalSeriesId = seriesRepository.findOrCreateCatalogEntry(imdbId, metadata(), mediaItemId)
+
+        val found = seriesRepository.findCatalogByMediaItemId(mediaItemId)
+
+        assertEquals(globalSeriesId, found?.globalSeriesId)
+        assertEquals("1396", found?.tmdbId)
     }
 
     private fun metadata(originalTitle: String = "Breaking Bad") = TmdbSeriesMetadata(

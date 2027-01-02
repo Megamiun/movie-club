@@ -157,6 +157,7 @@ fun Application.module() {
         movieService,
         seriesService,
         auditLogService,
+        backgroundScope = this,
     )
     val metadataRefreshJob =
         MetadataRefreshJob(movieRepository, seriesRepository, episodeRepository, movieService, seriesService, episodeService)

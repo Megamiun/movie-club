@@ -32,7 +32,10 @@ import br.com.gabryel.movieclub.service.tmdb.toTmdbPosterUrl
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.math.BigDecimal
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.uuid.Uuid
 
 class SeriesService(
@@ -46,6 +49,8 @@ class SeriesService(
     private val personRepository: PersonRepository,
     private val auditLogService: AuditLogService,
 ) {
+    private val importLocks = ConcurrentHashMap<Uuid, Mutex>()
+
     suspend fun searchSeries(query: String): List<TmdbTvSearchItem> {
         if (query.isBlank()) return emptyList()
         val trimmed = query.trim()
@@ -155,19 +160,32 @@ class SeriesService(
     /** Idempotent bulk import of every season and episode TMDB knows about. Returns the rows created. */
     suspend fun importSeasonsAndEpisodes(seriesId: Uuid, actingMemberId: Uuid): Int {
         val series = requireSeriesAccess(seriesId, actingMemberId)
-        val tmdbId = series.tmdbId?.toIntOrNull()
-            ?: throw BadRequestException("Series has not been matched to TMDB yet")
+        return importCatalogEpisodes(series.globalSeriesId, series.imdbId, series.tmdbId)
+    }
 
+    /** Same as [importSeasonsAndEpisodes], for a series that no club needs to follow. */
+    suspend fun importCatalogEpisodes(mediaItemId: Uuid): Int {
+        val series = seriesRepository.findCatalogByMediaItemId(mediaItemId) ?: throw NotFoundException("Series not found")
+        return importCatalogEpisodes(series.globalSeriesId, series.imdbId, series.tmdbId)
+    }
+
+    /** One import per series at a time, so following a series while its Watchlist import runs can't create rows twice. */
+    private suspend fun importCatalogEpisodes(globalSeriesId: Uuid, imdbId: String, tmdbId: String?): Int {
+        val id = tmdbId?.toIntOrNull() ?: throw BadRequestException("Series has not been matched to TMDB yet")
+        return importLocks.computeIfAbsent(globalSeriesId) { Mutex() }.withLock { importFromTmdb(globalSeriesId, imdbId, id) }
+    }
+
+    private suspend fun importFromTmdb(globalSeriesId: Uuid, imdbId: String, tmdbId: Int): Int {
         var created = 0
         tmdbClient.getTvDetails(tmdbId).seasons.forEach { seasonSummary ->
-            val existingSeason = seasonRepository.listBySeries(series.globalSeriesId)
+            val existingSeason = seasonRepository.listBySeries(globalSeriesId)
                 .find { it.number == seasonSummary.seasonNumber }
             val season = existingSeason
-                ?: seasonRepository.create(series.globalSeriesId, seasonSummary.seasonNumber).also { created++ }
+                ?: seasonRepository.create(globalSeriesId, seasonSummary.seasonNumber).also { created++ }
 
             val tmdbEpisodes = tmdbClient.getSeasonDetails(tmdbId, seasonSummary.seasonNumber).episodes
             // OMDb numbering is authoritative: TMDB can number by broadcast order (Cowboy Bebop).
-            val omdbEpisodes = omdbClient.getSeasonEpisodes(series.imdbId, seasonSummary.seasonNumber).orEmpty()
+            val omdbEpisodes = omdbClient.getSeasonEpisodes(imdbId, seasonSummary.seasonNumber).orEmpty()
             val omdbMatches = matchOmdbEpisodes(tmdbEpisodes, omdbEpisodes)
 
             // Snapshot before the loop: two-parter halves score as duplicates of each other.

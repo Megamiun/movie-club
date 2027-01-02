@@ -33,6 +33,8 @@ interface SeriesRepository {
     /** The global catalog row by its own id, no club pick involved. */
     fun findCatalogById(globalSeriesId: Uuid): SeriesCatalogRow?
 
+    fun findCatalogByMediaItemId(mediaItemId: Uuid): SeriesCatalogRow?
+
     /** The catalog row's own `imdbId`/`tmdbId` by *global* id, with no member/pick context needed -- for callers
      * that have no acting member to authorize against (e.g. a system-triggered refresh). */
     fun findGlobalCatalogById(globalSeriesId: Uuid): RefreshCandidateRow?

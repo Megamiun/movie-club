@@ -18,6 +18,7 @@ import br.com.gabryel.movieclub.db.tables.People
 import br.com.gabryel.movieclub.db.tables.Series
 import br.com.gabryel.movieclub.db.tables.WatchlistEntries
 import kotlinx.datetime.LocalDate
+import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -108,10 +109,14 @@ class ExposedSeriesRepository : SeriesRepository {
             .firstOrNull()
     }
 
-    override fun findCatalogById(globalSeriesId: Uuid): SeriesCatalogRow? = transaction {
+    override fun findCatalogById(globalSeriesId: Uuid): SeriesCatalogRow? = findCatalog(Series.id eq globalSeriesId)
+
+    override fun findCatalogByMediaItemId(mediaItemId: Uuid): SeriesCatalogRow? = findCatalog(Series.mediaItemId eq mediaItemId)
+
+    private fun findCatalog(condition: Op<Boolean>): SeriesCatalogRow? = transaction {
         Series.leftJoin(People).leftJoin(MediaItems)
             .selectAll()
-            .where { Series.id eq globalSeriesId }
+            .where { condition }
             .map { row ->
                 SeriesCatalogRow(
                     globalSeriesId = row[Series.id].value,

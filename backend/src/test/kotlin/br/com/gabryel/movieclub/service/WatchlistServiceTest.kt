@@ -23,6 +23,9 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -48,6 +51,7 @@ class WatchlistServiceTest {
         movieService,
         seriesService,
         auditLogService,
+        CoroutineScope(Dispatchers.Unconfined),
     )
 
     private val clubId = Uuid.random()
@@ -57,6 +61,7 @@ class WatchlistServiceTest {
         every { watchlistRepository.findByClubMemberAndMediaItem(any(), any(), any()) } returns null
         every { movieRepository.findCatalogTitleInfoByMediaItemIds(any()) } returns emptyMap()
         every { seriesRepository.findCatalogTitleInfoByMediaItemIds(any()) } returns emptyMap()
+        coEvery { seriesService.importCatalogEpisodes(any()) } returns 0
     }
 
     @Test
@@ -117,6 +122,39 @@ class WatchlistServiceTest {
         every { watchlistRepository.create(clubId, memberId, item.id) } returns expected
 
         assertEquals(expected, watchlistService.addEntry(clubId, memberId, SERIES, "1396"))
+        coVerify { seriesService.importCatalogEpisodes(item.id) }
+    }
+
+    @Test
+    fun `addEntry doesn't wait for a series' episodes, and a failed import doesn't undo it`(): Unit = runBlocking {
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        val item = mediaItem().copy(type = SERIES)
+        coEvery { seriesService.findOrCreateCatalogMediaItem(1396) } returns item
+        val tmdbAnswer = CompletableDeferred<Int>()
+        coEvery { seriesService.importCatalogEpisodes(item.id) } coAnswers { tmdbAnswer.await() }
+        val expected = entry(mediaItemId = item.id, type = SERIES)
+        every { watchlistRepository.create(clubId, memberId, item.id) } returns expected
+
+        assertEquals(expected, watchlistService.addEntry(clubId, memberId, SERIES, "1396"))
+        tmdbAnswer.completeExceptionally(RuntimeException("TMDB is down"))
+        assertEquals(expected, watchlistService.addEntry(clubId, memberId, SERIES, "1396"))
+    }
+
+    @Test
+    fun `addEntry imports nothing for a movie or a duplicate series`(): Unit = runBlocking {
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        val movie = mediaItem()
+        val series = mediaItem().copy(type = SERIES)
+        coEvery { movieService.findOrCreateCatalogMediaItem(438631) } returns movie
+        coEvery { seriesService.findOrCreateCatalogMediaItem(1396) } returns series
+        every { watchlistRepository.create(clubId, memberId, movie.id) } returns entry(mediaItemId = movie.id)
+        every { watchlistRepository.findByClubMemberAndMediaItem(clubId, memberId, series.id) } returns
+            entry(mediaItemId = series.id, type = SERIES)
+
+        watchlistService.addEntry(clubId, memberId, MOVIE, "438631")
+        assertFailsWith<BadRequestException> { watchlistService.addEntry(clubId, memberId, SERIES, "1396") }
+
+        coVerify(exactly = 0) { seriesService.importCatalogEpisodes(any()) }
     }
 
     @Test

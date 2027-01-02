@@ -16,6 +16,7 @@ import br.com.gabryel.movieclub.db.repositories.dto.ClubMembershipRow
 import br.com.gabryel.movieclub.db.repositories.dto.EpisodeRow
 import br.com.gabryel.movieclub.db.repositories.dto.MediaItemRow
 import br.com.gabryel.movieclub.db.repositories.dto.SeasonRow
+import br.com.gabryel.movieclub.db.repositories.dto.SeriesCatalogRow
 import br.com.gabryel.movieclub.db.repositories.dto.SeriesReviewRow
 import br.com.gabryel.movieclub.db.repositories.dto.SeriesRow
 import br.com.gabryel.movieclub.db.repositories.dto.Translation
@@ -37,7 +38,10 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import java.math.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -404,6 +408,41 @@ class SeriesServiceTest {
             assertEquals(4, created) // 2 seasons + 2 episodes
             verify { episodeRepository.create(season1Id, 1, "Pilot") }
             verify { episodeRepository.create(season2Id, 1, "Seven Thirty-Seven") }
+        }
+
+    @Test
+    fun `importCatalogEpisodes needs no club, and simultaneous imports of a series create its rows once`(): Unit =
+        runBlocking {
+            val mediaItemId = Uuid.random()
+            val globalSeriesId = Uuid.random()
+            val season = SeasonRow(Uuid.random(), globalSeriesId, 1)
+            val episode = EpisodeRow(Uuid.random(), season.id, 1, title = "Pilot")
+            every { seriesRepository.findCatalogByMediaItemId(mediaItemId) } returns SeriesCatalogRow(
+                globalSeriesId = globalSeriesId,
+                imdbId = "tt0903747",
+                tmdbId = "1396",
+                originalTitle = "Breaking Bad",
+                translations = emptyList(),
+            )
+            coEvery { tmdbClient.getTvDetails(1396) } returns
+                TmdbTvDetails(originalName = "Breaking Bad", name = "Breaking Bad", seasons = listOf(TmdbSeasonSummary(1)))
+            coEvery { omdbClient.getSeasonEpisodes(any(), any()) } returns null
+            coEvery { tmdbClient.getSeasonDetails(1396, 1) } coAnswers {
+                yield()
+                TmdbSeasonDetails(seasonNumber = 1, episodes = listOf(TmdbEpisodeDetails(name = "Pilot", episodeNumber = 1)))
+            }
+            val seasons = mutableListOf<SeasonRow>()
+            val episodes = mutableListOf<EpisodeRow>()
+            every { seasonRepository.listBySeries(globalSeriesId) } answers { seasons.toList() }
+            every { seasonRepository.create(globalSeriesId, 1) } answers { season.also { seasons += it } }
+            every { episodeRepository.listBySeason(season.id) } answers { episodes.toList() }
+            every { episodeRepository.create(season.id, 1, "Pilot") } answers { episode.also { episodes += it } }
+            every { episodeRepository.updateTmdbMetadata(episode.id, any()) } returns episode
+
+            val created = List(2) { async { seriesService.importCatalogEpisodes(mediaItemId) } }.awaitAll()
+
+            assertEquals(listOf(2, 0), created)
+            verify(exactly = 0) { clubService.requireMembership(any(), any()) }
         }
 
     @Test
