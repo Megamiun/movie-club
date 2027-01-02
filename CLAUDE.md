@@ -102,6 +102,11 @@ by ktlint. This section covers what ktlint can't check.
   Domain Model.
 - **Dashboard**: `GET /clubs/{clubId}/dashboard` (`DashboardService`) backs the club's stats page: totals, timeline,
   category distribution, duration, a world map, genre comparison, and unanimous picks, with a per-member filter.
+  - With a member selected, the movies are the ones they rated, plus their own unrated picks when unrated ones are included.
+    Every panel counts the ones they chose out of that total (`55/98`), except quality ratings and reactions, which are their
+    own ratings. A panel's summary lines and colors must use the same movies as its bars.
+  - A movie can have several countries or genres, so never use the sum of those buckets as a number of movies.
+  - A favorite genre needs three rated movies, unless no genre has that many.
 
 ## Frontend Conventions
 
@@ -133,6 +138,7 @@ by ktlint. This section covers what ktlint can't check.
   "adjust state during render" pattern.
 - **Drag and drop**: `@dnd-kit` everywhere. Drag handles are a dedicated icon column, not the whole row. Each Watchlist
   member section has its own `DndContext`, so cards can't cross sections.
+- **Dark mode**: read it through `useResolvedColorMode`. `useColorScheme().mode` is `'system'` until the viewer picks one.
 - **Tabs**: every `Tabs` uses the `scrollable` variant with auto scroll buttons. The default variant can't scroll on a
   narrow phone, which leaves later tabs unreachable.
 - **TextField keys**: `TextField` forwards `onKeyDown` to its wrapper. Put key handlers in `slotProps.htmlInput`.

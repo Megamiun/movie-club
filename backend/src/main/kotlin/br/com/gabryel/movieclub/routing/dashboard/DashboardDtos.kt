@@ -10,6 +10,7 @@ data class MovieHighlightResponse(
     val customTitle: String?,
     val displayTitlePreference: String,
     val displayLanguageCode: String?,
+    val chosenById: String?,
     val detail: String? = null,
 )
 

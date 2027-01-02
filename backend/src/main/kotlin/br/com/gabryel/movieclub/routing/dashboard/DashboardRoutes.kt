@@ -64,6 +64,7 @@ private fun MovieHighlight.toResponse() = MovieHighlightResponse(
     customTitle = customTitle,
     displayTitlePreference = displayTitlePreference.name,
     displayLanguageCode = displayLanguageCode,
+    chosenById = chosenById?.toString(),
     detail = detail,
 )
 

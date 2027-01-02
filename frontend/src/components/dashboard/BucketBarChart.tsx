@@ -1,7 +1,8 @@
 import { Box, useTheme } from '@mui/material'
 import { useMemo } from 'react'
-import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Bucket } from '../../api/types'
+import { countFor } from '../../utils/chooserCounts'
 
 export interface ChooserSeries {
   memberId: string
@@ -11,6 +12,7 @@ export interface ChooserSeries {
 
 interface Props {
   buckets: Bucket[]
+  /** `bucket.count` is the value the bar shows, so the chosen member's when `selectedChooser` is set. */
   colorOf: (bucket: Bucket, index: number) => string
   height?: number
   /** When set, bars show only movies this member chose, labelled `{theirs}/{total}`. */
@@ -19,7 +21,7 @@ interface Props {
   showRatio?: boolean
 }
 
-const MIN_Y_AXIS_WIDTH = 110
+const MIN_Y_AXIS_WIDTH = 48
 
 /** Single-line category label: Recharts' default tick wraps a label onto a second line whenever it's wider than the axis. */
 function AxisLabel({ x, y, payload, fill }: { x?: number; y?: number; payload?: { value?: string }; fill: string }) {
@@ -52,30 +54,35 @@ export function BucketBarChart({ buckets, colorOf, height = 280, selectedChooser
     () =>
       selectedChooser
         ? buckets.map((bucket) => {
-            const chosen = bucket.chooserCounts.find((c) => c.memberId === selectedChooser.memberId)?.count ?? 0
-            return { ...bucket, count: chosen, chooserLabel: `${chosen}/${bucket.count}` }
+            const chosen = countFor(bucket, selectedChooser.memberId)
+            return { ...bucket, count: chosen, valueLabel: `${chosen}/${bucket.count}` }
           })
-        : buckets,
+        : buckets.map((bucket) => ({ ...bucket, valueLabel: String(bucket.count) })),
     [buckets, selectedChooser],
   )
 
   return (
     <Box sx={{ width: '100%', height }}>
       <ResponsiveContainer>
-        <BarChart data={chartData} layout="vertical" margin={{ top: 4, right: 24, bottom: 4, left: 8 }}>
+        <BarChart
+          data={chartData}
+          layout="vertical"
+          margin={{ top: 4, right: selectedChooser ? 52 : 32, bottom: 4, left: 8 }}
+        >
           <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: secondary }} stroke={divider} />
           <YAxis
             type="category"
             dataKey="label"
             width={yAxisWidth}
+            interval={0}
             tick={<AxisLabel fill={primary} />}
             stroke={divider}
           />
           <Tooltip
             formatter={(value, _name, item) => {
-              const payload = item?.payload as (Bucket & { chooserLabel?: string }) | undefined
+              const payload = item?.payload as (Bucket & { valueLabel: string }) | undefined
               const label = payload?.label ?? ''
-              if (selectedChooser) return [payload?.chooserLabel ?? '', label]
+              if (selectedChooser) return [payload?.valueLabel ?? '', label]
               const count = Array.isArray(value) ? value[0] : value
               return [showRatio ? `${count}/${bucketsTotal}` : count, label]
             }}
@@ -91,9 +98,10 @@ export function BucketBarChart({ buckets, colorOf, height = 280, selectedChooser
             wrapperStyle={{ outline: 'none' }}
           />
           <Bar dataKey="count" radius={4} maxBarSize={28}>
-            {buckets.map((bucket, index) => (
+            {chartData.map((bucket, index) => (
               <Cell key={bucket.label} fill={colorOf(bucket, index)} />
             ))}
+            <LabelList dataKey="valueLabel" position="right" style={{ fontSize: 12, fill: secondary }} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>

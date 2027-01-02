@@ -16,7 +16,7 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import { useState } from 'react'
-import { useColorScheme } from '@mui/material/styles'
+import { useResolvedColorMode } from '../hooks/useResolvedColorMode'
 import type { RatingOption, RatingScale } from '../api/types'
 import { useRatingDisplay } from '../settings/useRatingDisplay'
 import { strongPastelHex } from '../utils/pastelColor'
@@ -81,8 +81,7 @@ export function InlineRatingEditor({
   const maxContentLength = Math.max(1, maxOptionContentLength(quality), maxOptionContentLength(sentiment))
   const boxWidth = `calc(${maxContentLength * 2}ch + 20px)`
 
-  const { mode } = useColorScheme()
-  const resolvedMode = mode === 'dark' ? 'dark' : 'light'
+  const resolvedMode = useResolvedColorMode()
 
   const textColorFor = (option: RatingOption | undefined) => {
     if (!option) return undefined

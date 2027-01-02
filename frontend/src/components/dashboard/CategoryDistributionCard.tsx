@@ -1,9 +1,10 @@
 import { Box, Paper, Stack, Typography } from '@mui/material'
-import { useColorScheme } from '@mui/material/styles'
+import { useResolvedColorMode } from '../../hooks/useResolvedColorMode'
 import type { ReactNode } from 'react'
 import type { Bucket } from '../../api/types'
-import { mergeChooserCounts, rankBuckets } from '../../utils/chooserCounts'
-import { categoricalColor, MAX_CATEGORICAL_SERIES, OTHER_COLOR } from '../../utils/vibrantPalette'
+import { assignColorIndexes, foldToOther, OTHER_LABEL } from '../../utils/bucketColors'
+import { rankBuckets } from '../../utils/chooserCounts'
+import { categoricalColor, OTHER_COLOR } from '../../utils/vibrantPalette'
 import { BucketBarChart, type ChooserSeries } from './BucketBarChart'
 import { EmptyState } from './EmptyState'
 
@@ -23,21 +24,8 @@ interface Props {
   orderByChooser?: boolean
   footer?: ReactNode
   hideMutedCounts?: boolean
-}
-
-/** Folds anything past the palette's size into one "Other" bucket (merged counts and movie lists) rather than
- * generating further hues -- mainly matters for genre/country, which can have many distinct values. */
-function foldToOther(buckets: Bucket[], max: number): Bucket[] {
-  if (buckets.length <= max) return buckets
-  const kept = buckets.slice(0, max - 1)
-  const rest = buckets.slice(max - 1)
-  const other: Bucket = {
-    label: 'Other',
-    count: rest.reduce((sum, b) => sum + b.count, 0),
-    movies: rest.flatMap((b) => b.movies),
-    chooserCounts: mergeChooserCounts(rest.map((b) => b.chooserCounts)),
-  }
-  return [...kept, other]
+  /** Colors to keep for these labels, so the same category matches another chart's. */
+  colorIndexByLabel?: Map<string, number>
 }
 
 /** Shared across genre, IMDb-band, and quality/sentiment distributions -- just fed that case's own buckets. */
@@ -52,9 +40,9 @@ export function CategoryDistributionCard({
   orderByChooser = false,
   footer,
   hideMutedCounts = false,
+  colorIndexByLabel,
 }: Props) {
-  const { mode } = useColorScheme()
-  const resolvedMode = mode === 'dark' ? 'dark' : 'light'
+  const resolvedMode = useResolvedColorMode()
 
   if (buckets.length === 0 || buckets.every((bucket) => bucket.count === 0)) {
     return (
@@ -69,18 +57,17 @@ export function CategoryDistributionCard({
 
   const real = buckets.filter((bucket) => !mutedLabels.includes(bucket.label))
   const muted = buckets.filter((bucket) => mutedLabels.includes(bucket.label))
-  const ranked = orderByChooser && selectedChooser ? rankBuckets(real, selectedChooser.memberId) : real
-  const folded = foldToOther(ranked, MAX_CATEGORICAL_SERIES + 1)
+  const folded = foldToOther(orderByChooser ? rankBuckets(real, selectedChooser?.memberId) : real)
   const displayBuckets = [...folded, ...muted]
-  const neutralLabels = new Set([...mutedLabels, 'Other'])
-
-  const colors: string[] = []
-  let paletteIndex = 0
-  for (const bucket of displayBuckets) {
-    colors.push(
-      neutralLabels.has(bucket.label) ? OTHER_COLOR[resolvedMode] : categoricalColor(paletteIndex++, resolvedMode),
-    )
-  }
+  const neutralLabels = new Set([...mutedLabels, OTHER_LABEL])
+  const colorIndexes = assignColorIndexes(
+    displayBuckets.map((bucket) => bucket.label).filter((label) => !neutralLabels.has(label)),
+    colorIndexByLabel,
+  )
+  const colors = displayBuckets.map((bucket) => {
+    const colorIndex = colorIndexes.get(bucket.label)
+    return colorIndex === undefined ? OTHER_COLOR[resolvedMode] : categoricalColor(colorIndex, resolvedMode)
+  })
   const chartBuckets = displayBuckets.map((bucket) => {
     const emoji = emojiByLabel[bucket.label]
     return emoji ? { ...bucket, label: `${bucket.label} ${emoji}` } : bucket

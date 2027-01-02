@@ -21,6 +21,7 @@ data class MovieHighlight(
     val customTitle: String? = null,
     val displayTitlePreference: DisplayTitlePreference,
     val displayLanguageCode: String? = null,
+    val chosenById: Uuid? = null,
     val detail: String? = null,
 )
 
@@ -63,6 +64,8 @@ data class DashboardStats(
     val unanimousTopPicks: List<UnanimousPick>,
 )
 
+/** A single well-liked movie would otherwise make its genre a "favorite" with a perfect score. */
+private const val MIN_RATED_FOR_FAVORITE_GENRE = 3
 private const val NO_IMDB_RATING_LABEL = "No IMDb rating"
 private val IMDB_BANDS = listOf("8.0+" to BigDecimal("8.0"), "7.0-7.9" to BigDecimal("7.0"), "6.0-6.9" to BigDecimal("6.0"))
 
@@ -84,11 +87,16 @@ class DashboardService(
         // Movies only -- series/episodes have a different, per-global-entity review model and no series-level runtime/genre.
         // A movie counts as watched only once someone has rated it; `includeUnrated` lifts that to include scheduled-but-unwatched picks.
         // Reviews the viewer can't see are dropped up front, so every rating-derived figure below only counts visible opinions.
-        // A member's own view keeps only the movies they rated and only their own reviews, so every figure reads as "theirs".
+        // A member's own view keeps only the movies they rated (plus their own unrated picks with `includeUnrated`) and only
+        // their own reviews, so every figure reads as "theirs", and what they chose is always part of the total.
         val periodPicks = meetingService.loadPicks(meetingRepository.listByClubInRange(clubId, from, to)).flatMap { it.movies }
         val picks = periodPicks
             .filter { includeUnrated || it.reviews.any { review -> review.hasRating() } }
-            .filter { memberId == null || it.reviews.any { review -> review.memberId == memberId && review.hasRating() } }
+            .filter {
+                memberId == null ||
+                    (includeUnrated && it.movie.chosenById == memberId) ||
+                    it.reviews.any { review -> review.memberId == memberId && review.hasRating() }
+            }
             .map { pick ->
                 pick.copy(
                     reviews = pick.reviews.filter {
@@ -103,29 +111,16 @@ class DashboardService(
         val sentimentOptions = scales.find { it.type == SENTIMENT }?.options.orEmpty().sortedBy { it.position }
         val roster = clubService.getClub(clubId, viewerMemberId).members.filter { memberId == null || it.memberId == memberId }
 
-        val durationMovies = if (memberId == null) {
-            movies
-        } else {
-            periodPicks.filter {
-                it.movie.chosenById == memberId &&
-                    (
-                        includeUnrated ||
-                            it.reviews.any { review ->
-                                review.hasRating()
-                            }
-                    )
-            }.map { it.movie }
-        }
-        val (longest, shortest) = runtimeExtremes(durationMovies)
-        val imdbMovies = if (memberId == null) movies else durationMovies
-        val (highestImdb, lowestImdb) = imdbExtremes(imdbMovies)
+        val chosenMovies = if (memberId == null) movies else movies.filter { it.chosenById == memberId }
+        val (longest, shortest) = runtimeExtremes(chosenMovies)
+        val (highestImdb, lowestImdb) = imdbExtremes(chosenMovies)
 
         return DashboardStats(
             movieCount = movies.size,
             totalRuntimeMinutes = movies.sumOf { it.runtimeMinutes ?: 0 },
-            chosenMovieCount = if (memberId == null) null else durationMovies.size,
-            chosenRuntimeMinutes = if (memberId == null) null else durationMovies.sumOf { it.runtimeMinutes ?: 0 },
-            averageRuntimeMinutes = average(movies.mapNotNull { it.runtimeMinutes?.toDouble() }),
+            chosenMovieCount = if (memberId == null) null else chosenMovies.size,
+            chosenRuntimeMinutes = if (memberId == null) null else chosenMovies.sumOf { it.runtimeMinutes ?: 0 },
+            averageRuntimeMinutes = average(chosenMovies.mapNotNull { it.knownRuntime()?.toDouble() }),
             longestMovies = longest,
             shortestMovies = shortest,
             genreCounts = bucketsByMultiValue(movies) { it.genre },
@@ -135,7 +130,7 @@ class DashboardService(
             qualityDistribution = ratingDistribution(picks, qualityOptions) { it.qualityOptionId },
             sentimentDistribution = ratingDistribution(picks, sentimentOptions) { it.sentimentOptionId },
             imdbBuckets = imdbBuckets(movies),
-            averageImdbRating = average(imdbMovies.mapNotNull { it.imdbRating?.toDouble() }),
+            averageImdbRating = average(chosenMovies.mapNotNull { it.imdbRating?.toDouble() }),
             highestImdbMovies = highestImdb,
             lowestImdbMovies = lowestImdb,
             memberProfiles = roster.map { member -> buildMemberProfile(member, picks, qualityOptions) },
@@ -161,9 +156,12 @@ class DashboardService(
         }
 
         val pickedMovies = picks.map { it.movie }.filter { it.chosenById == member.memberId }
-        val genreGoodness = myRatedMovies
+        val positionsByGenre = myRatedMovies
             .flatMap { (movie, position) -> (movie.genre ?: emptyList()).distinct().map { it to position } }
             .groupBy({ it.first }) { it.second }
+        val genreGoodness = positionsByGenre
+            .filterValues { it.size >= MIN_RATED_FOR_FAVORITE_GENRE }
+            .ifEmpty { positionsByGenre }
             .mapValues { (_, positions) -> positions.count { it in topTierPositions }.toDouble() / positions.size }
 
         return MemberProfile(
@@ -210,19 +208,22 @@ class DashboardService(
 
         val byBand = movies.filter { it.imdbRating != null }.groupBy { bandOf(it.imdbRating!!) }
         val bandOrder = IMDB_BANDS.map { it.first } + "Below 6.0"
-        val rated = bandOrder.map { band -> Bucket(band, byBand[band]?.size ?: 0, byBand[band]?.map { it.toHighlight() }.orEmpty()) }
-        val unrated = movies.filter { it.imdbRating == null }.map { it.toHighlight() }
-        return if (unrated.isEmpty()) rated else rated + Bucket(NO_IMDB_RATING_LABEL, unrated.size, unrated)
+        val rated = bandOrder.map { band -> bucketOf(band, byBand[band].orEmpty()) }
+        val unrated = movies.filter { it.imdbRating == null }
+        return if (unrated.isEmpty()) rated else rated + bucketOf(NO_IMDB_RATING_LABEL, unrated)
     }
 
     private fun runtimeExtremes(movies: List<MovieRow>): Pair<List<MovieHighlight>, List<MovieHighlight>> {
-        val withRuntime = movies.filter { it.runtimeMinutes != null }
+        val withRuntime = movies.filter { it.knownRuntime() != null }
         if (withRuntime.isEmpty()) return emptyList<MovieHighlight>() to emptyList()
         val max = withRuntime.maxOf { it.runtimeMinutes!! }
         val min = withRuntime.minOf { it.runtimeMinutes!! }
         return withRuntime.filter { it.runtimeMinutes == max }.map { it.toHighlight("${it.runtimeMinutes} min") } to
             withRuntime.filter { it.runtimeMinutes == min }.map { it.toHighlight("${it.runtimeMinutes} min") }
     }
+
+    /** TMDB reports a runtime it doesn't know as 0. */
+    private fun MovieRow.knownRuntime() = runtimeMinutes?.takeIf { it > 0 }
 
     private fun imdbExtremes(movies: List<MovieRow>): Pair<List<MovieHighlight>, List<MovieHighlight>> {
         val rated = movies.filter { it.imdbRating != null }
@@ -283,6 +284,7 @@ class DashboardService(
         customTitle = customTitle,
         displayTitlePreference = displayTitlePreference,
         displayLanguageCode = displayLanguageCode,
+        chosenById = chosenById,
         detail = detail,
     )
 }

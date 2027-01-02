@@ -351,4 +351,77 @@ class DashboardServiceTest {
         assertEquals(150, result.chosenRuntimeMinutes)
         assertEquals(null, dashboardService.getDashboard(clubId, memberId).chosenRuntimeMinutes)
     }
+
+    @Test
+    fun `getDashboard for one member averages the runtime of the picks they chose`() {
+        val chosen = movieRow(chosenById = memberId, runtimeMinutes = 100)
+        val other = movieRow(chosenById = otherMemberId, runtimeMinutes = 300)
+        stub(picks = listOf(chosen, other).map { ratedByMe(it) })
+
+        assertEquals(100.0, dashboardService.getDashboard(clubId, memberId, memberId = memberId).averageRuntimeMinutes)
+        assertEquals(200.0, dashboardService.getDashboard(clubId, memberId).averageRuntimeMinutes)
+    }
+
+    @Test
+    fun `getDashboard splits IMDb bands by the member who chose the movie`() {
+        val byMe = movieRow(chosenById = memberId, imdbRating = BigDecimal("8.1"))
+        val byOther = movieRow(chosenById = otherMemberId, imdbRating = BigDecimal("8.5"))
+        stub(picks = listOf(byMe, byOther).map { ratedByMe(it) })
+
+        val band = dashboardService.getDashboard(clubId, memberId).imdbBuckets.first { it.label == "8.0+" }
+
+        assertEquals(2, band.count)
+        assertEquals(setOf(memberId to 1, otherMemberId to 1), band.chooserCounts.map { it.memberId to it.count }.toSet())
+    }
+
+    @Test
+    fun `getDashboard needs more than one liked movie to call a genre a favorite`() {
+        val dramas = List(3) { movieRow(genre = listOf("Drama")) }
+        val western = movieRow(genre = listOf("Western"))
+        stub(picks = (dramas + western).map { ratedByMe(it) })
+
+        assertEquals(listOf("Drama"), myFavoriteGenres())
+    }
+
+    @Test
+    fun `getDashboard falls back to the best liked genre when none has enough ratings`() {
+        stub(picks = listOf(ratedByMe(movieRow(genre = listOf("Western")))))
+
+        assertEquals(listOf("Western"), myFavoriteGenres())
+    }
+
+    @Test
+    fun `getDashboard for one member counts their unrated picks in the total too when unrated is included`() {
+        val planned = movieRow(chosenById = memberId, runtimeMinutes = 100)
+        val plannedByOther = movieRow(chosenById = otherMemberId, runtimeMinutes = 300)
+        stub(
+            picks = listOf(
+                ratedByMe(movieRow(chosenById = otherMemberId, runtimeMinutes = 50)),
+                MeetingMoviePick(planned, emptyList()),
+                MeetingMoviePick(plannedByOther, emptyList()),
+            ),
+        )
+
+        val result = dashboardService.getDashboard(clubId, memberId, includeUnrated = true, memberId = memberId)
+
+        assertEquals(2 to 1, result.movieCount to result.chosenMovieCount)
+        assertEquals(150 to 100, result.totalRuntimeMinutes to result.chosenRuntimeMinutes)
+    }
+
+    @Test
+    fun `getDashboard ignores a runtime of zero, which means unknown`() {
+        val known = movieRow(runtimeMinutes = 100)
+        stub(picks = listOf(known, movieRow(runtimeMinutes = 0)).map { ratedByMe(it) })
+
+        val result = dashboardService.getDashboard(clubId, memberId)
+
+        assertEquals(listOf(known.id), result.shortestMovies.map { it.movieId })
+        assertEquals(100.0, result.averageRuntimeMinutes)
+    }
+
+    private fun ratedByMe(movie: MovieRow) =
+        MeetingMoviePick(movie, listOf(MovieReviewRow(movie.globalMovieId, memberId, qualityOptionId = bestOption.id)))
+
+    private fun myFavoriteGenres() =
+        dashboardService.getDashboard(clubId, memberId).memberProfiles.first { it.memberId == memberId }.bestLikedGenres
 }

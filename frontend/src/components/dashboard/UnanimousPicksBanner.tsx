@@ -18,7 +18,7 @@ export function UnanimousPicksBanner({ picks, club }: { picks: UnanimousPick[]; 
       <Typography variant="subtitle1" sx={{ mb: 1 }}>
         Perfect match! Movies everyone rated at the top
       </Typography>
-      <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
+      <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
         {picks.map((pick) => (
           <PickChip key={pick.movie.movieId} pick={pick} club={club} />
         ))}

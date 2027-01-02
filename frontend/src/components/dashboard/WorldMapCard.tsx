@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Box, Paper, Stack, Typography, useTheme } from '@mui/material'
-import { useColorScheme } from '@mui/material/styles'
+import { useResolvedColorMode } from '../../hooks/useResolvedColorMode'
 import { ComposableMap, Geographies, Geography } from 'react-simple-maps'
 import type { Bucket } from '../../api/types'
 import { useContainerHeight } from '../../hooks/useContainerHeight'
 import { countryFlag, countryName } from '../../utils/country'
-import { mergeChooserCounts, rankBuckets } from '../../utils/chooserCounts'
+import { countFor, mergeChooserCounts, rankBuckets } from '../../utils/chooserCounts'
 import { sequentialColor } from '../../utils/vibrantPalette'
 import type { ChooserSeries } from './BucketBarChart'
 import { EmptyState } from './EmptyState'
@@ -14,8 +14,12 @@ const WORLD_ATLAS_URL = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-11
 
 /** Fixed height of one country-list row, so the row budget below maps exactly onto the map's height. */
 const LIST_ROW_HEIGHT = 28
-/** Row budget before the map has been measured. */
-const FALLBACK_LIST_ROWS = 10
+/** Row budget when the map is short (stacked above the list) or not measured yet. */
+const MIN_LIST_ROWS = 10
+/** The world at `MAP_SCALE`, without the empty bands of the library's default 800x600. */
+const MAP_WIDTH = 870
+const MAP_HEIGHT = 430
+const MAP_SCALE = 160
 
 /** A handful of common mismatches between `Intl.DisplayNames`' English country names (what `countryName` already
  * gives the rest of the app) and the names the world-atlas topojson uses -- everything else matches by exact name. */
@@ -41,17 +45,24 @@ export function WorldMapCard({
   selectedChooser?: ChooserSeries
 }) {
   const theme = useTheme()
-  const { mode } = useColorScheme()
-  const resolvedMode = mode === 'dark' ? 'dark' : 'light'
+  const resolvedMode = useResolvedColorMode()
   const [hovered, setHovered] = useState<{ name: string; count: number } | null>(null)
 
-  const totalMovies = useMemo(() => buckets.reduce((sum, bucket) => sum + bucket.count, 0), [buckets])
-  const maxCount = useMemo(() => Math.max(1, ...buckets.map((bucket) => bucket.count)), [buckets])
+  const chooserId = selectedChooser?.memberId
+  const explored = buckets.filter((bucket) => countFor(bucket, chooserId) > 0).length
+  // A co-production is in several buckets, so their counts add up to more than the number of movies.
+  const totalMovies = useMemo(() => {
+    const movies = buckets.flatMap((bucket) => bucket.movies)
+    const counted = chooserId === undefined ? movies : movies.filter((movie) => movie.chosenById === chooserId)
+    return new Set(counted.map((movie) => movie.movieId)).size
+  }, [buckets, chooserId])
+  const percentOf = (count: number) => (totalMovies > 0 ? Math.round((count / totalMovies) * 100) : 0)
+  const maxCount = Math.max(1, ...buckets.map((bucket) => countFor(bucket, chooserId)))
   const [mapRef, mapHeight] = useContainerHeight<HTMLDivElement>()
-  const listRows = mapHeight > 0 ? Math.max(1, Math.floor(mapHeight / LIST_ROW_HEIGHT)) : FALLBACK_LIST_ROWS
+  const listRows = Math.max(MIN_LIST_ROWS, Math.floor(mapHeight / LIST_ROW_HEIGHT))
 
   const ranked = useMemo(() => {
-    const sorted = rankBuckets(buckets, selectedChooser?.memberId)
+    const sorted = rankBuckets(buckets, chooserId)
     const overflow = sorted.length > listRows
     const shown = overflow ? sorted.slice(0, listRows - 1) : sorted
     const rows = shown.map((bucket) => ({
@@ -73,7 +84,7 @@ export function WorldMapCard({
         chooserCounts: mergeChooserCounts(rest.map((bucket) => bucket.chooserCounts)),
       },
     ]
-  }, [buckets, listRows, selectedChooser])
+  }, [buckets, listRows, chooserId])
 
   const bucketByMapName = useMemo(() => {
     const map = new Map<string, Bucket>()
@@ -87,7 +98,7 @@ export function WorldMapCard({
   return (
     <Paper variant="outlined" sx={{ p: 2, height: '100%' }}>
       <Typography variant="h6" gutterBottom>
-        Countries of origin ({buckets.length} explored · {totalMovies} movies)
+        Countries of origin ({explored} explored · {totalMovies} movies)
       </Typography>
       {buckets.length === 0 && <EmptyState message={emptyMessage} />}
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ mt: 2 }}>
@@ -97,27 +108,35 @@ export function WorldMapCard({
             order: { xs: 1, md: 2 },
             flex: { md: 1 },
             minWidth: 0,
-            height: { xs: 320, sm: 440, md: 520 },
+            height: { md: 520 },
+            aspectRatio: { xs: `${MAP_WIDTH} / ${MAP_HEIGHT}`, md: 'auto' },
             position: 'relative',
             '& .rsm-geography:hover': { strokeWidth: 1.25 },
           }}
         >
-          <ComposableMap projectionConfig={{ scale: 160 }} style={{ width: '100%', height: '100%' }}>
+          <ComposableMap
+            width={MAP_WIDTH}
+            height={MAP_HEIGHT}
+            projectionConfig={{ scale: MAP_SCALE }}
+            style={{ width: '100%', height: '100%' }}
+          >
             <Geographies geography={WORLD_ATLAS_URL}>
               {({ geographies }) =>
                 geographies.map((geo) => {
                   const geoName = (geo.properties?.name as string | undefined) ?? ''
                   const bucket = bucketByMapName.get(geoName)
-                  const fill = bucket
-                    ? sequentialColor(bucket.count / maxCount, resolvedMode)
-                    : resolvedMode === 'dark'
-                      ? theme.palette.grey[800]
-                      : theme.palette.grey[300]
+                  const count = bucket ? countFor(bucket, chooserId) : 0
+                  const fill =
+                    count > 0
+                      ? sequentialColor(count / maxCount, resolvedMode)
+                      : resolvedMode === 'dark'
+                        ? theme.palette.grey[800]
+                        : theme.palette.grey[300]
                   return (
                     <Geography
                       key={geo.rsmKey}
                       geography={geo}
-                      onMouseEnter={() => bucket && setHovered({ name: geoName, count: bucket.count })}
+                      onMouseEnter={() => count > 0 && setHovered({ name: geoName, count })}
                       onMouseLeave={() => setHovered(null)}
                       style={{
                         fill,
@@ -146,8 +165,7 @@ export function WorldMapCard({
               }}
             >
               <Typography variant="body2">
-                {hovered.name}: {hovered.count} ({totalMovies > 0 ? Math.round((hovered.count / totalMovies) * 100) : 0}
-                %)
+                {hovered.name}: {hovered.count} ({percentOf(hovered.count)}%)
               </Typography>
             </Box>
           )}
@@ -175,9 +193,7 @@ export function WorldMapCard({
                 {row.name}
               </Typography>
               <Typography variant="body2" sx={{ width: 64, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-                {selectedChooser
-                  ? `${row.chooserCounts.find((c) => c.memberId === selectedChooser.memberId)?.count ?? 0}/${row.count}`
-                  : row.count}
+                {selectedChooser ? `${countFor(row, chooserId)}/${row.count}` : row.count}
               </Typography>
               <Typography
                 variant="body2"
@@ -188,7 +204,7 @@ export function WorldMapCard({
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
-                {totalMovies > 0 ? Math.round((row.count / totalMovies) * 100) : 0}%
+                {percentOf(countFor(row, chooserId))}%
               </Typography>
             </Box>
           ))}

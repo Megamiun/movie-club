@@ -75,11 +75,14 @@ export function DashboardPeriodControls({
   return (
     <Stack
       direction="row"
-      spacing={2}
+      useFlexGap
       sx={{
         alignItems: 'center',
         flexWrap: 'wrap',
-        position: 'sticky',
+        columnGap: 2,
+        rowGap: 1,
+        // Wrapped onto several lines on a phone, it would cover too much of the page.
+        position: { xs: 'static', md: 'sticky' },
         top: 48,
         zIndex: 1,
         bgcolor: 'background.default',
@@ -91,6 +94,7 @@ export function DashboardPeriodControls({
         exclusive
         value={period.mode}
         onChange={(_, value: DashboardPeriodMode | null) => value && period.setMode(value)}
+        sx={{ '& .MuiToggleButton-root': { px: { xs: 0.5, sm: 1 }, fontSize: { xs: '0.75rem', sm: '0.8125rem' } } }}
       >
         {MODES.map((modeOption) => (
           <ToggleButton key={modeOption.value} value={modeOption.value}>
@@ -111,20 +115,24 @@ export function DashboardPeriodControls({
       )}
 
       {period.mode === 'month-range' && (
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <MonthSelect value={period.fromMonth} onChange={(value) => period.setValue('fromMonth', value)} />
-          <YearSelect
-            value={period.fromMonthYear}
-            onChange={(value) => period.setValue('fromMonthYear', value)}
-            years={years}
-          />
-          <Typography variant="body2">to</Typography>
-          <MonthSelect value={period.toMonth} onChange={(value) => period.setValue('toMonth', value)} />
-          <YearSelect
-            value={period.toMonthYear}
-            onChange={(value) => period.setValue('toMonthYear', value)}
-            years={years}
-          />
+        <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <MonthSelect value={period.fromMonth} onChange={(value) => period.setValue('fromMonth', value)} />
+            <YearSelect
+              value={period.fromMonthYear}
+              onChange={(value) => period.setValue('fromMonthYear', value)}
+              years={years}
+            />
+            <Typography variant="body2">to</Typography>
+          </Stack>
+          <Stack direction="row" spacing={1}>
+            <MonthSelect value={period.toMonth} onChange={(value) => period.setValue('toMonth', value)} />
+            <YearSelect
+              value={period.toMonthYear}
+              onChange={(value) => period.setValue('toMonthYear', value)}
+              years={years}
+            />
+          </Stack>
         </Stack>
       )}
 
@@ -135,10 +143,6 @@ export function DashboardPeriodControls({
           <YearSelect value={period.toYear} onChange={(value) => period.setValue('toYear', value)} years={years} />
         </Stack>
       )}
-
-      <Typography variant="body2" color="text.secondary">
-        {period.label}
-      </Typography>
 
       <Select size="small" value={memberId ?? ''} onChange={(e) => onMemberChange(e.target.value || null)} displayEmpty>
         <MenuItem value="">Club</MenuItem>
@@ -154,6 +158,7 @@ export function DashboardPeriodControls({
           <Switch size="small" checked={includeUnrated} onChange={(_, checked) => onIncludeUnratedChange(checked)} />
         }
         label="Include unrated & planned"
+        sx={{ ml: 0 }}
       />
     </Stack>
   )

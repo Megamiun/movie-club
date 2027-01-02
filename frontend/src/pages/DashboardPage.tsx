@@ -150,6 +150,11 @@ export function DashboardPage() {
             {memberId && stats.movieCount === 0 && (
               <Typography color="text.secondary">No rated movies for {memberName} in this period.</Typography>
             )}
+            {memberId && stats.movieCount > 0 && (
+              <Typography variant="body2" color="text.secondary">
+                {`Counts like 3/10 mean ${memberName} picked 3 of the 10 movies they rated${includeUnrated ? ' or plan to watch' : ''}. Quality ratings and reactions are ${memberName}'s own, for everything they rated.`}
+              </Typography>
+            )}
             <DurationStatsCard
               movieCount={stats.movieCount}
               totalRuntimeMinutes={stats.totalRuntimeMinutes}
@@ -164,13 +169,15 @@ export function DashboardPage() {
             <GenreComparisonView
               clubId={club.id}
               currentLabel={period.label}
+              currentYear={period.mode === 'year' ? period.year : undefined}
               currentBuckets={stats.genreCounts}
               availableYears={years ?? []}
               memberId={memberId}
+              includeUnrated={includeUnrated}
               selectedChooser={selectedChooser}
             />
 
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr' }, gap: 3 }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 3 }}>
               <WorldMapCard
                 buckets={stats.countryCounts}
                 emptyMessage="No countries to show for this period."
@@ -185,7 +192,13 @@ export function DashboardPage() {
               selectedChooser={selectedChooser}
             />
 
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' }, gap: 3 }}>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
+                gap: 3,
+              }}
+            >
               <CategoryDistributionCard
                 title="Quality ratings"
                 buckets={stats.qualityDistribution}
@@ -207,7 +220,7 @@ export function DashboardPage() {
               buckets={stats.imdbBuckets}
               mutedLabels={['No IMDb rating']}
               hideMutedCounts
-              memberFiltered={memberId !== null}
+              selectedChooser={selectedChooser}
               emptyMessage="No IMDb ratings for this period."
               footer={<ImdbSummary stats={stats} club={club} />}
             />
@@ -216,12 +229,16 @@ export function DashboardPage() {
 
             <Box>
               <Typography variant="h6" gutterBottom>
-                Member profiles
+                {memberId ? 'Member profile' : 'Member profiles'}
               </Typography>
               <Box
                 sx={{
                   display: 'grid',
-                  gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
+                  gridTemplateColumns: {
+                    xs: 'minmax(0, 1fr)',
+                    sm: 'repeat(2, minmax(0, 1fr))',
+                    md: 'repeat(3, minmax(0, 1fr))',
+                  },
                   gap: 2,
                 }}
               >

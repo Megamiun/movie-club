@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Box, Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
-import { useColorScheme } from '@mui/material/styles'
+import { useResolvedColorMode } from '../../hooks/useResolvedColorMode'
 import type { Bucket } from '../../api/types'
 import { useMovieHighlightTitle } from '../../hooks/useMovieHighlightTitle'
-import { mergeChooserCounts } from '../../utils/chooserCounts'
+import { countFor, mergeChooserCounts, rankBuckets } from '../../utils/chooserCounts'
 import type { LanguagePreferences } from '../../utils/title'
 import { sequentialColor } from '../../utils/vibrantPalette'
 import { BucketBarChart, type ChooserSeries } from './BucketBarChart'
@@ -17,6 +17,9 @@ interface Props {
   club: LanguagePreferences
   selectedChooser?: ChooserSeries
 }
+
+/** Tall enough for every row to keep its label. */
+const ROW_HEIGHT = 20
 
 function groupByDecade(buckets: Bucket[]): Bucket[] {
   const byDecade = new Map<string, Bucket>()
@@ -41,22 +44,28 @@ function groupByDecade(buckets: Bucket[]): Bucket[] {
 }
 
 export function TimelineCard({ buckets, emptyMessage, club, selectedChooser }: Props) {
-  const { mode } = useColorScheme()
-  const resolvedMode = mode === 'dark' ? 'dark' : 'light'
+  const resolvedMode = useResolvedColorMode()
   const [grouping, setGrouping] = useState<'year' | 'decade'>('decade')
 
   const grouped = useMemo(() => (grouping === 'decade' ? groupByDecade(buckets) : buckets), [buckets, grouping])
-  const maxCount = Math.max(1, ...grouped.map((bucket) => bucket.count))
+  const chooserId = selectedChooser?.memberId
+  const maxCount = Math.max(1, ...grouped.map((bucket) => countFor(bucket, chooserId)))
 
-  const oldest = buckets.at(0)
-  const newest = buckets.at(-1)
-  const favoriteDecade = useMemo(() => [...groupByDecade(buckets)].sort((a, b) => b.count - a.count).at(0), [buckets])
-  const oldestTitle = useMovieHighlightTitle(oldest?.movies[0], club)
-  const newestTitle = useMovieHighlightTitle(newest?.movies[0], club)
+  const counted = buckets.filter((bucket) => countFor(bucket, chooserId) > 0)
+  const oldest = counted.at(0)
+  const newest = counted.at(-1)
+  const favoriteDecade = rankBuckets(groupByDecade(counted), chooserId).at(0)
+  const movieOf = (bucket: Bucket | undefined) =>
+    bucket?.movies.find((movie) => chooserId === undefined || movie.chosenById === chooserId)
+  const oldestTitle = useMovieHighlightTitle(movieOf(oldest), club)
+  const newestTitle = useMovieHighlightTitle(movieOf(newest), club)
 
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1, flexWrap: 'wrap' }}>
+      <Stack
+        direction="row"
+        sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}
+      >
         <Typography variant="h6">Release years</Typography>
         <ToggleButtonGroup
           size="small"
@@ -76,6 +85,7 @@ export function TimelineCard({ buckets, emptyMessage, club, selectedChooser }: P
             buckets={grouped}
             colorOf={(bucket) => sequentialColor(bucket.count / maxCount, resolvedMode)}
             selectedChooser={selectedChooser}
+            height={Math.max(280, grouped.length * ROW_HEIGHT + 40)}
           />
           <Box sx={{ mt: 2 }}>
             {oldest && (

@@ -33,6 +33,7 @@ import { CreateClubForm } from '../components/CreateClubForm'
 import { membersApi } from '../api/members'
 import { ApiError } from '../api/client'
 import { useAsync } from '../hooks/useAsync'
+import { useResolvedColorMode } from '../hooks/useResolvedColorMode'
 import { useAuth } from '../auth/useAuth'
 import { useDateDisplay } from '../settings/useDateDisplay'
 import { useMemberPhotos } from '../settings/useMemberPhotos'
@@ -41,10 +42,10 @@ import { initials } from '../utils/members'
 /** Personal display preferences: theme, member photos vs. initials, date format. */
 function SettingsDialog() {
   const [open, setOpen] = useState(false)
-  const { mode, setMode } = useColorScheme()
+  const { setMode } = useColorScheme()
   const { showPhotos, setShowPhotos } = useMemberPhotos()
   const { dateStyle, setDateStyle } = useDateDisplay()
-  const isDark = mode === 'dark'
+  const isDark = useResolvedColorMode() === 'dark'
   const isIso = dateStyle === 'iso'
 
   return (

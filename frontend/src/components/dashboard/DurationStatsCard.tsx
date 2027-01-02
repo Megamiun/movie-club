@@ -7,7 +7,7 @@ import { EmptyState } from './EmptyState'
 import { StatCard } from './StatCard'
 
 interface Props {
-  /** When set, the longest/shortest cards name this member as the one who chose those movies. */
+  /** When set, every figure is about the movies this member chose. */
   chosenBy?: string
   movieCount: number
   totalRuntimeMinutes: number
@@ -29,31 +29,12 @@ function TitleList({ movies, club }: { movies: MovieHighlight[]; club: LanguageP
   )
 }
 
-function TimeStatRow({
-  minutes,
-  totalMinutes,
-  chosenBy,
-}: {
-  minutes: number
-  totalMinutes?: number
-  chosenBy?: string
-}) {
-  const days = minutes / 60 / 24
-  const weeks = minutes / 60 / 24 / 7
-  const withTotal = (personal: string, total: string | null) =>
-    total == null ? (
-      personal
-    ) : (
-      <>
-        {personal}
-        <Box component="span" sx={{ color: 'text.disabled' }}>
-          /{total}
-        </Box>
-      </>
-    )
-  const label = (metric: string) => (chosenBy ? `${metric} chosen by ${chosenBy}` : metric)
-  const totalDays = totalMinutes != null ? totalMinutes / 60 / 24 : null
-  const totalWeeks = totalMinutes != null ? totalMinutes / 60 / 24 / 7 : null
+function TimeStatRow({ minutes, totalMinutes }: { minutes: number; totalMinutes?: number }) {
+  const hours = minutes / 60
+  const days = hours / 24
+  const weeks = days / 7
+  const outOf = (format: (total: number) => string) =>
+    totalMinutes === undefined ? undefined : `of ${format(totalMinutes)}`
   return (
     <Box
       sx={{
@@ -62,23 +43,23 @@ function TimeStatRow({
         gap: 2,
       }}
     >
+      <StatCard label="Minutes" value={minutes.toLocaleString()} outOf={outOf((total) => total.toLocaleString())} />
       <StatCard
-        label={label('Minutes')}
-        value={withTotal(minutes.toLocaleString(), totalMinutes != null ? totalMinutes.toLocaleString() : null)}
+        label="Hours"
+        value={hours.toFixed(1)}
+        outOf={outOf((total) => (total / 60).toFixed(1))}
+        subtitle={`${Math.floor(hours)}h ${minutes % 60}m`}
       />
       <StatCard
-        label={label('Hours')}
-        value={withTotal((minutes / 60).toFixed(1), totalMinutes != null ? (totalMinutes / 60).toFixed(1) : null)}
-        subtitle={`${Math.floor(minutes / 60)}h ${minutes % 60}m`}
+        label="Days"
+        value={days.toFixed(1)}
+        outOf={outOf((total) => (total / 60 / 24).toFixed(1))}
+        subtitle={`${Math.floor(days)}d ${Math.floor(hours % 24)}h`}
       />
       <StatCard
-        label={label('Days')}
-        value={withTotal(days.toFixed(1), totalDays != null ? totalDays.toFixed(1) : null)}
-        subtitle={`${Math.floor(days)}d ${Math.round((days % 1) * 24)}h`}
-      />
-      <StatCard
-        label={label('Weeks')}
-        value={withTotal(weeks.toFixed(2), totalWeeks != null ? totalWeeks.toFixed(2) : null)}
+        label="Weeks"
+        value={weeks.toFixed(2)}
+        outOf={outOf((total) => (total / 60 / 24 / 7).toFixed(2))}
         subtitle={weeksContext(weeks)}
       />
     </Box>
@@ -114,30 +95,31 @@ export function DurationStatsCard({
     )
   }
 
+  const hasChooser = chosenBy !== undefined && chosenRuntimeMinutes != null
+
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Typography variant="h6" gutterBottom>
-        How much time have we spent watching?
+        {hasChooser ? `How much time went to ${chosenBy}'s picks?` : 'How much time have we spent watching?'}
       </Typography>
       <Stack spacing={2}>
         <TimeStatRow
-          minutes={chosenBy && chosenRuntimeMinutes != null ? chosenRuntimeMinutes : totalRuntimeMinutes}
-          totalMinutes={chosenBy && chosenRuntimeMinutes != null ? totalRuntimeMinutes : undefined}
-          chosenBy={chosenBy && chosenRuntimeMinutes != null ? chosenBy : undefined}
+          minutes={hasChooser ? chosenRuntimeMinutes : totalRuntimeMinutes}
+          totalMinutes={hasChooser ? totalRuntimeMinutes : undefined}
         />
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
           <StatCard
-            label={chosenBy ? `Longest movie chosen by ${chosenBy}` : 'Longest movie'}
+            label={hasChooser ? 'Longest pick' : 'Longest movie'}
             value={<TitleList movies={longestMovies} club={club} />}
             subtitle={longestMovies[0]?.detail}
           />
           <StatCard
-            label={chosenBy ? `Shortest movie chosen by ${chosenBy}` : 'Shortest movie'}
+            label={hasChooser ? 'Shortest pick' : 'Shortest movie'}
             value={<TitleList movies={shortestMovies} club={club} />}
             subtitle={shortestMovies[0]?.detail}
           />
           <StatCard
-            label="Average"
+            label={hasChooser ? 'Average pick' : 'Average'}
             value={averageRuntimeMinutes != null ? formatDuration(Math.round(averageRuntimeMinutes)) : '—'}
           />
         </Box>

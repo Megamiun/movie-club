@@ -8,9 +8,13 @@ export function mergeChooserCounts(lists: ChooserCount[][]): ChooserCount[] {
   return [...totals].map(([memberId, count]) => ({ memberId, count }))
 }
 
+/** The member's own count when `memberId` is set, else the total. */
+export function countFor(bucket: Pick<Bucket, 'count' | 'chooserCounts'>, memberId?: string): number {
+  if (memberId === undefined) return bucket.count
+  return bucket.chooserCounts.find((c) => c.memberId === memberId)?.count ?? 0
+}
+
 /** Largest first by the member's own count when `memberId` is set, else by the total; the total breaks ties. */
 export function rankBuckets(buckets: Bucket[], memberId?: string): Bucket[] {
-  const scoreOf = (bucket: Bucket) =>
-    memberId === undefined ? bucket.count : (bucket.chooserCounts.find((c) => c.memberId === memberId)?.count ?? 0)
-  return [...buckets].sort((a, b) => scoreOf(b) - scoreOf(a) || b.count - a.count)
+  return [...buckets].sort((a, b) => countFor(b, memberId) - countFor(a, memberId) || b.count - a.count)
 }

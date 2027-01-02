@@ -32,15 +32,7 @@ function rankedTitle(movie: RankedMovie, club: LanguagePreferences) {
   )
 }
 
-function RankedPosters({
-  movies,
-  width,
-  club,
-}: {
-  movies: RankedMovie[]
-  width: number | string
-  club: LanguagePreferences
-}) {
+function RankedPosters({ movies, club }: { movies: RankedMovie[]; club: LanguagePreferences }) {
   return (
     <Stack direction="row" spacing={1}>
       {movies.map((movie, index) => (
@@ -51,7 +43,8 @@ function RankedPosters({
           alt={rankedTitle(movie, club)}
           title={`${index + 1}. ${rankedTitle(movie, club)}`}
           sx={{
-            width,
+            flex: '1 1 0',
+            minWidth: 0,
             maxWidth: 80,
             aspectRatio: '2 / 3',
             objectFit: 'cover',
@@ -108,7 +101,7 @@ export function MemberProfileCard({
               No ranked movies yet
             </Typography>
           ) : (
-            <RankedPosters movies={topPicks} width="24%" club={club} />
+            <RankedPosters movies={topPicks} club={club} />
           )}
         </Box>
         {lowestPick && (
@@ -116,7 +109,7 @@ export function MemberProfileCard({
             <strong>Lowest pick:</strong> {rankedTitle(lowestPick, club)}
           </Typography>
         )}
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
           <Typography variant="body2">
             <strong>Most picked genre:</strong>
           </Typography>
@@ -128,7 +121,7 @@ export function MemberProfileCard({
             profile.mostPickedGenres.map((genre) => <Chip key={genre} label={genre} size="small" />)
           )}
         </Stack>
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
           <Typography variant="body2">
             <strong>Favorite genre:</strong>
           </Typography>

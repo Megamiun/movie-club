@@ -314,6 +314,7 @@ export interface MovieHighlight {
   customTitle: string | null
   displayTitlePreference: DisplayTitlePreference
   displayLanguageCode: string | null
+  chosenById: string | null
   detail: string | null
 }
 
