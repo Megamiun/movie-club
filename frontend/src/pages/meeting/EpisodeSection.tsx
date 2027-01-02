@@ -21,7 +21,14 @@ import {
 import { useState, type FormEvent } from 'react'
 import { episodesApi } from '../../api/series'
 import { ApiError } from '../../api/client'
-import type { Episode, EpisodeSearchResult, RatingScale } from '../../api/types'
+import type {
+  Episode,
+  EpisodeSearchResult,
+  MeetingEpisodePick,
+  RatingScale,
+  Series,
+  Translation,
+} from '../../api/types'
 import { AsyncState } from '../../components/AsyncState'
 import { EpisodeSearchAutocomplete } from '../../components/EpisodeSearchAutocomplete'
 import { ImdbLink } from '../../components/ImdbLink'
@@ -30,15 +37,20 @@ import { useAuth } from '../../auth/useAuth'
 import { useAsync } from '../../hooks/useAsync'
 import { useSmartPolling } from '../../hooks/useSmartPolling'
 import { useSeasonNumbers, type SeasonCodeInfo } from '../../hooks/useSeasonNumbers'
+import { useTranslations } from '../../hooks/useTranslations'
+import { useDateDisplay } from '../../settings/useDateDisplay'
+import { formatMeetingDate } from '../../utils/date'
 import { formatDuration } from '../../utils/duration'
 import { episodeCode } from '../../utils/episode'
-import { resolveTitle, type LanguagePreferences } from '../../utils/title'
+import { needsTranslations, resolveTitle, type LanguagePreferences } from '../../utils/title'
 
 export function EpisodeSection({
   meetingId,
   clubId,
   scales,
   languagePrefs,
+  picks,
+  onPicksChange,
   showAddForm,
   onCloseAddForm,
 }: {
@@ -46,6 +58,9 @@ export function EpisodeSection({
   clubId: string
   scales: RatingScale[]
   languagePrefs: LanguagePreferences
+  /** Names the series of each episode, which `Episode` doesn't carry. */
+  picks: MeetingEpisodePick[]
+  onPicksChange: () => void
   showAddForm: boolean
   onCloseAddForm: () => void
 }) {
@@ -73,6 +88,12 @@ export function EpisodeSection({
   // there's neither an episode nor a suggestion.
   const isEmpty = !loading && !error && (episodes?.length ?? 0) === 0 && (suggestions?.length ?? 0) === 0
 
+  const handleChange = () => {
+    reload()
+    reloadSuggestions()
+    onPicksChange()
+  }
+
   const handleAssign = async (event: FormEvent) => {
     event.preventDefault()
     if (!selectedEpisode) return
@@ -80,8 +101,7 @@ export function EpisodeSection({
     try {
       await episodesApi.assignToMeeting(selectedEpisode.episodeId, meetingId)
       setSelectedEpisode(null)
-      reload()
-      reloadSuggestions()
+      handleChange()
       onCloseAddForm()
     } catch (err) {
       setSubmitError(err instanceof ApiError ? err.message : 'Something went wrong')
@@ -92,8 +112,7 @@ export function EpisodeSection({
     setSubmitError(null)
     try {
       await episodesApi.assignToMeeting(episodeId, meetingId)
-      reload()
-      reloadSuggestions()
+      handleChange()
     } catch (err) {
       setSubmitError(err instanceof ApiError ? err.message : 'Something went wrong')
     }
@@ -118,7 +137,9 @@ export function EpisodeSection({
                   meetingId={meetingId}
                   clubId={clubId}
                   scales={scales}
-                  onChange={reload}
+                  series={picks.find((pick) => pick.episode.id === episode.id)?.series ?? null}
+                  languagePrefs={languagePrefs}
+                  onChange={handleChange}
                 />
               ))}
             </Stack>
@@ -170,12 +191,26 @@ export function EpisodeSection({
   )
 }
 
+const NO_TRANSLATIONS: Translation[] = []
+
+function useSeriesTitle(series: Series | null, languagePrefs: LanguagePreferences): string | null {
+  const translations = useTranslations(
+    'series',
+    series?.id ?? '',
+    series?.translations ?? NO_TRANSLATIONS,
+    series !== null && needsTranslations(series, languagePrefs),
+  )
+  return series && resolveTitle({ ...series, translations }, languagePrefs)
+}
+
 function EpisodeItem({
   episode,
   seasonCode,
   meetingId,
   clubId,
   scales,
+  series,
+  languagePrefs,
   onChange,
 }: {
   episode: Episode
@@ -183,9 +218,14 @@ function EpisodeItem({
   meetingId: string
   clubId: string
   scales: RatingScale[]
+  series: Series | null
+  languagePrefs: LanguagePreferences
   onChange: () => void
 }) {
   const { member: viewer } = useAuth()
+  const { dateStyle } = useDateDisplay()
+  const seriesTitle = useSeriesTitle(series, languagePrefs)
+  const code = episodeCode(seasonCode?.number, episode.number, seasonCode?.seasonDigits, seasonCode?.episodeDigits)
   const { data: myReview, reload: reloadMyReview } = useAsync(
     () => episodesApi.getMyReview(episode.id, clubId),
     [episode.id, clubId],
@@ -238,11 +278,17 @@ function EpisodeItem({
     <Accordion>
       <AccordionSummary expandIcon={<ExpandMoreIcon />}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexGrow: 1 }}>
-          <Typography sx={{ flexGrow: 1 }}>
-            {episodeCode(seasonCode?.number, episode.number, seasonCode?.seasonDigits, seasonCode?.episodeDigits)}
-            {episode.title ? ` — ${episode.title}` : ''}
-          </Typography>
-          {episode.airDate && <Chip size="small" label={episode.airDate} />}
+          <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+            {seriesTitle && <Typography sx={{ fontWeight: 500 }}>{seriesTitle}</Typography>}
+            <Typography variant={seriesTitle ? 'body2' : 'body1'} color={seriesTitle ? 'text.secondary' : undefined}>
+              {[
+                episode.title ? `${code} — ${episode.title}` : code,
+                episode.airDate && formatMeetingDate(episode.airDate, dateStyle),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Typography>
+          </Box>
           {episode.imdbId && <ImdbLink imdbId={episode.imdbId} />}
         </Stack>
       </AccordionSummary>

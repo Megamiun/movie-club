@@ -13,6 +13,11 @@ export function formatMeetingDate(isoDate: string, style: DateDisplayStyle): str
   return `${day.padStart(2, '0')} ${monthName} ${year}`
 }
 
+/** [formatMeetingDate] without the year, for where there's no room for it. */
+export function formatMeetingDay(isoDate: string, style: DateDisplayStyle): string {
+  return style === 'iso' ? isoDate.slice(5) : formatMeetingDate(isoDate, style).slice(0, -5)
+}
+
 function startOfWeek(date: Date): number {
   const dayIndex = (date.getUTCDay() + 6) % 7 // Monday = 0 .. Sunday = 6
   const start = new Date(date)

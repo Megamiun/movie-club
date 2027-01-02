@@ -58,6 +58,7 @@ export function MovieSection({
   scales,
   members,
   languagePrefs,
+  onPicksChange,
   showAddForm,
   onCloseAddForm,
 }: {
@@ -66,6 +67,7 @@ export function MovieSection({
   scales: RatingScale[]
   members: ClubMember[]
   languagePrefs: LanguagePreferences
+  onPicksChange: () => void
   showAddForm: boolean
   onCloseAddForm: () => void
 }) {
@@ -82,6 +84,11 @@ export function MovieSection({
   const [chosenByMemberId, setChosenByMemberId] = useState<string | null>(viewer?.id ?? null)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
+  const handleChange = () => {
+    reload()
+    onPicksChange()
+  }
+
   const handleAdd = async (event: FormEvent) => {
     event.preventDefault()
     if (!selectedResult || !chosenByMemberId) return
@@ -89,7 +96,7 @@ export function MovieSection({
     try {
       await moviesApi.addByTmdbId(meetingId, selectedResult.tmdbId, chosenByMemberId)
       setSelectedResult(null)
-      reload()
+      handleChange()
       onCloseAddForm()
     } catch (err) {
       setSubmitError(err instanceof ApiError ? err.message : 'Something went wrong')
@@ -115,7 +122,7 @@ export function MovieSection({
                   scales={scales}
                   members={members}
                   languagePrefs={languagePrefs}
-                  onChange={reload}
+                  onChange={handleChange}
                   defaultExpanded={defaultExpanded}
                 />
               ))}
@@ -217,6 +224,14 @@ function MovieItem({
     needsTranslations(movie, languagePrefs) || titleDialogOpen,
   )
   const title = resolveTitle({ ...movie, translations }, languagePrefs)
+  const imdbRating = ratingLabel(movie)
+  const summary = [
+    movie.year,
+    movie.runtimeMinutes ? formatDuration(movie.runtimeMinutes) : null,
+    imdbRating && `IMDb ${imdbRating}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const chooser = members.find((m) => m.memberId === movie.chosenById)
   const myReview = reviews?.find((r) => r.memberId === viewer?.id)
 
@@ -311,7 +326,7 @@ function MovieItem({
   }
 
   return (
-    <Box sx={{ pb: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
+    <Box sx={{ pb: 1.5, borderBottom: '1px solid', borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}>
       {error && (
         <Alert severity="error" sx={{ mb: 1 }}>
           {error}
@@ -384,12 +399,13 @@ function MovieItem({
             <Stack spacing={0.5} sx={{ flexGrow: 1, minWidth: 0 }}>
               <Stack
                 direction="row"
+                useFlexGap
                 spacing={1}
-                sx={{ alignItems: 'center', flexWrap: 'wrap', cursor: 'pointer' }}
+                sx={{ alignItems: 'center', cursor: 'pointer' }}
                 onClick={() => setExpanded((prev) => !prev)}
               >
                 <MemberBadge member={chooser} />
-                <Typography sx={{ fontWeight: 500 }}>{title}</Typography>
+                <Typography sx={{ fontWeight: 500, minWidth: 0, overflowWrap: 'anywhere' }}>{title}</Typography>
                 <CountryFlags codes={movie.originCountry} />
                 <ImdbLink imdbId={movie.imdbId} />
                 <ExpandMoreIcon
@@ -398,6 +414,12 @@ function MovieItem({
                   sx={{ ml: 'auto', ...(expanded && { transform: 'rotate(180deg)' }), transition: 'transform 0.2s' }}
                 />
               </Stack>
+
+              <Collapse in={!expanded}>
+                <Typography variant="body2" color="text.secondary">
+                  {summary}
+                </Typography>
+              </Collapse>
 
               <Collapse in={expanded}>
                 <Stack spacing={1.25} sx={{ maxWidth: 500, mt: 1 }}>
@@ -411,7 +433,7 @@ function MovieItem({
                     <Box component="span" sx={{ fontWeight: 700 }}>
                       IMDb rating:
                     </Box>{' '}
-                    {ratingLabel(movie) ?? '—'}
+                    {imdbRating ?? '—'}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
                     <Box component="span" sx={{ fontWeight: 700 }}>

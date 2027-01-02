@@ -188,7 +188,7 @@ by ktlint. This section covers what ktlint can't check.
 
 - An event with a date. Optional `assigned_member` (whose round-robin slot it is). Null for a shared or merged meeting.
 - Owns movie picks and episode assignments.
-- Can be merged (picks move, the empty meeting is deleted), swapped (assigned members trade), postponed (the date
+- Can be merged (movies and episodes move, the empty meeting is deleted), swapped (assigned members trade), postponed (the date
   changes), or split.
 
 ### MediaItem
@@ -337,8 +337,8 @@ by ktlint. This section covers what ktlint can't check.
   section is a CSS grid of poster cards (`repeat(auto-fill, minmax(150px, 1fr))`), not a board of columns.
 - **Notes**: entries have no free-text field.
 - **Add form**: one form inside the viewer's own section, with a Movie/Series toggle that picks the search autocomplete.
-- **Target-meeting picker** (for scheduling a Watchlist movie): an `Autocomplete` ordered by `orderMeetingsByProximity`
-  (`frontend/src/utils/meetings.ts`), anchored to today, since the Watchlist page has no current meeting.
+- **Target-meeting picker** (for scheduling a Watchlist movie): `MoveToMeetingDialog`, a `MonthCalendar` opened on the
+  current month, where only days with a meeting can be picked.
 
 ### RatingScale
 
@@ -458,8 +458,13 @@ by ktlint. This section covers what ktlint can't check.
     drag.
   - Movies sort by the chooser's rotation order, then alphabetically. Episodes keep season and episode order.
   - Drag and drop moves a movie or episode to another meeting's block.
-- **Meeting detail**: Swap and Merge pick their target from an `Autocomplete` (`orderMeetingsByProximity`, which puts the
-  four nearest by date first). Empty sections are hidden. Previous and next buttons flank the heading.
+- **Meeting detail**: the date is the heading, between links to the previous and next meetings, which show only their dates
+  (without the year on phones). "All meetings" goes back to the club. Empty sections are hidden. Only a meeting without
+  picks can be deleted.
+  - Move, swap, and merge share one `MonthCalendar` (`RescheduleDialog`), opened on the meeting's own date. Move to a free
+    day changes the date. Move to a day with another meeting merges this one into it, and the page follows. A day with
+    another meeting also enables Swap (unless both have the same turn) and "Merge from", which brings its picks here and
+    deletes it.
 - **Calendar tab** (`/clubs/{clubId}/calendar`): a poster-first view. It shares the year tabs and toggles with the Meetings
   table. Cards are grouped by month, one card per pick. Episodes use their series' poster.
   - Rows balance across the width (`balancedColumns`, measured with a `ResizeObserver`). For example, 7 cards at 4 per

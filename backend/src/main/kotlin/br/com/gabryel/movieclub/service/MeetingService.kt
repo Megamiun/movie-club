@@ -201,8 +201,16 @@ class MeetingService(
         if (into.clubId != from.clubId)
             throw BadRequestException("Meetings must belong to the same club")
 
-        movieRepository.listByMeeting(from.id).forEach {
-            movieRepository.updateMeeting(it.id, into.id)
+        val movies = movieRepository.listByMeeting(from.id)
+        val alreadyPicked = movieRepository.listByMeeting(into.id).map { it.globalMovieId }.toSet()
+        val duplicate = movies.find { it.globalMovieId in alreadyPicked }
+        if (duplicate != null)
+            throw ConflictException("Both meetings have ${duplicate.originalTitle}. Remove it from one of them first")
+
+        movies.forEach { movieRepository.updateMeeting(it.id, into.id) }
+        episodeRepository.listByMeeting(from.id).forEach {
+            episodeRepository.assignToMeeting(it.id, into.id)
+            episodeRepository.unassignFromMeeting(it.id, from.id)
         }
         meetingRepository.delete(from.id)
         return meetingRepository.updateAssignedMember(into.id)
@@ -213,6 +221,8 @@ class MeetingService(
 
         if (movieRepository.listByMeeting(meeting.id).isNotEmpty())
             throw ConflictException("Meeting still has movies")
+        if (episodeRepository.listByMeeting(meeting.id).isNotEmpty())
+            throw ConflictException("Meeting still has episodes")
 
         meetingRepository.delete(meeting.id)
     }

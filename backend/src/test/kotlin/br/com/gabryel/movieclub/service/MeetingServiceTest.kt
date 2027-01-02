@@ -21,6 +21,7 @@ import br.com.gabryel.movieclub.exception.NotFoundException
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -260,14 +261,19 @@ class MeetingServiceTest {
     }
 
     @Test
-    fun `mergeMeetings moves movies, nulls assignment, and deletes the source meeting`() {
+    fun `mergeMeetings moves movies and episodes, nulls assignment, and deletes the source meeting`() {
         val into = meeting(assignedMemberId = memberId)
         val from = meeting()
         val movie = movie(meetingId = from.id)
+        val episode = EpisodeRow(Uuid.random(), Uuid.random(), 1)
         every { meetingRepository.findById(into.id) } returns into
         every { meetingRepository.findById(from.id) } returns from
         every { clubService.requireMembership(any(), any()) } returns membership()
         every { movieRepository.listByMeeting(from.id) } returns listOf(movie)
+        every { movieRepository.listByMeeting(into.id) } returns listOf(movie(meetingId = into.id))
+        every { episodeRepository.listByMeeting(from.id) } returns listOf(episode)
+        every { episodeRepository.assignToMeeting(episode.id, into.id) } returns Unit
+        every { episodeRepository.unassignFromMeeting(episode.id, from.id) } returns Unit
         every { movieRepository.updateMeeting(movie.id, into.id) } returns movie.copy(meetingId = into.id)
         every { meetingRepository.delete(from.id) } returns Unit
         every { meetingRepository.updateAssignedMember(into.id) } returns into.copy(assignedMemberId = null)
@@ -276,7 +282,40 @@ class MeetingServiceTest {
 
         assertEquals(null, result.assignedMemberId)
         verify { movieRepository.updateMeeting(movie.id, into.id) }
-        verify { meetingRepository.delete(from.id) }
+        verifyOrder {
+            episodeRepository.assignToMeeting(episode.id, into.id)
+            episodeRepository.unassignFromMeeting(episode.id, from.id)
+            meetingRepository.delete(from.id)
+        }
+    }
+
+    @Test
+    fun `mergeMeetings changes nothing when both meetings have the same movie`() {
+        val into = meeting()
+        val from = meeting()
+        val picked = movie(meetingId = into.id)
+        every { meetingRepository.findById(into.id) } returns into
+        every { meetingRepository.findById(from.id) } returns from
+        every { clubService.requireMembership(any(), any()) } returns membership()
+        every { movieRepository.listByMeeting(into.id) } returns listOf(picked)
+        every { movieRepository.listByMeeting(from.id) } returns
+            listOf(movie(meetingId = from.id), movie(meetingId = from.id, globalMovieId = picked.globalMovieId))
+
+        assertFailsWith<ConflictException> { meetingService.mergeMeetings(into.id, from.id, memberId) }
+        verify(exactly = 0) { movieRepository.updateMeeting(any(), any()) }
+        verify(exactly = 0) { meetingRepository.delete(any()) }
+    }
+
+    @Test
+    fun `deleteMeeting throws ConflictException when episodes remain`() {
+        val meetingRow = meeting()
+        every { meetingRepository.findById(meetingRow.id) } returns meetingRow
+        every { clubService.requireMembership(any(), any()) } returns membership()
+        every { movieRepository.listByMeeting(meetingRow.id) } returns emptyList()
+        every { episodeRepository.listByMeeting(meetingRow.id) } returns listOf(EpisodeRow(Uuid.random(), Uuid.random(), 1))
+
+        assertFailsWith<ConflictException> { meetingService.deleteMeeting(meetingRow.id, memberId) }
+        verify(exactly = 0) { meetingRepository.delete(any()) }
     }
 
     @Test
@@ -296,6 +335,7 @@ class MeetingServiceTest {
         every { meetingRepository.findById(meetingRow.id) } returns meetingRow
         every { clubService.requireMembership(any(), any()) } returns membership()
         every { movieRepository.listByMeeting(meetingRow.id) } returns emptyList()
+        every { episodeRepository.listByMeeting(meetingRow.id) } returns emptyList()
         every { meetingRepository.delete(meetingRow.id) } returns Unit
 
         meetingService.deleteMeeting(meetingRow.id, memberId)

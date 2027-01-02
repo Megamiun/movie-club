@@ -7,25 +7,6 @@ export function pickDefaultYear(availableYears: number[], currentYear: number): 
   return future.length > 0 ? future[0] : Math.max(...availableYears)
 }
 
-/** Orders meetings for a picker: the 4 closest to [referenceDate] (either direction) first, then the rest
- * chronologically. */
-export function orderMeetingsByProximity<T extends { id: string; date: string }>(
-  meetings: T[],
-  referenceDate: string,
-  excludeId?: string,
-): T[] {
-  const others = excludeId ? meetings.filter((m) => m.id !== excludeId) : meetings
-  const referenceTime = new Date(referenceDate).getTime()
-  const byDistance = [...others].sort(
-    (a, b) =>
-      Math.abs(new Date(a.date).getTime() - referenceTime) - Math.abs(new Date(b.date).getTime() - referenceTime),
-  )
-  const closest = byDistance.slice(0, 4)
-  const closestIds = new Set(closest.map((m) => m.id))
-  const rest = others.filter((m) => !closestIds.has(m.id)).sort((a, b) => a.date.localeCompare(b.date))
-  return [...closest, ...rest]
-}
-
 /** Groups meetings into calendar months (`YYYY-MM`), preserving input order within each month. */
 export function groupMeetingsByMonth<T extends { date: string }>(meetings: T[]): { month: string; meetings: T[] }[] {
   const order: string[] = []
