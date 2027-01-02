@@ -48,7 +48,7 @@ import { useSeasonNumbers } from '../hooks/useSeasonNumbers'
 import type { ClubOutletContext } from '../layout/ClubOutletContext'
 import { visibleRatingMembers } from '../utils/members'
 import type { MeetingDropData, MeetingTypeFilters, PickDragData } from './meetingsTable/shared'
-import { patchPickReview } from './meetingsTable/shared'
+import { patchEpisodeReview, patchPickReview, type EpisodeReviewPatch } from './meetingsTable/shared'
 import { RatingDisplaySettingsButton } from './meetingsTable/RatingDisplaySettingsButton'
 import { MeetingRows } from './meetingsTable/MeetingRows'
 
@@ -129,32 +129,8 @@ export function MeetingsPage() {
     [updateMeetings],
   )
 
-  const patchEpisodeReview = useCallback(
-    (
-      meetingId: string,
-      episodeId: string,
-      memberId: string,
-      quality: string | null | undefined,
-      sentiment: string | null | undefined,
-      onlyIfCurrent?: { quality?: string | null; sentiment?: string | null },
-    ) => {
-      updateMeetings((prev) =>
-        patchPickReview(prev, meetingId, memberId, quality, sentiment, onlyIfCurrent, {
-          getPicks: (m) => m.episodes,
-          withPicks: (m, episodes) => ({ ...m, episodes }),
-          matchPick: (p) => p.episode.id === episodeId,
-          getReviews: (p) => p.reviews,
-          withReviews: (p, reviews) => ({ ...p, reviews }),
-          createIfMissing: () => ({
-            episodeId,
-            memberId,
-            qualityOptionId: null,
-            sentimentOptionId: null,
-            comment: null,
-          }),
-        }),
-      )
-    },
+  const handleEpisodeRate = useCallback(
+    (...args: EpisodeReviewPatch) => updateMeetings((prev) => patchEpisodeReview(prev, ...args)),
     [updateMeetings],
   )
 
@@ -345,7 +321,7 @@ export function MeetingsPage() {
                         typeFilters={typeFilters}
                         isHovered={hoveredMeetingId === meeting.id}
                         onMovieRate={patchMovieReview}
-                        onEpisodeRate={patchEpisodeReview}
+                        onEpisodeRate={handleEpisodeRate}
                         registerRow={registerRow}
                       />
                     ))}

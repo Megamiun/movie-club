@@ -180,8 +180,8 @@ class MovieService(
 
     fun listMovies(meetingId: Uuid, viewerMemberId: Uuid?): List<MovieRow> {
         val meeting = meetingRepository.findById(meetingId) ?: throw NotFoundException("Meeting not found")
-        clubService.readScope(meeting.clubId, viewerMemberId)
-        return movieRepository.listByMeeting(meetingId)
+        val scope = clubService.readScope(meeting.clubId, viewerMemberId)
+        return movieRepository.listByMeeting(meetingId).map { it.visibleTo(scope) }
     }
 
     fun getMovie(movieId: Uuid, actingMemberId: Uuid): MovieRow = requireMovieAccess(movieId, actingMemberId)
@@ -204,9 +204,10 @@ class MovieService(
         return movieRepository.updateDisplayTitle(movieId, customTitle, preference, languageCode)
     }
 
+    /** A blank link clears it. */
     fun updateWatchLink(movieId: Uuid, actingMemberId: Uuid, watchLink: String? = null): MovieRow {
         requireMovieAccess(movieId, actingMemberId)
-        return movieRepository.updateWatchLink(movieId, watchLink)
+        return movieRepository.updateWatchLink(movieId, watchLink?.ifBlank { null })
     }
 
     /** Moves the same pick row to another meeting in the club, keeping its id and reviews. */

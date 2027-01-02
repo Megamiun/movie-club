@@ -29,6 +29,7 @@ import { MovieSection } from './meeting/MovieSection'
 import { EpisodeSection } from './meeting/EpisodeSection'
 import { MeetingNavigation } from './meeting/MeetingNavigation'
 import { RescheduleDialog } from './meeting/RescheduleDialog'
+import { patchEpisodeReview } from './meetingsTable/shared'
 
 export function MeetingDetailPage() {
   const { member: viewer } = useAuth()
@@ -40,6 +41,7 @@ export function MeetingDetailPage() {
     error,
     reload,
     silentReload,
+    setData: setMeeting,
   } = useAsync(() => meetingsApi.get(meetingId!), [meetingId])
   const { data: club, silentReload: silentReloadClub } = useAsync(
     () => (meeting ? clubsApi.get(meeting.clubId) : Promise.resolve(null)),
@@ -215,8 +217,12 @@ export function MeetingDetailPage() {
               meetingId={meeting.id}
               clubId={meeting.clubId}
               scales={scales ?? []}
+              members={club?.members ?? []}
               languagePrefs={languagePrefs}
               picks={meeting.episodes}
+              onRate={(...args) =>
+                setMeeting((prev) => prev && (patchEpisodeReview([prev], prev.id, ...args)?.[0] ?? prev))
+              }
               onPicksChange={silentReload}
               showAddForm={addChoice === 'series'}
               onCloseAddForm={() => setAddChoice(null)}

@@ -76,16 +76,14 @@ class ExposedEpisodeRepository : EpisodeRepository {
             .map(::toRow)
     }
 
-    // Ordered by air date (not season/episode number) so a meeting mixing episodes from different series reads
-    // in actual air order, same as ExposedMovieRepository.listByMeeting. A never-refreshed episode (airDate
-    // null) falls through to the season/episode-number tiebreak via Postgres' default ASC NULLS LAST.
+    // One series at a time, each in season and episode order. Air dates can disagree with the numbering.
     override fun listByMeeting(meetingId: Uuid): List<EpisodeRow> = transaction {
         (MeetingEpisodes innerJoin Episodes)
             .leftJoin(Seasons)
             .leftJoin(People)
             .selectAll()
             .where { MeetingEpisodes.meetingId eq meetingId }
-            .orderBy(Episodes.airDate to ASC)
+            .orderBy(Seasons.seriesId to ASC)
             .orderBy(Seasons.number to ASC)
             .orderBy(Episodes.number to ASC)
             .map(::toRow)
@@ -101,7 +99,7 @@ class ExposedEpisodeRepository : EpisodeRepository {
                 .leftJoin(People)
                 .selectAll()
                 .where { MeetingEpisodes.meetingId inList meetingIds }
-                .orderBy(Episodes.airDate to ASC)
+                .orderBy(Seasons.seriesId to ASC)
                 .orderBy(Seasons.number to ASC)
                 .orderBy(Episodes.number to ASC)
                 .groupBy({ it[MeetingEpisodes.meetingId].value }, ::toRow)

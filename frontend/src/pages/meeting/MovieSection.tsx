@@ -32,6 +32,7 @@ import type { ClubMember, Movie, RatingScale, TmdbSearchResult } from '../../api
 import { AsyncState } from '../../components/AsyncState'
 import { CountryFlags } from '../../components/CountryFlags'
 import { ImdbLink } from '../../components/ImdbLink'
+import { InlineRatingEditor } from '../../components/InlineRatingEditor'
 import { MemberAutocomplete } from '../../components/MemberAutocomplete'
 import { MemberBadge } from '../../components/MemberBadge'
 import { ReviewsList } from '../../components/ReviewsList'
@@ -45,10 +46,12 @@ import { formatDuration } from '../../utils/duration'
 import { visibleRatingMembers } from '../../utils/members'
 import { ratingLabel } from '../../utils/rating'
 import { needsTranslations, resolveTitle, type LanguagePreferences } from '../../utils/title'
+import { ImdbScore } from './ImdbScore'
+import { WatchLink } from './WatchLink'
 
 const COLLAPSED_POSTER_WIDTH = 64
 const EXPANDED_POSTER_WIDTH = 350
-// Below this the poster+info row stacks instead of squeezing (see MovieItem's measured-width check).
+// Below this next to the full-size poster, the poster shrinks instead of squeezing the info.
 const MIN_INFO_WIDTH = 220
 const ROW_GAP_PX = 16 // matches the row Stack's spacing={2}
 
@@ -205,9 +208,11 @@ function MovieItem({
     setWasDefaultExpanded(defaultExpanded)
     if (defaultExpanded) setExpanded(true)
   }
-  // Measures the actual row width rather than guessing from viewport size, so it stacks whenever the info
-  // column would end up narrower than MIN_INFO_WIDTH regardless of why the row is narrow.
   const [rowRef, rowWidth] = useContainerWidth<HTMLDivElement>()
+
+  const fitsFullPoster = rowWidth === 0 || rowWidth >= EXPANDED_POSTER_WIDTH + MIN_INFO_WIDTH + ROW_GAP_PX
+  const expandedPosterWidth = fitsFullPoster ? EXPANDED_POSTER_WIDTH : Math.max(104, Math.round(rowWidth / 3))
+  const posterWidth = expanded ? expandedPosterWidth : COLLAPSED_POSTER_WIDTH
 
   const [titleMode, setTitleMode] = useState<TitleMode>(() => titleModeFor(movie))
   const [customTitle, setCustomTitle] = useState(movie.customTitle ?? '')
@@ -225,15 +230,17 @@ function MovieItem({
   )
   const title = resolveTitle({ ...movie, translations }, languagePrefs)
   const imdbRating = ratingLabel(movie)
-  const summary = [
-    movie.year,
-    movie.runtimeMinutes ? formatDuration(movie.runtimeMinutes) : null,
-    imdbRating && `IMDb ${imdbRating}`,
-  ]
+  const summary = [movie.year, movie.runtimeMinutes ? formatDuration(movie.runtimeMinutes) : null]
     .filter(Boolean)
     .join(' · ')
   const chooser = members.find((m) => m.memberId === movie.chosenById)
   const myReview = reviews?.find((r) => r.memberId === viewer?.id)
+  const ratingMembers = visibleRatingMembers(members, viewer !== null)
+
+  const handleOpenWatchLinkDialog = () => {
+    setWatchLink(movie.watchLink ?? '')
+    setWatchLinkDialogOpen(true)
+  }
 
   const handleOpenTitleDialog = () => {
     setTitleMode(titleModeFor(movie))
@@ -263,7 +270,7 @@ function MovieItem({
   const handleSaveWatchLink = async () => {
     setError(null)
     try {
-      await moviesApi.update(movie.id, { watchLink: watchLink || undefined })
+      await moviesApi.update(movie.id, { watchLink: watchLink.trim() })
       onChange()
       setWatchLinkDialogOpen(false)
     } catch (err) {
@@ -340,7 +347,7 @@ function MovieItem({
             <IconButton size="small" onClick={handleOpenTitleDialog} title="Title">
               <TranslateIcon fontSize="small" />
             </IconButton>
-            <IconButton size="small" onClick={() => setWatchLinkDialogOpen(true)} title="Edit watch link">
+            <IconButton size="small" onClick={handleOpenWatchLinkDialog} title="Edit watch link">
               <LinkIcon fontSize="small" />
             </IconButton>
             <IconButton size="small" onClick={handleRefresh} disabled={!movie.mediaItemId} title="Refresh metadata">
@@ -356,128 +363,149 @@ function MovieItem({
         )}
       </Collapse>
 
-      {(() => {
-        // When expanded poster + info column + gap don't fit the measured row width, the info moves below the
-        // poster instead of squeezing beside it. rowWidth starts at 0 before the first ResizeObserver tick, so
-        // the check is skipped (not falsely triggered) until then.
-        const wontFit = expanded && rowWidth > 0 && rowWidth < EXPANDED_POSTER_WIDTH + MIN_INFO_WIDTH + ROW_GAP_PX
-        const posterWidth = expanded ? (wontFit ? '100%' : EXPANDED_POSTER_WIDTH) : COLLAPSED_POSTER_WIDTH
-        return (
-          <Stack ref={rowRef} direction={wontFit ? 'column' : 'row'} spacing={2}>
-            {/* One poster element total -- width just grows on expand, no separate image for the expanded state. */}
-            <Stack spacing={0.5} sx={{ alignItems: 'center', flexShrink: 0, width: wontFit ? '100%' : 'auto' }}>
-              {movie.posterUrl ? (
-                <Box
-                  component="img"
-                  src={movie.posterUrl}
-                  alt=""
-                  onClick={() => setExpanded((prev) => !prev)}
-                  sx={{
-                    width: posterWidth,
-                    aspectRatio: '2 / 3',
-                    objectFit: 'cover',
-                    borderRadius: 1,
-                    cursor: 'pointer',
-                    transition: 'width 0.2s ease-in-out',
-                  }}
-                />
-              ) : (
-                <Box
-                  onClick={() => setExpanded((prev) => !prev)}
-                  sx={{
-                    width: posterWidth,
-                    aspectRatio: '2 / 3',
-                    borderRadius: 1,
-                    bgcolor: 'action.hover',
-                    cursor: 'pointer',
-                    transition: 'width 0.2s ease-in-out',
-                  }}
-                />
-              )}
-            </Stack>
+      <Stack ref={rowRef} direction="row" spacing={2}>
+        {/* One poster element total -- width just grows on expand, no separate image for the expanded state. */}
+        <Stack spacing={0.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
+          {movie.posterUrl ? (
+            <Box
+              component="img"
+              src={movie.posterUrl}
+              alt=""
+              onClick={() => setExpanded((prev) => !prev)}
+              sx={{
+                width: posterWidth,
+                aspectRatio: '2 / 3',
+                objectFit: 'cover',
+                borderRadius: 1,
+                cursor: 'pointer',
+                transition: 'width 0.2s ease-in-out',
+              }}
+            />
+          ) : (
+            <Box
+              onClick={() => setExpanded((prev) => !prev)}
+              sx={{
+                width: posterWidth,
+                aspectRatio: '2 / 3',
+                borderRadius: 1,
+                bgcolor: 'action.hover',
+                cursor: 'pointer',
+                transition: 'width 0.2s ease-in-out',
+              }}
+            />
+          )}
+        </Stack>
 
-            <Stack spacing={0.5} sx={{ flexGrow: 1, minWidth: 0 }}>
-              <Stack
-                direction="row"
-                useFlexGap
-                spacing={1}
-                sx={{ alignItems: 'center', cursor: 'pointer' }}
-                onClick={() => setExpanded((prev) => !prev)}
-              >
-                <MemberBadge member={chooser} />
-                <Typography sx={{ fontWeight: 500, minWidth: 0, overflowWrap: 'anywhere' }}>{title}</Typography>
-                <CountryFlags codes={movie.originCountry} />
-                <ImdbLink imdbId={movie.imdbId} />
-                <ExpandMoreIcon
-                  fontSize="small"
-                  color="action"
-                  sx={{ ml: 'auto', ...(expanded && { transform: 'rotate(180deg)' }), transition: 'transform 0.2s' }}
-                />
-              </Stack>
-
-              <Collapse in={!expanded}>
-                <Typography variant="body2" color="text.secondary">
-                  {summary}
-                </Typography>
-              </Collapse>
-
-              <Collapse in={expanded}>
-                <Stack spacing={1.25} sx={{ maxWidth: 500, mt: 1 }}>
-                  <Typography variant="body2" color="text.secondary">
-                    <Box component="span" sx={{ fontWeight: 700 }}>
-                      Year:
-                    </Box>{' '}
-                    {movie.year ?? '—'}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    <Box component="span" sx={{ fontWeight: 700 }}>
-                      IMDb rating:
-                    </Box>{' '}
-                    {imdbRating ?? '—'}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    <Box component="span" sx={{ fontWeight: 700 }}>
-                      Director:
-                    </Box>{' '}
-                    {movie.director ? (
-                      movie.directorImdbId ? (
-                        <ImdbLink imdbId={movie.directorImdbId} kind="name" variant="text">
-                          {movie.director}
-                        </ImdbLink>
-                      ) : (
-                        movie.director
-                      )
-                    ) : (
-                      '—'
-                    )}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    <Box component="span" sx={{ fontWeight: 700 }}>
-                      Runtime:
-                    </Box>{' '}
-                    {movie.runtimeMinutes ? formatDuration(movie.runtimeMinutes) : '—'}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    <Box component="span" sx={{ fontWeight: 700 }}>
-                      Genre:
-                    </Box>{' '}
-                    {movie.genre && movie.genre.length > 0 ? movie.genre.join(', ') : '—'}
-                  </Typography>
-                  <ReviewsList
-                    reviews={reviews ?? []}
-                    scales={scales}
-                    members={visibleRatingMembers(members, viewer !== null)}
-                    viewerMemberId={viewer?.id}
-                    onSaveQuality={handleSaveQuality}
-                    onSaveSentiment={handleSaveSentiment}
-                    onSaveComment={handleSaveComment}
-                  />
-                </Stack>
-              </Collapse>
-            </Stack>
+        <Stack spacing={0.5} sx={{ flexGrow: 1, minWidth: 0 }}>
+          <Stack
+            direction="row"
+            useFlexGap
+            spacing={1}
+            sx={{ alignItems: 'center', cursor: 'pointer' }}
+            onClick={() => setExpanded((prev) => !prev)}
+          >
+            <MemberBadge member={chooser} />
+            <Typography sx={{ fontWeight: 500, minWidth: 0, overflowWrap: 'anywhere' }}>{title}</Typography>
+            <CountryFlags codes={movie.originCountry} />
+            <ExpandMoreIcon
+              fontSize="small"
+              color="action"
+              sx={{ ml: 'auto', ...(expanded && { transform: 'rotate(180deg)' }), transition: 'transform 0.2s' }}
+            />
           </Stack>
-        )
-      })()}
+
+          <Collapse in={!expanded}>
+            <Typography variant="body2" color="text.secondary">
+              {summary && `${summary} · `}
+              <ImdbScore imdbId={movie.imdbId} rating={imdbRating} />
+            </Typography>
+            <Stack direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: 'wrap', mt: 1 }}>
+              {ratingMembers.map((m) => {
+                const review = reviews?.find((r) => r.memberId === m.memberId)
+                return (
+                  <Stack key={m.memberId} direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
+                    <MemberBadge member={m} />
+                    <InlineRatingEditor
+                      scales={scales}
+                      memberName={m.name}
+                      memberColor={m.color}
+                      qualityOptionId={review?.qualityOptionId ?? null}
+                      sentimentOptionId={review?.sentimentOptionId ?? null}
+                      editable={viewer !== null}
+                      commentEditable={m.memberId === viewer?.id}
+                      onSaveQuality={(optionId) => handleSaveQuality(m.memberId, optionId)}
+                      onSaveSentiment={(optionId) => handleSaveSentiment(m.memberId, optionId)}
+                      initialComment={review?.comment}
+                      onSaveComment={handleSaveComment}
+                      align="left"
+                    />
+                  </Stack>
+                )
+              })}
+            </Stack>
+          </Collapse>
+
+          {viewer && movie.watchLink?.trim() && (
+            <Box sx={{ pt: 0.5 }}>
+              <WatchLink value={movie.watchLink} />
+            </Box>
+          )}
+
+          <Collapse in={expanded}>
+            <Stack spacing={1.25} sx={{ maxWidth: 500, mt: 1 }}>
+              <Typography variant="body2" color="text.secondary">
+                <Box component="span" sx={{ fontWeight: 700 }}>
+                  Year:
+                </Box>{' '}
+                {movie.year ?? '—'}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                <Box component="span" sx={{ fontWeight: 700 }}>
+                  IMDb rating:
+                </Box>{' '}
+                <ImdbScore imdbId={movie.imdbId} rating={imdbRating} />
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                <Box component="span" sx={{ fontWeight: 700 }}>
+                  Director:
+                </Box>{' '}
+                {movie.director ? (
+                  movie.directorImdbId ? (
+                    <ImdbLink imdbId={movie.directorImdbId} kind="name" variant="text">
+                      {movie.director}
+                    </ImdbLink>
+                  ) : (
+                    movie.director
+                  )
+                ) : (
+                  '—'
+                )}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                <Box component="span" sx={{ fontWeight: 700 }}>
+                  Runtime:
+                </Box>{' '}
+                {movie.runtimeMinutes ? formatDuration(movie.runtimeMinutes) : '—'}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                <Box component="span" sx={{ fontWeight: 700 }}>
+                  Genre:
+                </Box>{' '}
+                {movie.genre && movie.genre.length > 0 ? movie.genre.join(', ') : '—'}
+              </Typography>
+              <ReviewsList
+                reviews={reviews ?? []}
+                scales={scales}
+                members={ratingMembers}
+                viewerMemberId={viewer?.id}
+                onSaveQuality={handleSaveQuality}
+                onSaveSentiment={handleSaveSentiment}
+                onSaveComment={handleSaveComment}
+              />
+            </Stack>
+          </Collapse>
+        </Stack>
+      </Stack>
 
       <Dialog open={titleDialogOpen} onClose={() => setTitleDialogOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle>Title</DialogTitle>

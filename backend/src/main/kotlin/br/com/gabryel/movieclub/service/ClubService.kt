@@ -15,6 +15,7 @@ import br.com.gabryel.movieclub.db.repositories.SeasonRepository
 import br.com.gabryel.movieclub.db.repositories.SeriesRepository
 import br.com.gabryel.movieclub.db.repositories.dto.ClubMembershipRow
 import br.com.gabryel.movieclub.db.repositories.dto.ClubRow
+import br.com.gabryel.movieclub.db.repositories.dto.MovieRow
 import br.com.gabryel.movieclub.db.repositories.dto.RatingOptionRow
 import br.com.gabryel.movieclub.db.repositories.dto.RegisteredMember
 import br.com.gabryel.movieclub.exception.BadRequestException
@@ -74,6 +75,8 @@ class ReadScope(val viewerMemberId: Uuid?, memberships: Lazy<List<ClubMembership
         memberships.value.sortedBy { it.rotationOrder }.map { it.memberId }.filter { canSeeRatingsOf(it) }
     }
 
+    val canSeeWatchLinks: Boolean get() = !isAnonymous
+
     fun canSeeReviewsOf(memberId: Uuid): Boolean = !isAnonymous || membershipById[memberId]?.reviewsPublic == true
 
     /** A rating counts only if its member is in the club and has opted in, as with [canSeeReviewsOf]. */
@@ -81,6 +84,9 @@ class ReadScope(val viewerMemberId: Uuid?, memberships: Lazy<List<ClubMembership
 
     fun canSeeWatchlistOf(memberId: Uuid): Boolean = !isAnonymous || membershipById[memberId]?.watchlistPublic == true
 }
+
+/** Watch links can point to private files, so only members get them. */
+fun MovieRow.visibleTo(scope: ReadScope): MovieRow = if (scope.canSeeWatchLinks) this else copy(watchLink = null)
 
 class ClubService(
     private val clubRepository: ClubRepository,

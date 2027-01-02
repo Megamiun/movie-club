@@ -248,7 +248,9 @@ by ktlint. This section covers what ktlint can't check.
   5. Otherwise use the original.
 
   `ENGLISH` is not a preference. `LANGUAGE` with `display_language_code` covers it.
-- **Where to watch**: `watch_link` is per pick, not global.
+- **Where to watch**: `watch_link` is per pick, not global. It is free text: a web page, a magnet link, or a service's name.
+  Only members get it: `ReadScope.canSeeWatchLinks` blanks it for anonymous viewers, because a link can point to a private
+  file. Saving a blank one clears it.
 - **Ratings**: each member can give one quality and one sentiment rating, both optional, plus a comment. Reviews are keyed
   to the global movie (`member_movie_reviews.movie_id`, V34), so every pick of a movie, across meetings and clubs, shares
   one review per member. A rewatch updates that review. `PUT /movies/{id}/review` writes quality, sentiment, and comment
@@ -456,11 +458,15 @@ by ktlint. This section covers what ktlint can't check.
     target.
   - A pick's title links to `/meetings/{id}`. A separate icon links to IMDB. Both stop propagation so they don't start a
     drag.
-  - Movies sort by the chooser's rotation order, then alphabetically. Episodes keep season and episode order.
+  - Movies sort by the chooser's rotation order, then alphabetically. Episodes come one series at a time, in season and
+    episode order, never by air date, which can disagree with the numbering.
   - Drag and drop moves a movie or episode to another meeting's block.
 - **Meeting detail**: the date is the heading, between links to the previous and next meetings, which show only their dates
   (without the year on phones). "All meetings" goes back to the club. Empty sections are hidden. Only a meeting without
   picks can be deleted.
+  - Episodes are grouped into one `SeriesBlock` per series, with everyone's ratings on each episode's line. They come from
+    the meeting itself, so ratings are patched into it with `patchEpisodeReview`, as on the Meetings page.
+  - A collapsed movie shows everyone's ratings. An expanded one shrinks its poster on narrow screens rather than stacking.
   - Move, swap, and merge share one `MonthCalendar` (`RescheduleDialog`), opened on the meeting's own date. Move to a free
     day changes the date. Move to a day with another meeting merges this one into it, and the page follows. A day with
     another meeting also enables Swap (unless both have the same turn) and "Merge from", which brings its picks here and

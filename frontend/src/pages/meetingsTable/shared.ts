@@ -72,7 +72,7 @@ function upsertReview<R extends { memberId: string; qualityOptionId: string | nu
   })
 }
 
-/** Shared shell for `patchMovieReview` and `patchEpisodeReview`. */
+/** Shared shell for patching a movie's or an episode's review. */
 export function patchPickReview<
   P,
   R extends { memberId: string; qualityOptionId: string | null; sentimentOptionId: string | null },
@@ -112,6 +112,35 @@ export function patchPickReview<
   const next = [...prev]
   next[meetingIndex] = accessors.withPicks(meeting, nextPicks)
   return next
+}
+
+export type EpisodeReviewPatch = [
+  meetingId: string,
+  episodeId: string,
+  memberId: string,
+  quality: string | null | undefined,
+  sentiment: string | null | undefined,
+  onlyIfCurrent?: { quality?: string | null; sentiment?: string | null },
+]
+
+export function patchEpisodeReview(
+  prev: MeetingWithPicks[] | null,
+  ...[meetingId, episodeId, memberId, quality, sentiment, onlyIfCurrent]: EpisodeReviewPatch
+): MeetingWithPicks[] | null {
+  return patchPickReview(prev, meetingId, memberId, quality, sentiment, onlyIfCurrent, {
+    getPicks: (m) => m.episodes,
+    withPicks: (m, episodes) => ({ ...m, episodes }),
+    matchPick: (p) => p.episode.id === episodeId,
+    getReviews: (p) => p.reviews,
+    withReviews: (p, reviews) => ({ ...p, reviews }),
+    createIfMissing: () => ({
+      episodeId,
+      memberId,
+      qualityOptionId: null,
+      sentimentOptionId: null,
+      comment: null,
+    }),
+  })
 }
 
 export function groupEpisodesBySeries(episodes: MeetingEpisodePick[]) {

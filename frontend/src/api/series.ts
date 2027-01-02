@@ -110,6 +110,4 @@ export const episodesApi = {
 
   getMyReview: (episodeId: string, clubId: string) =>
     api.get<EpisodeReview>(`/episodes/${episodeId}/review?clubId=${clubId}`),
-
-  listForMeeting: (meetingId: string) => api.get<Episode[]>(`/meetings/${meetingId}/episodes`),
 }

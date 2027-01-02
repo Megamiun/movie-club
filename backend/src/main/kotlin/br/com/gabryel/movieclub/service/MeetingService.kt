@@ -50,7 +50,12 @@ data class MeetingWithPicks(
      * assigned member is hidden. Members get the meeting back unchanged. */
     fun visibleTo(scope: ReadScope): MeetingWithPicks = copy(
         assignedMemberId = if (scope.isAnonymous) null else assignedMemberId,
-        movies = movies.map { pick -> pick.copy(reviews = pick.reviews.filter { scope.canSeeReviewsOf(it.memberId) }) },
+        movies = movies.map { pick ->
+            pick.copy(
+                movie = pick.movie.visibleTo(scope),
+                reviews = pick.reviews.filter { scope.canSeeReviewsOf(it.memberId) },
+            )
+        },
         episodes = episodes.map { pick -> pick.copy(reviews = pick.reviews.filter { scope.canSeeReviewsOf(it.memberId) }) },
     )
 }

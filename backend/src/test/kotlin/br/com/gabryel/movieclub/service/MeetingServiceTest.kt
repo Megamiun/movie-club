@@ -128,11 +128,11 @@ class MeetingServiceTest {
     }
 
     @Test
-    fun `getMeeting hides an opted-out reviewer and the assigned member from an anonymous viewer`() {
+    fun `getMeeting hides an opted-out reviewer, the assigned member, and watch links from an anonymous viewer`() {
         val optedIn = Uuid.random()
         val optedOut = Uuid.random()
         val meetingRow = meeting(assignedMemberId = memberId)
-        val movieRow = movie(meetingId = meetingRow.id)
+        val movieRow = movie(meetingId = meetingRow.id).copy(watchLink = "https://example.com/file")
         val visibleReview = MovieReviewRow(movieRow.globalMovieId, optedIn)
         val hiddenReview = MovieReviewRow(movieRow.globalMovieId, optedOut)
         every { meetingRepository.findById(meetingRow.id) } returns meetingRow
@@ -156,6 +156,7 @@ class MeetingServiceTest {
 
         assertEquals(null, result.assignedMemberId)
         assertEquals(listOf(visibleReview), result.movies.single().reviews)
+        assertEquals(null, result.movies.single().movie.watchLink)
     }
 
     @Test

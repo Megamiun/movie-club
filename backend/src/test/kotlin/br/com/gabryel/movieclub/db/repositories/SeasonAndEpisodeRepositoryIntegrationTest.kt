@@ -184,27 +184,43 @@ class SeasonAndEpisodeRepositoryIntegrationTest {
     }
 
     @Test
-    fun `listByMeeting orders episodes by air date, not episode number`() {
+    fun `listByMeeting orders episodes by number, not air date`() {
         val season = seasonRepository.create(newSeries(), 1)
         val meeting = newMeeting()
         val episode1 = episodeRepository.create(season.id, 1, "First")
         val episode2 = episodeRepository.create(season.id, 2, "Second")
         val episode3 = episodeRepository.create(season.id, 3, "Third")
-        // Air dates deliberately out of episode-number order to catch a fallback-to-number ordering bug.
         episodeRepository.updateTmdbMetadata(episode1.id, TmdbEpisodeMetadata(airDate = LocalDate(2020, 3, 1)))
         episodeRepository.updateTmdbMetadata(episode2.id, TmdbEpisodeMetadata(airDate = LocalDate(2020, 1, 1)))
         episodeRepository.updateTmdbMetadata(episode3.id, TmdbEpisodeMetadata(airDate = LocalDate(2020, 2, 1)))
+        episodeRepository.assignToMeeting(episode3.id, meeting)
         episodeRepository.assignToMeeting(episode1.id, meeting)
         episodeRepository.assignToMeeting(episode2.id, meeting)
-        episodeRepository.assignToMeeting(episode3.id, meeting)
 
-        val result = episodeRepository.listByMeeting(meeting)
-
-        assertEquals(listOf(episode2.id, episode3.id, episode1.id), result.map { it.id })
+        val expected = listOf(episode1.id, episode2.id, episode3.id)
+        assertEquals(expected, episodeRepository.listByMeeting(meeting).map { it.id })
+        assertEquals(expected, episodeRepository.listByMeetings(listOf(meeting)).getValue(meeting).map { it.id })
     }
 
     @Test
-    fun `listByMeeting falls back to season and episode number when air date is missing`() {
+    fun `listByMeeting keeps each series together`() {
+        val seasonA = seasonRepository.create(newSeries(), 1)
+        val seasonB = seasonRepository.create(newSeries(), 1)
+        val meeting = newMeeting()
+        listOf(seasonA, seasonB).forEach { season ->
+            (1..2).forEach { number ->
+                episodeRepository.assignToMeeting(episodeRepository.create(season.id, number, "Episode").id, meeting)
+            }
+        }
+
+        val result = episodeRepository.listByMeeting(meeting)
+
+        assertEquals(listOf(1, 2, 1, 2), result.map { it.number })
+        assertEquals(2, result.take(2).map { it.seasonId }.count { it == result.first().seasonId })
+    }
+
+    @Test
+    fun `listByMeeting orders episodes without air dates by number`() {
         val season = seasonRepository.create(newSeries(), 1)
         val meeting = newMeeting()
         val episode2 = episodeRepository.create(season.id, 2, "Second")

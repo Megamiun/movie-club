@@ -521,6 +521,31 @@ class MovieServiceTest {
     }
 
     @Test
+    fun `listMovies gives watch links to members only`() {
+        val movie = movie().copy(watchLink = "https://example.com/file")
+        every { meetingRepository.findById(meetingId) } returns meeting()
+        every { movieRepository.listByMeeting(meetingId) } returns listOf(movie)
+        every { clubService.readScope(clubId, memberId) } returns ReadScope(memberId, lazyOf(listOf(membership())))
+        every { clubService.readScope(clubId, null) } returns ReadScope(null, lazyOf(listOf(membership())))
+
+        assertEquals(movie.watchLink, movieService.listMovies(meetingId, memberId).single().watchLink)
+        assertEquals(null, movieService.listMovies(meetingId, null).single().watchLink)
+    }
+
+    @Test
+    fun `updateWatchLink clears the link when it is blank`() {
+        val movie = movie()
+        every { movieRepository.findById(movie.id) } returns movie
+        every { meetingRepository.findById(meetingId) } returns meeting()
+        every { clubService.requireMembership(clubId, memberId) } returns membership()
+        every { movieRepository.updateWatchLink(movie.id, null) } returns movie
+
+        movieService.updateWatchLink(movie.id, memberId, " ")
+
+        verify { movieRepository.updateWatchLink(movie.id, null) }
+    }
+
+    @Test
     fun `updateDisplayTitle throws BadRequestException when CUSTOM has no title`() {
         val movieId = Uuid.random()
         every { movieRepository.findById(movieId) } returns movie(id = movieId)
