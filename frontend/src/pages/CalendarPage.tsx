@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 import { Link as RouterLink, useOutletContext } from 'react-router-dom'
 import { clubsApi } from '../api/clubs'
 import { meetingsApi } from '../api/meetings'
-import type { ClubMember, MeetingEpisodePick, MeetingMoviePick, MeetingWithPicks, RatingScale } from '../api/types'
+import type { ClubMember, MeetingMoviePick, MeetingWithPicks, RatingScale } from '../api/types'
 import { useAuth } from '../auth/useAuth'
 import { AsyncState } from '../components/AsyncState'
 import { CountryFlags } from '../components/CountryFlags'
@@ -24,6 +24,7 @@ import { visibleRatingMembers } from '../utils/members'
 import { generateMonthShareImage } from '../utils/monthShareImage'
 import { shareImage } from '../utils/shareImage'
 import { balancedColumns, chunkRows } from '../utils/posterGrid'
+import { groupEpisodesBySeries } from './meetingsTable/shared'
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' })
 
@@ -52,11 +53,19 @@ interface PosterCardInfo {
   date: string
   posterUrl: string | null
   countries: string[] | null
-  isEpisode: boolean
-  /** The viewer's own quality/sentiment emoji for this pick, used by the share image. */
-  emojis: string[]
+  /** How many episodes of a series the card stands for. Null for a movie. */
+  episodeCount: number | null
+  seriesId: string | null
+  /** Everyone's reviews, one per member and episode. */
+  reviews: CardReview[]
   /** Every visible member's rating for this pick, one emoji each. */
   ratings: RatingBadge[]
+}
+
+interface CardReview {
+  memberId: string
+  qualityOptionId: string | null
+  sentimentOptionId: string | null
 }
 
 interface RatingBadge {
@@ -118,9 +127,12 @@ export function CalendarPage() {
     setShareError(null)
     setSharingMonth(month)
     try {
-      const posters = cards
+      const posters = mergeSeriesCards(cards)
         .filter((card): card is PosterCardInfo & { posterUrl: string } => Boolean(card.posterUrl))
-        .map((card) => ({ url: card.posterUrl, emojis: card.emojis }))
+        .map((card) => ({
+          url: card.posterUrl,
+          emojis: emojisFor(averageReviews(card.reviews, scales ?? []), scales ?? [], member?.id),
+        }))
       const label = MONTH_FORMATTER.format(new Date(`${month}-01T00:00:00`))
       const blob = await generateMonthShareImage(posters, label)
       await shareImage(blob, `${club.name}-${month}`, `${club.name} — ${label}`)
@@ -181,13 +193,7 @@ export function CalendarPage() {
             <Box ref={gridRef} sx={{ opacity: switchingYear ? 0.4 : 1, transition: 'opacity 0.15s' }}>
               {months.map(({ month, meetings: monthMeetings }) => {
                 const cards = monthMeetings.flatMap((meeting) =>
-                  cardsFor(
-                    meeting,
-                    mediaFilters,
-                    scales ?? [],
-                    visibleRatingMembers(club.members, member !== null),
-                    member?.id,
-                  ),
+                  cardsFor(meeting, mediaFilters, scales ?? [], visibleRatingMembers(club.members, member !== null)),
                 )
                 if (cards.length === 0) return null
                 const columns = balancedColumns(cards.length, gridWidth, POSTER_GRID_COLUMN_GAP)
@@ -238,11 +244,7 @@ export function CalendarPage() {
 
 /** The viewer's own quality/sentiment emojis for one pick's reviews, quality first -- empty if unrated or the
  * rated option has no emoji configured. */
-function emojisFor(
-  reviews: { memberId: string; qualityOptionId: string | null; sentimentOptionId: string | null }[],
-  scales: RatingScale[],
-  memberId: string | undefined,
-): string[] {
+function emojisFor(reviews: CardReview[], scales: RatingScale[], memberId: string | undefined): string[] {
   if (!memberId) return []
   const review = reviews.find((r) => r.memberId === memberId)
   if (!review) return []
@@ -255,11 +257,7 @@ function emojisFor(
 
 /** One badge per rating option with an emoji that at least one visible member gave this pick: quality options first,
  * then sentiment, each counting its members. */
-function ratingsFor(
-  reviews: { memberId: string; qualityOptionId: string | null; sentimentOptionId: string | null }[],
-  scales: RatingScale[],
-  members: ClubMember[],
-): RatingBadge[] {
+function ratingsFor(reviews: CardReview[], scales: RatingScale[], members: ClubMember[]): RatingBadge[] {
   return (['QUALITY', 'SENTIMENT'] as const).flatMap((type) => {
     const scale = scales.find((s) => s.type === type)
     return [...(scale?.options ?? [])]
@@ -277,12 +275,49 @@ function ratingsFor(
   })
 }
 
+/** The option closest to the average of `optionIds` on the scale, ignoring unrated ones. */
+function averageOption(optionIds: (string | null)[], scale: RatingScale | undefined): string | null {
+  const options = [...(scale?.options ?? [])].sort((a, b) => a.position - b.position)
+  const ranks = optionIds.map((id) => options.findIndex((option) => option.id === id)).filter((rank) => rank >= 0)
+  if (ranks.length === 0) return null
+  return options[Math.round(ranks.reduce((sum, rank) => sum + rank, 0) / ranks.length)].id
+}
+
+/** One review per member, averaging what they gave each episode, so a card counts nobody twice. */
+function averageReviews(reviews: CardReview[], scales: RatingScale[]): CardReview[] {
+  const quality = scales.find((s) => s.type === 'QUALITY')
+  const sentiment = scales.find((s) => s.type === 'SENTIMENT')
+  return [...new Set(reviews.map((r) => r.memberId))].map((memberId) => {
+    const own = reviews.filter((r) => r.memberId === memberId)
+    return {
+      memberId,
+      qualityOptionId: averageOption(
+        own.map((r) => r.qualityOptionId),
+        quality,
+      ),
+      sentimentOptionId: averageOption(
+        own.map((r) => r.sentimentOptionId),
+        sentiment,
+      ),
+    }
+  })
+}
+
+/** The share image shows a series once a month, where its first card was. */
+function mergeSeriesCards(cards: PosterCardInfo[]): PosterCardInfo[] {
+  return cards.flatMap((card, index) => {
+    if (card.seriesId === null) return [card]
+    if (cards.findIndex((other) => other.seriesId === card.seriesId) !== index) return []
+    const reviews = cards.filter((other) => other.seriesId === card.seriesId).flatMap((other) => other.reviews)
+    return [{ ...card, reviews }]
+  })
+}
+
 function cardsFor(
   meeting: MeetingWithPicks,
   mediaFilters: MediaTypeFilters,
   scales: RatingScale[],
   visibleMembers: ClubMember[],
-  memberId: string | undefined,
 ): PosterCardInfo[] {
   const movieCards = mediaFilters.showMovies
     ? meeting.movies.map((pick: MeetingMoviePick) => ({
@@ -291,23 +326,26 @@ function cardsFor(
         date: meeting.date,
         posterUrl: pick.movie.posterUrl,
         countries: pick.movie.originCountry,
-        isEpisode: false,
-        emojis: emojisFor(pick.reviews, scales, memberId),
+        episodeCount: null,
+        seriesId: null,
+        reviews: pick.reviews,
         ratings: ratingsFor(pick.reviews, scales, visibleMembers),
       }))
     : []
 
   const episodeCards = mediaFilters.showEpisodes
-    ? meeting.episodes.map((pick: MeetingEpisodePick) => {
+    ? groupEpisodesBySeries(meeting.episodes).map(({ series, picks }) => {
+        const reviews = picks.flatMap((pick) => pick.reviews)
         return {
-          key: pick.episode.id,
+          key: `${meeting.id}-${series?.id}`,
           meetingId: meeting.id,
           date: meeting.date,
-          posterUrl: pick.series?.posterUrl ?? null,
-          countries: pick.series?.originCountry ?? null,
-          isEpisode: true,
-          emojis: emojisFor(pick.reviews, scales, memberId),
-          ratings: ratingsFor(pick.reviews, scales, visibleMembers),
+          posterUrl: series?.posterUrl ?? null,
+          countries: series?.originCountry ?? null,
+          episodeCount: picks.length,
+          seriesId: series?.id ?? null,
+          reviews,
+          ratings: ratingsFor(averageReviews(reviews, scales), scales, visibleMembers),
         }
       })
     : []
@@ -412,7 +450,24 @@ function PosterCard({ card, showRatings }: { card: PosterCardInfo; showRatings: 
               color: 'text.disabled',
             }}
           >
-            {card.isEpisode ? <LiveTvIcon /> : <MovieIcon />}
+            {card.episodeCount === null ? <MovieIcon /> : <LiveTvIcon />}
+          </Box>
+        )}
+        {card.episodeCount !== null && card.episodeCount > 1 && (
+          <Box
+            sx={{
+              position: 'absolute',
+              left: 6,
+              top: 6,
+              px: 0.75,
+              borderRadius: 1,
+              bgcolor: 'rgba(10, 10, 10, 0.85)',
+              color: 'common.white',
+              fontSize: 12,
+              lineHeight: '20px',
+            }}
+          >
+            {card.episodeCount} episodes
           </Box>
         )}
         {qualityRatings.map((rating, index) => renderRatingBadge(rating, BADGE_SPACING / 2 + index * BADGE_SPACING))}

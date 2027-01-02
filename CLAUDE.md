@@ -475,12 +475,14 @@ by ktlint. This section covers what ktlint can't check.
     another meeting also enables Swap (unless both have the same turn) and "Merge from", which brings its picks here and
     deletes it.
 - **Calendar tab** (`/clubs/{clubId}/calendar`): a poster-first view. It shares the year tabs and toggles with the Meetings
-  table. Cards are grouped by month, one card per pick. Episodes use their series' poster.
+  table. Cards are grouped by month, one card per movie pick. A meeting's episodes of one series share a card, with the
+  series' poster and the number of episodes. Its badges use each member's average rating of those episodes.
   - Rows balance across the width (`balancedColumns`, measured with a `ResizeObserver`). For example, 7 cards at 4 per
     row become 4+3.
   - **Share image**: a month's share icon renders its poster grid into a 1080×1920 PNG (Instagram Stories' 9:16) on a
     `<canvas>`, using `utils/monthShareImage.ts`. It uses the Web Share API when available and falls back to a download.
-    It can't post to Instagram directly.
+    It can't post to Instagram directly. A series appears once per month in it, however many meetings it took, with the
+    viewer's average rating of that month's episodes.
   - The row gap grows when there are few rows, capped at `MAX_ROW_GAP`. Leftover space becomes top and bottom margin.
     Tiles shrink only if the grid doesn't fit at the base gap.
   - TMDB's CDN sends no CORS headers, which would taint the canvas. Posters are fetched through
